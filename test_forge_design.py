@@ -1,5 +1,5 @@
 import json,unittest
-from forge_design import Designs,tokens
+from forge_design import Designs,tokens,normalize
 from forge_registry import Registry
 from forge_service import ForgeService
 from forge_generate import generate
@@ -17,7 +17,7 @@ class DesignTests(unittest.TestCase):
         design={"font":"editorial","density":"spacious","radius":"soft","motion":"fade"}
         presets.save(a,"Editorial","#115e59",design)
         self.assertEqual(presets.list(b),[])
-        self.assertEqual(presets.list(a)[0]["design"],design)
+        self.assertEqual(presets.list(a)[0]["design"],normalize(design))
         result=generate("Cafe","restaurant","",["Coffee"],design=design)
         self.assertEqual(json.loads(result["tokens.json"])["font"],"Georgia,serif")
         self.assertIn("prefers-reduced-motion:no-preference",result["style.css"])
@@ -25,3 +25,11 @@ class DesignTests(unittest.TestCase):
         for bad in ({"font":"url(http://example.com)"},{"motion":"script"},{"unknown":"x"}):
             with self.assertRaises(ValueError):
                 tokens("#ffffff",bad)
+
+    def test_typography_and_width(self):
+        config={"body_size":"large","heading_size":"display","content_width":"wide"}
+        files=generate("Store","retail","",["Item"],design=config)
+        values=json.loads(files["tokens.json"])
+        self.assertEqual(values["body_size"],"1.125rem")
+        self.assertEqual(values["content_width"],"90rem")
+        self.assertIn("header h1{font-size:var(--forge-heading_size)}",files["style.css"])

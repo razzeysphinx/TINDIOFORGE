@@ -113,3 +113,5 @@ Added retail multi-item cart requests, explicit variant SKUs/prices in minor uni
 Added optional local customer registration/login and account-owned cart history to retail exports. Guest and old orders cannot be claimed by email; unverified contact directory remains operator-only. Separate in-memory customer sessions, exact-origin authenticated cart submission and logout CSRF. No password recovery, email verification or remote access. Independent HTTP isolation test pending CI.
 
 Added 12 original industry starter recipes with layout/design/section presets, real-data prompts and suggested components (no invented facts); searchable three-file pinned MDN research catalog with one explicit registration candidate and two reference-only records. No upstream automatic approval or import. CI pending.
+
+Builder now has a schematic selectable/drag-reorder visual map with desktop/tablet/mobile widths, layout-only undo/redo (30 snapshots), property focus preservation, component index remapping on deletion/reorder, and original typography/width design tokens. Draft structural changes reset layout undo history; no freeform pixel canvas. Browser regression tests pending.

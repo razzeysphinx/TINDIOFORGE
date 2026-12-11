@@ -10,7 +10,10 @@ MOTION={
     "fade":"@keyframes forge-fade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:no-preference){main section{animation:forge-fade .35s ease-out}}",
     "rise":"@keyframes forge-rise{from{transform:translateY(8px);opacity:.5}to{transform:translateY(0);opacity:1}}@media(prefers-reduced-motion:no-preference){main section{animation:forge-rise .3s ease-out}}",
 }
-DEFAULT={"font":"system","density":"balanced","radius":"square","motion":"none"}
+BODY={"small":"0.9375rem","standard":"1rem","large":"1.125rem"}
+HEADING={"compact":"1.5rem","standard":"2rem","display":"clamp(2rem,5vw,3.5rem)"}
+WIDTH={"narrow":"48rem","standard":"70rem","wide":"90rem"}
+DEFAULT={"font":"system","density":"balanced","radius":"square","motion":"none","body_size":"standard","heading_size":"standard","content_width":"standard"}
 
 def normalize(design=None):
     if design is None:
@@ -18,7 +21,7 @@ def normalize(design=None):
     if not isinstance(design,dict) or set(design)-set(DEFAULT):
         raise ValueError("Unknown design token")
     result={**DEFAULT,**design}
-    for key,values in (("font",FONTS),("density",DENSITY),("radius",RADII),("motion",MOTION)):
+    for key,values in (("font",FONTS),("density",DENSITY),("radius",RADII),("motion",MOTION),("body_size",BODY),("heading_size",HEADING),("content_width",WIDTH)):
         if not isinstance(result[key],str) or result[key] not in values:
             raise ValueError("Invalid design token")
     return result
@@ -27,7 +30,7 @@ def tokens(accent,design=None):
     if not isinstance(accent,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",accent):
         raise ValueError("Invalid accent")
     design=normalize(design)
-    return dict(accent=accent.lower(),foreground="#17212b",background="#ffffff",font=FONTS[design["font"]],spacing=DENSITY[design["density"]],radius=RADII[design["radius"]],motion=design["motion"])
+    return dict(accent=accent.lower(),foreground="#17212b",background="#ffffff",font=FONTS[design["font"]],spacing=DENSITY[design["density"]],radius=RADII[design["radius"]],motion=design["motion"],body_size=BODY[design["body_size"]],heading_size=HEADING[design["heading_size"]],content_width=WIDTH[design["content_width"]])
 
 def css_tokens(accent,design=None):
     values=tokens(accent,design)
