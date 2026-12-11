@@ -22,3 +22,8 @@ class ForgeService:
             raise ValueError("Decision must be boolean")
         review=Review(license_class,license_evidence,security_evidence,test_evidence,username)
         self.governance.decide(resource_id,sha,review,approve,role)
+
+    def catalog(self, token, query=""):
+        self.auth.identity(token)
+        rows=self.registry.db.execute("SELECT resource.id,name,category,sha,license FROM resource JOIN version ON resource.id=version.resource_id WHERE instr(name,?)>0 ORDER BY name,sha",(query.lower(),)).fetchall()
+        return [dict(id=rid,name=name,category=category,sha=sha,license=license,status=self.governance.status(rid,sha)) for rid,name,category,sha,license in rows]

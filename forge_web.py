@@ -30,6 +30,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/catalog":
+                    return service.catalog(self.token(),parse_qs(path.query).get("q",[""])[0])
                 if path.path=="/identity":
                     username,role=service.auth.identity(self.token())
                     return {"username":username,"role":role}
