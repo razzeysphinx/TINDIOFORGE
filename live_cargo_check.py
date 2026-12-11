@@ -17,7 +17,10 @@ def main():
         inv.scan(t,rid,PIN)
         lock=inv.lockfile(t,rid,PIN,kind="cargo")
         assert lock["lockfile_version"]==4 and len(lock["packages"])>20
-        assert all(p["purl"].startswith("pkg:cargo/") for p in inv.sbom(t,rid,PIN)["components"])
+        bom=inv.sbom(t,rid,PIN)
+        assert all(p["purl"].startswith("pkg:cargo/") for p in bom["components"])
+        assert lock["edges"] and bom["dependencies"]
+        print("Live Cargo graph:",len(lock["edges"]),"resolved public edges;",len(lock["unresolved_edges"]),"unresolved public-source edges")
         scanner=Vulnerabilities(s)
         job=scanner.start(t,rid,PIN)
         for _ in range(20):

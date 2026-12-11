@@ -97,3 +97,29 @@ class LockfileTests(unittest.TestCase):
         result=Vulnerabilities(s).scan(t,rid,"a"*40,osv)
         self.assertEqual(result["queried"],1)
         self.assertEqual(result["coverage"],"partial")
+
+    def test_cargo_exact_edges_without_guessing(self):
+        from forge_lockfiles import parse_cargo,sbom
+        source='''version = 4
+[[package]]
+name = "alpha"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+dependencies = ["beta 2.0.0", "beta", "private", "absent"]
+[[package]]
+name = "beta"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+[[package]]
+name = "beta"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+[[package]]
+name = "private"
+version = "1.0.0"
+source = "git+https://example.invalid/repo"
+'''
+        lock=parse_cargo(source)
+        self.assertEqual(lock["edges"],[{"from":"alpha@1.0.0","to":"beta@2.0.0","group":"locked"}])
+        self.assertEqual(len(lock["unresolved_edges"]),3)
+        self.assertEqual(sbom("owner/repo","a"*40,cargo_lock=lock)["dependencies"],[{"ref":"pkg:cargo/alpha@1.0.0","dependsOn":["pkg:cargo/beta@2.0.0"]}])

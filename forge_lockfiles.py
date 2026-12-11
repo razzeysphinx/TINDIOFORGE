@@ -98,6 +98,8 @@ def parse_cargo(source):
     rows=[]
     unresolved=[]
     seen=set()
+    candidates={}
+    public_entries={}
     for entry in doc["package"]:
         if not isinstance(entry,dict):
             raise ValueError("Invalid Cargo entry")
@@ -105,6 +107,9 @@ def parse_cargo(source):
         if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or not isinstance(version,str) or not VERSION.fullmatch(version):
             raise ValueError("Invalid Cargo package identity")
         registry=entry.get("source")
+        if registry is not None and not isinstance(registry,str):
+            raise ValueError("Invalid Cargo source")
+        candidates.setdefault(name,[]).append(entry)
         if registry not in ("registry+https://github.com/rust-lang/crates.io-index","sparse+https://index.crates.io/"):
             unresolved.append({"path":name+"@"+version,"reason":"Workspace, git or nonstandard registry source"})
             continue
@@ -112,8 +117,35 @@ def parse_cargo(source):
         if key in seen:
             raise ValueError("Duplicate public Cargo package")
         seen.add(key)
+        public_entries[key]=entry
         rows.append({"ecosystem":"crates.io","name":name,"version":version,"path":key,"dev":False})
-    return {"status":"read","lockfile_version":doc["version"],"packages":rows,"unresolved":unresolved,"sha256":hashlib.sha256(source.encode()).hexdigest()}
+    edges=[]
+    missing=[]
+    for key,entry in sorted(public_entries.items()):
+        dependencies=entry.get("dependencies",[])
+        if not isinstance(dependencies,list) or len(dependencies)>2000:
+            raise ValueError("Invalid Cargo dependency list")
+        for dependency in dependencies:
+            if not isinstance(dependency,str) or len(dependency)>512:
+                raise ValueError("Invalid Cargo dependency identity")
+            match=re.fullmatch(r"([A-Za-z0-9_-]{1,64})(?: ([^ ()]+))?(?: \(([^()]+)\))?",dependency)
+            if not match:
+                missing.append({"from":key,"name":dependency,"reason":"Unsupported dependency identifier"})
+                continue
+            name,version,source_id=match.groups()
+            matches=[r for r in candidates.get(name,[]) if (version is None or r["version"]==version) and (source_id is None or r.get("source")==source_id)]
+            if len(matches)!=1:
+                missing.append({"from":key,"name":dependency,"reason":"Ambiguous or absent locked package"})
+                continue
+            target=matches[0]
+            target_key=target["name"]+"@"+target["version"]
+            if target_key not in public_entries or public_entries[target_key] is not target:
+                missing.append({"from":key,"name":dependency,"reason":"Excluded non-public dependency"})
+                continue
+            edges.append({"from":key,"to":target_key,"group":"locked"})
+            if len(edges)+len(missing)>20000:
+                raise ValueError("Cargo dependency graph exceeds edge limit")
+    return {"status":"read","lockfile_version":doc["version"],"packages":rows,"unresolved":unresolved,"edges":edges,"unresolved_edges":missing,"sha256":hashlib.sha256(source.encode()).hexdigest()}
 def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
     locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock),("cargo",cargo_lock)) if v is not None]
     def purl(p):
@@ -130,7 +162,7 @@ def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
             a=root if edge["from"]=="root" else by_path[edge["from"]]
             b=by_path[edge["to"]]
             graph.setdefault(a,set()).add(b)
-    properties=[{"name":"forge:scope","value":"Supported pinned npm, Pipfile and Cargo registry entries; npm installed-path edges inferred, not semver-validated; Python and Cargo graphs unavailable; unresolved entries excluded"}]
+    properties=[{"name":"forge:scope","value":"Supported pinned npm, Pipfile and Cargo registry entries; npm installed-path edges inferred, not semver-validated; Cargo public package edges resolved only from unique lockfile identities, workspace roots and feature/target activation not resolved; Python graph unavailable; unresolved entries excluded"}]
     for key,data in locks:
         properties.extend([{"name":"forge:"+key+":sha256","value":data["sha256"]},{"name":"forge:"+key+":unresolved","value":str(len(data["unresolved"])+len(data.get("unresolved_edges",[])))}])
     result={"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":repository,"version":sha,"bom-ref":root},"properties":properties},"components":[components[k] for k in sorted(components)]}

@@ -126,6 +126,7 @@ try{
   const {build}=await import('esbuild');
   await build({entryPoints:[path.join(here,'client.jsx')],bundle:true,minify:true,platform:'browser',format:'iife',target:['es2020'],outfile:path.join(out,'forge-react-client.js'),define:{'process.env.NODE_ENV':'"production"'},legalComments:'inline'});
   fs.copyFileSync(path.join(here,'LICENSE-esbuild.txt'),path.join(out,'FRAMEWORK_BUILD_TOOL_LICENSE.txt'));
+  fs.appendFileSync(path.join(out,'style.css'),'\n.forge-react-catalog{grid-column:1/-1;min-width:0}.forge-react-estimate{margin-block:1rem}');
  }
  if(target==='tailwind'){
   // Explicit static utilities only. No source scanning of arbitrary project/user files.
@@ -197,7 +198,7 @@ const main=document.querySelector('main');
 if(main&&project.items.length){
  const root=document.createElement('div');
  root.className='forge-react-catalog';
- main.before(root);
+ main.prepend(root);
  createRoot(root).render(<CatalogSearch/>);
 }
 const cart=document.querySelector('form[action="/cart"]');
