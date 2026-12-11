@@ -15,14 +15,14 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();await loadUpstream();el("upstream-frame").srcdoc="";});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.content=contentBrief();data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
 bind("generator",async()=>{el("preview").srcdoc=(await api("/preview",brief())).html;message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
@@ -51,14 +51,15 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);applyContent(saved.brief.content);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
 bind("resource-preview",async data=>{data.resource_id=Number(data.resource_id);el("resource-frame").srcdoc="";el("resource-frame").srcdoc=(await api("/resource-preview",data)).html;});
 
 const defaultSections=["catalog","information","request"];
-let sectionOrder=[...defaultSections];
+const availableSections=[...defaultSections,"faq","about"];
+let sectionOrder=[...availableSections];
 let enabledSections=new Set(defaultSections);
 function renderSections(){
  const list=el("section-order");list.replaceChildren();
@@ -70,10 +71,10 @@ function renderSections(){
  list.append(li);
  });
 }
-function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...defaultSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
+function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...availableSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
-el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);});
-el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
 
 async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>o.value);select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label,String(row.id)));project.add(new Option(label,String(row.id),false,selected.includes(String(row.id))));}}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});
@@ -87,6 +88,7 @@ el("recommend").addEventListener("click",async()=>{
  const result=await api("/recommend",{industry:field.value});
  el("generator").elements.namedItem("accent").value=result.accent;
  setSections(result);
+ el("generator").elements.namedItem("layout").value=result.layout;
  setFragments({fragment_ids:result.components.map(c=>c.id)});
  el("blueprint-reason").textContent=result.catalog_label+" · "+result.information_label+" · "+result.components.length+" compatible approved fragments. "+result.method;
  }catch(err){message(err.message);}
@@ -118,3 +120,7 @@ async function loadSchedules(){el("schedule-results").textContent=JSON.stringify
 bind("schedule",async data=>{data.resource_id=Number(data.resource_id);data.interval_hours=Number(data.interval_hours);data.enabled=data.enabled==="true";await api("/schedules/set",data);await loadSchedules();});
 el("schedule-refresh").addEventListener("click",async()=>{try{await loadSchedules();}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{el("schedule-results").textContent="";});
+
+async function loadProfiles(){const rows=await api("/profiles");const select=el("generator").elements.namedItem("industry"), prior=select.value;select.replaceChildren(...rows.map(p=>new Option(p.label,p.id)));select.value=prior||"restaurant";}
+function contentBrief(){return {information:el("content-information").value,about:el("content-about").value,faq:el("content-faq").value.split("\n").filter(s=>s.trim()).map(line=>{const index=line.indexOf("|");return {question:index<0?line:line.slice(0,index).trim(),answer:index<0?"":line.slice(index+1).trim()};})};}
+function applyContent(content){el("content-information").value=content?.information||"";el("content-about").value=content?.about||"";el("content-faq").value=(content?.faq||[]).map(row=>row.question+" | "+row.answer).join("\n");}

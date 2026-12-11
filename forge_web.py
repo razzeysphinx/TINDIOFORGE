@@ -23,6 +23,8 @@ from forge_design import Designs
 from forge_versions import Versions
 from forge_quality import audit
 from forge_scheduler import Scheduler
+from forge_industries import profiles
+from forge_templates import catalog as templates
 import time
 
 def unique_object(pairs):
@@ -64,6 +66,12 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/profiles":
+                    service.auth.identity(self.token())
+                    return profiles()
+                if path.path=="/templates":
+                    service.auth.identity(self.token())
+                    return templates()
                 if path.path=="/designs":
                     return designs.list(self.token())
                 if path.path=="/schedules":

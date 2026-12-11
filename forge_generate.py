@@ -8,19 +8,19 @@ import zipfile
 from pathlib import Path
 from forge_design import normalize,tokens,css_tokens
 from forge_quality import audit
+from forge_industries import PROFILES,profile,form_fields
+from forge_templates import template,section_content,extra_sections,SECTIONS,DEFAULT_SECTIONS
 
-BLUEPRINTS = {
-    "restaurant": ("Menu", "Opening hours", "#78350f"),
-    "clinic": ("Services", "Appointment information", "#115e59"),
-    "retail": ("Products", "Shopping information", "#3730a3"),
-}
+BLUEPRINTS={key:(profile(key)["catalog_label"],profile(key)["information_label"],profile(key)["accent"]) for key in PROFILES}
 
-def generate(name, industry, description, items, accent=None, sections=None, design=None):
+def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
         raise ValueError("Invalid content")
     section, info, default=BLUEPRINTS[industry]
+    chosen=template(layout)
+    content=section_content(content)
     accent=accent or default
     if not re.fullmatch(r"#[0-9a-fA-F]{6}",accent):
         raise ValueError("Invalid color")
@@ -33,18 +33,18 @@ def generate(name, industry, description, items, accent=None, sections=None, des
         cards.append("<li>"+html.escape(item)+"</li>")
     title=html.escape(name)
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
-    date_fields='<label>Requested date <input name="date" type="date" required></label><label>Requested time <input name="time" type="time" required></label>'
-    details={"restaurant":date_fields+'<label>Party size <input name="party" type="number" min="1" max="20" value="2" required></label>',"clinic":date_fields,"retail":'<label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>'}[industry]
+    details=form_fields(industry)
     form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" aria-label="Item" required>'+options+'</select></label>'+details+'<button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
-    allowed=["catalog","information","request"]
-    sections=allowed if sections is None else sections
+    allowed=SECTIONS
+    sections=DEFAULT_SECTIONS if sections is None else sections
     if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
         raise ValueError("Invalid sections")
-    blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>Contact the business directly for current availability.</p></section>',"request":form}
+    blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>{html.escape(content["information"] or "Contact the business directly for current availability.")}</p></section>',"request":form,**extra_sections(content)}
     body="".join(blocks[s] for s in sections)
     page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header><h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
     css=css_tokens(accent,design)+f"body{{margin:0;font:1rem/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
-    files={"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nResponsive grid; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone.\n"}
+    css+=chosen['css']+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
+    files={"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone.\n"}
     files["QUALITY.json"]=json.dumps(audit(files),indent=2)
     return files
 

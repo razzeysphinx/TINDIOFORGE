@@ -6,6 +6,7 @@ import sqlite3
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
+from forge_industries import validate_details
 
 ROOT=Path(__file__).resolve().parent
 
@@ -24,23 +25,7 @@ def save_request(db,name,item,industry="legacy",details=None):
         return conn.execute("INSERT INTO requests(name,item,industry,details) VALUES (?,?,?,?)",(name.strip(),item,industry,json.dumps(details or {},ensure_ascii=False))).lastrowid
 
 def details_for(industry,data):
-    expected={"restaurant":{"date","time","party"},"clinic":{"date","time"},"retail":{"quantity"}}
-    if industry not in expected or set(data)!=expected[industry]:
-        raise ValueError("Invalid industry fields")
-    result={}
-    if industry in ("restaurant","clinic"):
-        day=dt.date.fromisoformat(data["date"])
-        when=dt.time.fromisoformat(data["time"])
-        if when.tzinfo is not None or day<dt.date.today() or day>dt.date.today()+dt.timedelta(days=365):
-            raise ValueError("Invalid requested date")
-        result.update(date=day.isoformat(),time=when.isoformat(timespec="minutes"))
-    if industry in ("restaurant","retail"):
-        field="party" if industry=="restaurant" else "quantity"
-        value=int(data[field])
-        if not 1<=value<=(20 if field=="party" else 100):
-            raise ValueError("Invalid quantity")
-        result[field]=value
-    return result
+    return validate_details(industry,data)
 
 def list_requests(db):
     with sqlite3.connect(db) as conn:

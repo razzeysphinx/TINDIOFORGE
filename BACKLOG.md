@@ -44,3 +44,5 @@ Added static generated-site quality reports (explicit unrun checks), dashboard Q
 Consolidated exact 2477-line master specification, architecture and schema, pinned source audit, license policy, roadmap, deployment/operating costs and testing/handoff documentation. Deep exhaustive research and advanced commercial scope remain open; do not declare full phase completion.
 
 Opt-in local scheduled discovery added. One task per minute, persistent schedules, admin-only configuration, no automatic scheduling unless explicitly enabled at server startup. Session expires after one hour; scheduler pauses instead of retaining credentials. Production daemon/leases remain deferred.
+
+Expanded shared taxonomy to 12 profiles using four reusable request modules. Three first-party templates, editable business information, About and FAQ sections, template selection and persistence. Industry names and fields served from one profile contract shared by exported server. All-profile generation tests and dashboard regression added. Not full business-specific booking/inventory/payment functionality.
