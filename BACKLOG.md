@@ -115,3 +115,5 @@ Added optional local customer registration/login and account-owned cart history 
 Added 12 original industry starter recipes with layout/design/section presets, real-data prompts and suggested components (no invented facts); searchable three-file pinned MDN research catalog with one explicit registration candidate and two reference-only records. No upstream automatic approval or import. CI pending.
 
 Builder now has a schematic selectable/drag-reorder visual map with desktop/tablet/mobile widths, layout-only undo/redo (30 snapshots), property focus preservation, component index remapping on deletion/reorder, and original typography/width design tokens. Draft structural changes reset layout undo history; no freeform pixel canvas. Browser regression tests pending.
+
+Framework builds now verify installed direct package versions against the lockfile, preserve build lockfile and MIT notice in the independently runnable output, and recompute actual output file hashes. Browser CI exercises a Vue cart/customer account and React booking, plus an independent Chromium customer-to-operator cart allocation/cancellation lifecycle. CI pending.

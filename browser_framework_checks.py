@@ -1,6 +1,6 @@
 
 """Build official pinned React and Vue adapters and exercise actual independently served output."""
-import tempfile,subprocess,sys,socket,time
+import tempfile,subprocess,sys,socket,time,json,hashlib
 from pathlib import Path
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright,expect
@@ -12,13 +12,21 @@ def main():
         for target in ("react","vue"):
             folder=Path(tmp)/target
             folder.mkdir()
-            files=adapt(generate("Cafe","restaurant","Local coffee",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}]),target)
+            is_cart=target=="vue"
+            config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
+            files=adapt(generate("Cafe","retail" if is_cart else "restaurant","Local coffee",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config),target)
             for name,content in files.items():
                 path=folder/name
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_text(content,encoding="utf-8")
             subprocess.check_call(["npm","install","--ignore-scripts","--no-audit","--no-fund"],cwd=folder/"framework",timeout=120)
             subprocess.check_call(["npm","run","build"],cwd=folder/"framework",timeout=30)
+            output=folder/"framework-site"
+            manifest=json.loads((output/"DEPENDENCIES.json").read_text())
+            for entry in manifest["files"]:
+                self_bytes=(output/entry["path"]).read_bytes()
+                assert hashlib.sha256(self_bytes).hexdigest()==entry["sha256"]
+            assert (output/"FRAMEWORK_LOCK.json").is_file() and (output/"FRAMEWORK_LICENSE.txt").is_file()
             with socket.socket() as s:
                 s.bind(("127.0.0.1",0))
                 port=s.getsockname()[1]
@@ -35,11 +43,28 @@ def main():
                 page.get_by_role("link",name="Team",exact=True).click()
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
-                page.get_by_label("Name",exact=True).fill("Fixture")
-                page.get_by_label("Requested date").fill((__import__("datetime").date.today()+__import__("datetime").timedelta(days=1)).isoformat())
-                page.get_by_label("Requested time").fill("10:00")
-                page.get_by_role("button",name="Submit request").click()
-                expect(page.get_by_text("Request recorded:",exact=False)).to_be_visible()
+                if is_cart:
+                    page.get_by_role("link",name="Sign in or create a local account").click()
+                    expect(page.get_by_role("heading",name="Customer account")).to_be_visible()
+                    form=page.locator('form[action="/account/register"]')
+                    form.get_by_label("Username").fill("framework-user")
+                    form.get_by_label("Password").fill("fixture-password-123")
+                    form.get_by_role("button",name="Create local account").click()
+                    expect(page.get_by_text("Signed in as framework-user")).to_be_visible()
+                    page.get_by_role("link",name="Return to website").click()
+                    page.get_by_label("Name",exact=True).fill("Fixture")
+                    page.get_by_label("Contact email").fill("fixture@example.invalid")
+                    page.locator('[name="qty-red"]').fill("2")
+                    page.get_by_role("button",name="Submit cart request").click()
+                    expect(page.get_by_text("PHP 998.00",exact=False)).to_be_visible()
+                    page.goto(base+"/account")
+                    expect(page.get_by_text("Cart #1",exact=False)).to_be_visible()
+                else:
+                    page.get_by_label("Name",exact=True).fill("Fixture")
+                    page.get_by_label("Requested date").fill((__import__("datetime").date.today()+__import__("datetime").timedelta(days=1)).isoformat())
+                    page.get_by_label("Requested time").fill("10:00")
+                    page.get_by_role("button",name="Submit request").click()
+                    expect(page.get_by_text("Request recorded:",exact=False)).to_be_visible()
                 page.close()
             finally:
                 server.terminate()

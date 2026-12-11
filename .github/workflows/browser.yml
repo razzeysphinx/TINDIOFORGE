@@ -20,3 +20,4 @@ jobs:
       - run: .venv/bin/python browser_motion_lab_checks.py
       - run: .venv/bin/python browser_site_motion_checks.py
       - run: .venv/bin/python browser_framework_checks.py
+      - run: .venv/bin/python browser_commerce_checks.py

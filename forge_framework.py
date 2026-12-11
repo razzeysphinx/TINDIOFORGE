@@ -59,6 +59,9 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const root=path.dirname(here);
 const out=path.join(root,'framework-site');
 const input=JSON.parse(fs.readFileSync(path.join(here,'pages.json'),'utf8'));
+const packageManifest=JSON.parse(fs.readFileSync(path.join(here,'package.json'),'utf8'));
+const lock=JSON.parse(fs.readFileSync(path.join(here,'package-lock.json'),'utf8'));
+for(const [name,version] of Object.entries(packageManifest.dependencies)){if(lock.packages?.['node_modules/'+name]?.version!==version)throw Error('Direct build dependency version mismatch: '+name);}
 const target=input.target;
 const bool=new Set(['required','hidden','checked','selected','disabled','open','multiple']);
 const aliases={class:'className',for:'htmlFor',maxlength:'maxLength',minlength:'minLength',autocomplete:'autoComplete'};
@@ -86,7 +89,7 @@ if(fs.existsSync(out))throw Error('Remove or rename framework-site before rebuil
 fs.mkdirSync(out);
 try{
  for(const name of input.files){
-  if(!/^(?:licenses\/)?[A-Za-z0-9_.-]+$/.test(name)||name==='.'||name==='..')throw Error('Invalid file path');
+  if(!/^(?:licenses\/)?[A-Za-z0-9_.-]+$/.test(name)||name.split('/').some(p=>p==='.'||p==='..'))throw Error('Invalid file path');
   const dest=path.join(out,name);
   fs.mkdirSync(path.dirname(dest),{recursive:true});
   fs.copyFileSync(path.join(root,name),dest);
@@ -95,11 +98,13 @@ try{
   if(!/^[a-z0-9-]+\.html$/.test(name))throw Error('Invalid page');
   fs.writeFileSync(path.join(out,name),page.head+await render(page.nodes)+page.tail);
  }
- fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,mode:'static server rendering; no hydration; Python business server retained'},null,2));
+ fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
+ fs.copyFileSync(path.join(here,'package-lock.json'),path.join(out,'FRAMEWORK_LOCK.json'));
+ fs.copyFileSync(path.join(here,'LICENSE-'+target+'.txt'),path.join(out,'FRAMEWORK_LICENSE.txt'));
  // Recompute export hashes because HTML was rebuilt. Never retain stale hashes.
  const crypto=await import('node:crypto');
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'DEPENDENCIES.json'),'utf8'));
- manifest.files=[...input.files,'FRAMEWORK_BUILD.json'].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
+ manifest.files=[...input.files,'FRAMEWORK_BUILD.json','FRAMEWORK_LOCK.json','FRAMEWORK_LICENSE.txt'].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
  fs.writeFileSync(path.join(out,'DEPENDENCIES.json'),JSON.stringify(manifest,null,2));
 }catch(e){fs.rmSync(out,{recursive:true,force:true});throw e;}
 console.log('Built independent '+target+' static site: '+out);
