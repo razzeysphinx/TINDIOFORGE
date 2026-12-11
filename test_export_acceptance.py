@@ -10,7 +10,7 @@ class ExportAcceptance(unittest.TestCase):
     def test_three_independent_sites(self):
         for industry,item in [("restaurant","Coffee"),("clinic","Consultation"),("retail","Shirt")]:
             with self.subTest(industry=industry), tempfile.TemporaryDirectory() as tmp:
-                with zipfile.ZipFile(io.BytesIO(export(name="Demo",industry=industry,description="Example",items=[item],pages=[{"slug":"about-team","title":"Team","body":"Independent navigation"}]))) as z:
+                with zipfile.ZipFile(io.BytesIO(export(name="Demo",industry=industry,description="Example",items=[item],business_settings={"slot_capacity":1,"slot_minutes":30,"providers":{"Provider A":{"capacity":1,"services":[item]}}} if industry=="clinic" else None,pages=[{"slug":"about-team","title":"Team","body":"Independent navigation"}]))) as z:
                     z.extractall(tmp)
                 with socket.socket() as s:
                     s.bind(("127.0.0.1",0))
@@ -40,6 +40,8 @@ class ExportAcceptance(unittest.TestCase):
                     details={"quantity":"2"} if industry=="retail" else {"date":(dt.date.today()+dt.timedelta(days=1)).isoformat(),"time":"10:30"}
                     if industry=="restaurant":
                         details["party"]="3"
+                    if industry=="clinic":
+                        details["provider"]="Provider A"
                     def submit(value,fields=details):
                         return urlopen(Request(base+"/request",data=urlencode({"name":"Customer","item":value,**fields}).encode(),headers={"Origin":base}),timeout=3)
                     with submit(item) as response:

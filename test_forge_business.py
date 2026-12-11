@@ -72,3 +72,26 @@ class BusinessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 set_status(db,2,"cancelled",settings)
             self.assertEqual(inventory(db,settings),{"Shirt":3})
+
+    def test_provider_capacity_and_service_eligibility(self):
+        from export_request_server import details_for
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            settings=normalize("clinic",["Consultation","Treatment"],{"slot_capacity":2,"slot_minutes":60,"providers":{"A":{"capacity":1,"services":["Consultation"]},"B":{"capacity":1,"services":["Consultation","Treatment"]}}})
+            day=(dt.date.today()+dt.timedelta(days=1)).isoformat()
+            fields={"date":day,"time":"10:00"}
+            for provider,item in (("A","Consultation"),("B","Treatment"),("A","Consultation")):
+                save_request(db,"Client",item,"clinic",details_for("clinic",dict(fields,provider=provider),settings,item))
+            set_status(db,1,"accepted",settings)
+            set_status(db,2,"accepted",settings)
+            with self.assertRaises(ValueError):
+                set_status(db,3,"accepted",settings)
+            set_status(db,2,"cancelled",settings)
+            with self.assertRaises(ValueError):
+                set_status(db,3,"accepted",settings)
+            set_status(db,1,"cancelled",settings)
+            set_status(db,3,"accepted",settings)
+            self.assertEqual(calendar(db)[0]["details"]["provider"],"A")
+            with self.assertRaises(ValueError):
+                details_for("clinic",dict(fields,provider="A"),settings,"Treatment")
+            self.assertIn('name="provider"',generate("Clinic","clinic","",["Consultation","Treatment"],business_settings=settings)["index.html"])

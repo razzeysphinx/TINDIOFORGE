@@ -8,7 +8,7 @@ from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
-from forge_business import normalize,initialize_stock,check_acceptance,release_stock
+from forge_business import normalize,initialize_stock,check_acceptance,release_stock,validate_provider
 
 ROOT=Path(__file__).resolve().parent
 
@@ -26,8 +26,14 @@ def save_request(db,name,item,industry="legacy",details=None):
         schema(conn)
         return conn.execute("INSERT INTO requests(name,item,industry,details) VALUES (?,?,?,?)",(name.strip(),item,industry,json.dumps(details or {},ensure_ascii=False))).lastrowid
 
-def details_for(industry,data):
-    return validate_details(industry,data)
+def details_for(industry,data,settings=None,item=None):
+    fields=dict(data)
+    provider=fields.pop("provider",None)
+    details=validate_details(industry,fields)
+    if provider is not None:
+        details["provider"]=provider
+    validate_provider(item,details,settings or {})
+    return details
 
 def list_requests(db):
     with sqlite3.connect(db) as conn:
@@ -140,7 +146,8 @@ class Handler(BaseHTTPRequestHandler):
             if item not in brief["items"] or "request" not in brief.get("sections",["request"]):
                 raise ValueError()
             industry=brief["industry"]
-            rid=save_request(ROOT/"requests.db",name,item,industry,details_for(industry,data))
+            settings=normalize(industry,brief["items"],brief.get("business_settings"))
+            rid=save_request(ROOT/"requests.db",name,item,industry,details_for(industry,data,settings,item))
             self.reply(201,("Request recorded: "+str(rid)+". Not a confirmed booking or order.").encode())
         except (ValueError,KeyError,UnicodeError,TimeoutError):
             self.reply(400,b"Invalid request")
