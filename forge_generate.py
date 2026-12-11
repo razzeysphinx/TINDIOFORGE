@@ -13,10 +13,11 @@ from forge_templates import template,section_content,extra_sections,SECTIONS,DEF
 from forge_motion import render as motion_render
 from forge_components import assemble as component_assembly
 from forge_business import normalize as business_normalize
+from forge_pages import normalize as normalize_pages,nav,render_pages,CSS as page_css
 
 BLUEPRINTS={key:(profile(key)["catalog_label"],profile(key)["information_label"],profile(key)["accent"]) for key in PROFILES}
 
-def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None):
+def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
@@ -35,6 +36,7 @@ def generate(name, industry, description, items, accent=None, sections=None, des
             raise ValueError("Invalid item")
         cards.append("<li>"+html.escape(item)+"</li>")
     business_settings=business_normalize(industry,items,business_settings)
+    pages=normalize_pages(pages)
     title=html.escape(name)
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
     details=form_fields(industry)
@@ -51,15 +53,18 @@ def generate(name, industry, description, items, accent=None, sections=None, des
     if effect is not None:
         motion_html,motion_css,effect=motion_render(effect)
         body+=motion_html
-    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header><h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
+    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header>{nav(pages)}<h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
     css=css_tokens(accent,design)+f"body{{margin:0;font:1rem/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
-    css+=component_css+motion_css+chosen['css']+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
-    files={"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional shared slot capacity and stock are enforced during operator acceptance. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
+    css+=component_css+motion_css+chosen['css']+(page_css if pages else '')+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
+    files={"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings,pages=pages),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional shared slot capacity and stock are enforced during operator acceptance. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
     if effect is not None:
         files["motion.json"]=json.dumps(effect,indent=2)
         files["DESIGN.md"]+="Optional first-party motion study: "+effect["effect"]+"; reduced-motion fallback.\n"
     if component_blocks:
         files["COMPONENTS.json"]=json.dumps(component_blocks,indent=2,ensure_ascii=False)
+    if pages:
+        files.update(render_pages(name,pages))
+        files["DESIGN.md"]+="\nAdditional pages: "+", ".join(p["slug"] for p in pages)+".\n"
     files["QUALITY.json"]=json.dumps(audit(files),indent=2)
     return files
 

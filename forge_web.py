@@ -29,6 +29,7 @@ from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
 from forge_components import catalog as component_catalog,preview as component_preview
 from forge_seed import seed
+from forge_pages import preview_navigation
 import time
 
 def unique_object(pairs):
@@ -177,8 +178,11 @@ def handler(service):
                 return {"zip":base64.b64encode(export_assembled(service,self.token(),data)).decode("ascii")}
             if path.path=="/preview":
                 service.auth.identity(self.token())
+                selected=data.pop("preview_page","index.html")
                 page=assemble(service,self.token(),data)
-                return {"html":page["index.html"].replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
+                if not isinstance(selected,str) or not selected.endswith(".html") or selected not in page:
+                    raise ValueError("Unknown project preview page")
+                return {"html":preview_navigation(page[selected]).replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
             if path.path=="/collections/add":
                 collections.add(self.token(),**data)
                 return {"ok":True}

@@ -3,6 +3,7 @@ import argparse
 import datetime as dt
 import json
 import sqlite3
+import re
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
@@ -81,11 +82,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
-        paths={"/":("index.html","text/html"),"/style.css":("style.css","text/css")}
+        paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
+        brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+        for page in brief.get("pages",[]):
+            slug=page.get("slug","")
+            if isinstance(slug,str) and re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*",slug) and slug!="index":
+                paths["/"+slug+".html"]=(slug+".html","text/html")
         if self.path not in paths:
             return self.reply(404,b"Not found")
         name,kind=paths[self.path]
-        self.reply(200,(ROOT/name).read_bytes(),kind+"; charset=utf-8")
+        target=ROOT/name
+        if not target.is_file() or target.resolve().parent!=ROOT:
+            return self.reply(404,b"Not found")
+        self.reply(200,target.read_bytes(),kind+"; charset=utf-8")
     def do_POST(self):
         self.connection.settimeout(10)
         try:
@@ -95,10 +104,15 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             if self.headers.get("Origin") not in ("http://127.0.0.1:"+str(self.server.server_port),"http://localhost:"+str(self.server.server_port),None):
                 return self.reply(403,b"Forbidden")
+            if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
+                raise ValueError()
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<=4096:
                 raise ValueError()
-            values=parse_qs(self.rfile.read(size).decode(),max_num_fields=6,strict_parsing=True)
+            raw=self.rfile.read(size)
+            if len(raw)!=size:
+                raise ValueError()
+            values=parse_qs(raw.decode(),max_num_fields=6,strict_parsing=True)
             if any(len(v)!=1 for v in values.values()):
                 raise ValueError()
             data={k:v[0] for k,v in values.items()}

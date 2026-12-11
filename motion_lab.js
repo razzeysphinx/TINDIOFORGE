@@ -32,13 +32,13 @@ function draw(){
  el("effect-description").textContent=descriptions[c.effect]||"";
  switch(c.effect){
  case "exploded-view":{
-  const img=source(0),slice=offscreen(W,H),g=slice.getContext("2d");cover(g,img,0,0,W,H);
+  const slice=source(0);
   const width=W/3,offset=t*k*105;
   for(let i=0;i<3;i++){const x=i*width;ctx.drawImage(slice,x,0,width,H,x+(i-1)*offset,25*t*k*Math.abs(i-1),width,H-50*t*k*Math.abs(i-1));}break;}
  case "before-after-hero":{
   cover(ctx,source(0),0,0,W,H);ctx.save();ctx.beginPath();ctx.rect(W*t,0,W*(1-t),H);ctx.clip();cover(ctx,source(1),0,0,W,H);ctx.restore();ctx.fillStyle="#fff";ctx.fillRect(W*t-2,0,4,H);break;}
  case "liquid-distortion":{
-  const src=offscreen(W,H);cover(src.getContext("2d"),source(0),0,0,W,H);
+  const src=source(0);
   for(let y=0;y<H;y+=4){const dx=Math.sin(y*.055+t*Math.PI*4)*k*48*t;ctx.drawImage(src,0,y,W,Math.min(4,H-y),dx,y,W,Math.min(4,H-y));}break;}
  case "venom-button":{
   const x=W/2,y=H/2;ctx.beginPath();for(let i=0;i<=96;i++){const a=i/96*Math.PI*2,r=1+.16*k*Math.sin(a*5+t*Math.PI*2)+.08*k*Math.cos(a*3-t*6),px=x+190*r*Math.cos(a),py=y+72*r*Math.sin(a);i?ctx.lineTo(px,py):ctx.moveTo(px,py);}ctx.closePath();ctx.fillStyle="#a2e8bb";ctx.fill();ctx.fillStyle="#102319";ctx.font="bold 30px system-ui";ctx.textAlign="center";ctx.fillText("VENOM",x,y+10);ctx.textAlign="start";break;}
@@ -72,7 +72,7 @@ async function exportOffline(){
  code.removeAttribute("src");code.removeAttribute("defer");code.textContent=sourceCode.replace(/<\/script/gi,"<\\/script");
  const old=clone.querySelector("#motion-bootstrap");if(old)old.remove();
  const config=document.createElement("script");config.id="motion-bootstrap";config.textContent="window.FORGE_MOTION_EXPORT="+JSON.stringify({settings:settings(),images:encoded}).replace(/</g,"\\u003c")+";";
- code.before(config);clone.querySelector("#return-link").remove();clone.querySelector("#export-status").textContent="";
+ code.before(config);clone.querySelector("#return-link")?.remove();clone.querySelector("#export-status").textContent="";
  const prior=clone.querySelector("meta[http-equiv='Content-Security-Policy']");if(prior)prior.remove();
  const policy=document.createElement("meta");policy.httpEquiv="Content-Security-Policy";policy.content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'";
  clone.querySelector("head").prepend(policy);

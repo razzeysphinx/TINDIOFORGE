@@ -2,8 +2,9 @@
 from html.parser import HTMLParser
 
 class Inspect(HTMLParser):
-    def __init__(self):
+    def __init__(self,allowed=None):
         super().__init__()
+        self.allowed={"style.css","/request"}|set(allowed or [])
         self.tags=[]
         self.ids=[]
         self.controls=[]
@@ -28,15 +29,15 @@ class Inspect(HTMLParser):
         if tag in {"script","iframe","object","embed","svg","base"} or any(k.startswith("on") for k in attrs):
             self.unsafe.append(tag)
         for key in ("src","href","action","formaction"):
-            if key in attrs and attrs[key] not in {"style.css","/request"} and not attrs[key].startswith("#"):
+            if key in attrs and (not isinstance(attrs[key],str) or (attrs[key] not in self.allowed and not attrs[key].startswith("#"))):
                 self.external.append(attrs[key])
     def handle_endtag(self,tag):
         if tag=="label":
             self.labels=max(0,self.labels-1)
 
-def audit(files):
-    parser=Inspect()
-    parser.feed(files["index.html"])
+def audit_page(files,name):
+    parser=Inspect([n for n in files if n.endswith('.html')])
+    parser.feed(files[name])
     css=files["style.css"]
     checks=[
         ("document-language",bool(parser.lang)),
@@ -52,3 +53,14 @@ def audit(files):
         ("motion-fallback","@keyframes" not in css or "prefers-reduced-motion:no-preference" in css),
     ]
     return {"kind":"static-generated-source-check","checks":[{"id":name,"status":"pass" if passed else "fail"} for name,passed in checks],"passed":sum(passed for _,passed in checks),"total":len(checks),"not_run":["per-project browser interaction","screen-reader/manual WCAG review","performance profiling","production security assessment"]}
+
+def audit(files):
+    names=["index.html"]+sorted(n for n in files if n.endswith(".html") and n!="index.html")
+    reports={name:audit_page(files,name) for name in names}
+    result=reports["index.html"].copy()
+    if len(names)>1:
+        result["checks"]=[dict(check,id=name+":"+check["id"]) for name in names for check in reports[name]["checks"]]
+        result["passed"]=sum(r["passed"] for r in reports.values())
+        result["total"]=sum(r["total"] for r in reports.values())
+        result["pages"]={name:{"passed":r["passed"],"total":r["total"]} for name,r in reports.items()}
+    return result
