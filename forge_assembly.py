@@ -3,7 +3,7 @@ import io
 import json
 import zipfile
 from html import escape
-from forge_generate import generate
+from forge_generate import generate,build_with_extras
 from forge_upstream import Upstream
 from forge_quality import audit
 from forge_manifest import finalize
@@ -16,27 +16,30 @@ def assemble(service,token,brief):
     media=data.pop("media",None)
     if not isinstance(ids,list) or len(ids)>5 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):
         raise ValueError("Invalid component selection")
-    result=generate(**data)
     if not ids and media is None:
-        return result
+        return generate(**data)
     upstream=Upstream(service)
     attribution=[]
-    blocks=[]
+    blocks={}
+    license_files={}
+    media_css=""
+    metadata=None
     for i in ids:
         fragment=upstream.get(token,i)
         if fragment["license_id"] not in {"MIT","CC0-1.0"}:
             raise PermissionError("This license is preview-only pending export review")
         source=fragment["resource"]+" / "+fragment["path"]+" @ "+fragment["sha"]
-        blocks.append('<section aria-label="Imported component">'+fragment["rendered"].replace("<h1>","<h2>").replace("</h1>","</h2>")+'<p><small>Source: '+escape(source)+'</small></p></section>')
-        result["licenses/"+str(i)+".txt"]=fragment["license_text"]
+        blocks["fragment:"+str(i)]='<section aria-label="Imported component">'+fragment["rendered"].replace("<h1>","<h2>").replace("</h1>","</h2>")+'<p><small>Source: '+escape(source)+'</small></p></section>'
+        license_files["licenses/"+str(i)+".txt"]=fragment["license_text"]
         attribution.append({k:fragment[k] for k in ("resource","path","sha","digest","license_id")})
     if media is not None:
-        markup,css,metadata=Media(service).render(token,media)
-        blocks.append(markup)
-        result["style.css"]+=css
+        markup,media_css,metadata=Media(service).render(token,media)
+        blocks["media"]=markup
+    result=build_with_extras(data,blocks,media_css)
+    result.update(license_files)
+    if metadata is not None:
         result["MEDIA.json"]=json.dumps(metadata,indent=2,ensure_ascii=False)
         result["DESIGN.md"]+="\nUser-authorized local PNG effect: "+metadata["mode"]+". No external media dependencies.\n"
-    result["index.html"]=result["index.html"].replace("</main>","".join(blocks)+"</main>")
     result["THIRD_PARTY.json"]=json.dumps(attribution,indent=2)
     if attribution:
         result["DESIGN.md"]+="Imported static fragments adapted to original styling; see THIRD_PARTY.json and licenses/.\n"

@@ -1,0 +1,28 @@
+import json,unittest
+from forge_generate import generate
+from forge_assembly import assemble
+from forge_registry import Registry
+from forge_service import ForgeService
+from forge_media import Media
+from test_forge_media import image_fixture
+class CanvasTests(unittest.TestCase):
+    def test_order_and_width_validation(self):
+        plan=[{"key":"section:information","span":"half"},{"key":"section:catalog","span":"half"},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        self.assertLess(files["index.html"].index("section:information"),files["index.html"].index("section:catalog"))
+        for invalid in (plan[:-1],plan+[plan[0]],[dict(p,span="third") for p in plan]):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=invalid)
+    def test_external_media_in_layout_and_no_raw_html(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("owner","long-password-1")
+        t=s.auth.login("owner","long-password-1")
+        i=Media(s).upload(t,"Photo","Red pixel",image_fixture(),True)["id"]
+        brief=dict(name="Cafe",industry="restaurant",description="",items=["Coffee"],media={"mode":"image-reveal","title":"Image","asset_ids":[i]},canvas=[{"key":"media","span":"half"},{"key":"section:catalog","span":"half"},{"key":"section:information","span":"full"},{"key":"section:request","span":"full"}])
+        files=assemble(s,t,brief)
+        self.assertLess(files["index.html"].index('data-forge-block="media"'),files["index.html"].index('data-forge-block="section:catalog"'))
+        with self.assertRaises(TypeError):
+            assemble(s,t,dict(brief,external_blocks={"evil":"<script>alert(1)</script>"}))

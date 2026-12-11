@@ -15,10 +15,22 @@ from forge_components import assemble as component_assembly
 from forge_business import normalize as business_normalize
 from forge_pages import normalize as normalize_pages,nav,render_pages,CSS as page_css
 from forge_manifest import finalize
+from forge_canvas import arrange
+from forge_components import render as component_render
+from inspect import signature
 
 BLUEPRINTS={key:(profile(key)["catalog_label"],profile(key)["information_label"],profile(key)["accent"]) for key in PROFILES}
 
-def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None):
+def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None):
+    return _generate(**locals())
+
+def build_with_extras(brief,blocks,css):
+    # Bind against the public signature: caller-supplied raw HTML or CSS is never accepted.
+    bound=signature(generate).bind(**brief)
+    bound.apply_defaults()
+    return _generate(**bound.arguments,external_blocks=blocks,external_css=css)
+
+def _generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None, external_blocks=None, external_css=""):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
@@ -49,22 +61,30 @@ def generate(name, industry, description, items, accent=None, sections=None, des
     if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
         raise ValueError("Invalid sections")
     blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>{html.escape(content["information"] or "Contact the business directly for current availability.")}</p></section>',"request":form,**extra_sections(content)}
-    body="".join(blocks[s] for s in sections)
-    component_html,component_css,component_blocks=component_assembly(component_blocks)
-    body+=component_html
+    block_map={"section:"+s:blocks[s] for s in sections}
+    _,component_css,component_blocks=component_assembly(component_blocks)
+    for i,block in enumerate(component_blocks):
+        block_map["component:"+str(i)]=component_render(block)
     motion_css=""
     if effect is not None:
         motion_html,motion_css,effect=motion_render(effect)
-        body+=motion_html
-    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header>{nav(pages)}<h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
+        block_map["effect"]=motion_html
+    block_map.update(external_blocks or {})
+    body,canvas_css,canvas=arrange(block_map,canvas)
+    main_attr=' class="forge-canvas"' if canvas is not None else ""
+    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header>{nav(pages)}<h1>{title}</h1><p>{html.escape(description)}</p></header><main{main_attr}>{body}</main></body></html>"""
     css=css_tokens(accent,design)+f"body{{margin:0;font:1rem/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
     css+=component_css+motion_css+chosen['css']+(page_css if pages else '')+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
-    files={"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings,pages=pages),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional duration-aware shared and provider capacity and stock are enforced during operator acceptance. Accepted requests can be cancelled or fulfilled with --set-status ID cancelled or fulfilled; cancellation restores only recorded stock allocations. Use --history ID for status history. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
+    css+=external_css+canvas_css
+    files={"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings,pages=pages,canvas=canvas),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional duration-aware shared and provider capacity and stock are enforced during operator acceptance. Accepted requests can be cancelled or fulfilled with --set-status ID cancelled or fulfilled; cancellation restores only recorded stock allocations. Use --history ID for status history. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
     if effect is not None:
         files["motion.json"]=json.dumps(effect,indent=2)
         files["DESIGN.md"]+="Optional first-party motion study: "+effect["effect"]+"; reduced-motion fallback.\n"
     if component_blocks:
         files["COMPONENTS.json"]=json.dumps(component_blocks,indent=2,ensure_ascii=False)
+    if canvas is not None:
+        files["LAYOUT.json"]=json.dumps(canvas,indent=2)
+        files["DESIGN.md"]+="\nCustom responsive block order and widths; see LAYOUT.json.\n"
     if pages:
         files.update(render_pages(name,pages))
         files["DESIGN.md"]+="\nAdditional pages: "+", ".join(p["slug"] for p in pages)+".\n"
