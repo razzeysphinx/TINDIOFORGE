@@ -26,3 +26,14 @@ class CanvasTests(unittest.TestCase):
         self.assertLess(files["index.html"].index('data-forge-block="media"'),files["index.html"].index('data-forge-block="section:catalog"'))
         with self.assertRaises(TypeError):
             assemble(s,t,dict(brief,external_blocks={"evil":"<script>alert(1)</script>"}))
+
+    def test_nested_group_and_breakpoint_options(self):
+        plan=[{"key":"section:catalog","span":"quarter","tablet":"half","mobile":"half","padding":"medium","surface":"panel","group":"start"},{"key":"section:information","span":"half","group":"continue"},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertIn('class="forge-canvas-group"',files["index.html"])
+        self.assertIn("forge-tablet-half forge-mobile-half forge-pad-medium forge-surface-panel",files["index.html"])
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        for change in ({"padding":"<script>"},{"group":"continue"},{"mobile":"quarter"}):
+            bad=[dict(plan[0],**change),*plan[1:]]
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=bad)

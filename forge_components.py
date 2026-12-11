@@ -13,6 +13,14 @@ COMPONENTS={
  "specification-table":("Specification table","Label and value product specifications","table"),
  "notice-list":("Notice list","Operational notices or requirements","ul"),
  "resource-directory":("Resource directory","Describe resources without external links","ul"),
+ "benefit-checklist":("Benefit checklist","List genuine advantages","ul"),
+ "statistic-grid":("Statistic grid","Use verified numerical facts only","dl"),
+ "opening-hours":("Opening hours","Enter actual published hours","dl"),
+ "policy-summary":("Policy summary","Explain actual terms and conditions","details"),
+ "portfolio-grid":("Portfolio grid","Describe completed work","ul"),
+ "class-schedule":("Class schedule","List real sessions and times","table"),
+ "equipment-directory":("Equipment directory","Describe available equipment","ul"),
+ "donation-information":("Donation information","Explain approved donation processes; no payment integration","dl"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]

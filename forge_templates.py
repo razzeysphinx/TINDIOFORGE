@@ -7,6 +7,10 @@ TEMPLATES={
  "split":dict(name="Split workspace",description="Two-column sections on wide screens; stacked on mobile",css="main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem}main>section{min-width:0}main>section:has(form){grid-column:1/-1}@media(max-width:720px){main{display:block}}"),
  "showcase":dict(name="Showcase",description="Large introduction and spacious section panels",css="header{padding-block:clamp(2rem,10vw,7rem)}header h1{font-size:clamp(2rem,6vw,4rem);line-height:1.1}main>section{padding:clamp(1rem,3vw,2rem);margin-bottom:2rem;border:1px solid #bbb;border-radius:var(--forge-radius)}"),
  "minimal":dict(name="Minimal service site",description="Centered narrow reading column",css="header,main{max-width:48rem}main ul{display:block}main li{border:0;border-bottom:1px solid #bbb;border-radius:0}main>section{margin-block:2rem}"),
+ "sidebar":dict(name="Sidebar editorial",description="Introduction beside content on desktop; stacked on mobile",css="body{max-width:90rem;margin:auto}@media(min-width:1000px){body{display:grid;grid-template-columns:minmax(16rem,1fr) minmax(0,3fr)}header{align-self:start;margin:0}main{margin:0}}"),
+ "portfolio":dict(name="Portfolio gallery",description="Large visual heading and spacious catalog",css="header h1{font-size:clamp(2rem,6vw,4.5rem)}main ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}main li{padding:2rem}"),
+ "directory":dict(name="Directory",description="Compact readable rows for listings",css="main ul{display:block}main li{border:0;border-bottom:1px solid #bbb;border-radius:0;margin:0}"),
+ "landing":dict(name="Landing page",description="Centered introduction and bold full-width sections",css="header{text-align:center;padding-block:clamp(2rem,8vw,6rem)}header h1{font-size:clamp(2rem,5vw,4rem)}main>section{margin-bottom:3rem}"),
 }
 SECTIONS=["catalog","information","request","faq","about"]
 DEFAULT_SECTIONS=SECTIONS[:3]

@@ -103,3 +103,5 @@ Independent exported sites now include a separate loopback operator dashboard wi
 
 ## Current remaining scope
 All ten original Canvas modes now run in independent website exports; Docker packaging fixed and tested. Operating hours/rescheduling and npm/Pipfile inventory passed. Remaining deeper source audits, framework adapters, additional ecosystems and full graph, full commerce/customer identity, professional canvas, advanced WebGL/video, manual accessibility/cross-browser/security/load review. Local operator authentication is not production RBAC/TLS. No paid or deployment integrations.
+
+Added one-level nested responsive groups, per-block desktop/tablet/mobile widths, padding, alignment and panel properties, eight original components (20 total) and four layout templates (10 total). Existing flat layout plans remain valid. CI pending; arbitrary freeform positioning remains deferred.
