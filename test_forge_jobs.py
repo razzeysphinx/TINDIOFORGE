@@ -5,6 +5,8 @@ from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
 from test_forge_upstream import blob
 from urllib.error import HTTPError
+from forge_discover import RateLimited
+import time
 
 class DiscoveryJobTests(unittest.TestCase):
     def setUp(self):
@@ -28,6 +30,17 @@ class DiscoveryJobTests(unittest.TestCase):
         job=jobs.create(self.token,[self.rid])["id"]
         self.assertEqual(jobs.cancel(self.token,job)["status"],"cancelled")
         self.assertEqual(jobs.step(self.token,job,reader)["status"],"cancelled")
+    def test_rate_limit_keeps_task_queued(self):
+        jobs=DiscoveryJobs(self.service)
+        job=jobs.create(self.token,[self.rid])["id"]
+        retry=int(time.time())+600
+        def reader(path):
+            raise RateLimited(retry)
+        self.assertEqual(jobs.step(self.token,job,reader)["retry_at"],retry)
+        self.assertEqual(jobs.list(self.token)[0]["tasks"][0]["status"],"queued")
+        def forbidden(path):
+            self.fail("Must not retry before rate limit reset")
+        self.assertEqual(jobs.step(self.token,job,forbidden)["retry_at"],retry)
     def test_inventory(self):
         scan=Inventory(self.service)
         self.assertEqual(scan.get(self.token,self.rid,"a"*40)["status"],"not-scanned")

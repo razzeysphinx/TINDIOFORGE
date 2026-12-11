@@ -1,5 +1,8 @@
 """Read-only public GitHub metadata discovery; never downloads executable code."""
 import json
+import os
+import time
+from urllib.error import HTTPError,URLError
 import re
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.parse import quote
@@ -8,13 +11,34 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
+class RateLimited(URLError):
+    def __init__(self,retry_at):
+        super().__init__("GitHub rate limit")
+        self.retry_at=retry_at
+
 def fetch(path):
-    req=Request("https://api.github.com"+path,headers={"Accept":"application/vnd.github+json","User-Agent":"TINDIOFORGE"})
-    with build_opener(NoRedirect()).open(req,timeout=10) as response:
-        data=response.read(1048577)
-        if len(data)>1048576:
-            raise ValueError("Metadata too large")
-        return json.loads(data)
+    if not path.startswith("/repos/") or any(c in path for c in ("\r","\n","#")):
+        raise ValueError("Only repository API paths allowed")
+    headers={"Accept":"application/vnd.github+json","User-Agent":"TINDIOFORGE"}
+    token=os.environ.get("FORGE_GITHUB_TOKEN")
+    if token:
+        headers["Authorization"]="Bearer "+token
+    req=Request("https://api.github.com"+path,headers=headers)
+    try:
+        with build_opener(NoRedirect()).open(req,timeout=10) as response:
+            data=response.read(1048577)
+            if len(data)>1048576:
+                raise ValueError("Metadata too large")
+            return json.loads(data)
+    except HTTPError as error:
+        if error.code in (403,429) and (error.code==429 or error.headers.get("X-RateLimit-Remaining")=="0" or error.headers.get("Retry-After") or "rate limit" in str(error.reason).lower()):
+            now=int(time.time())
+            try:
+                retry=max(now+int(error.headers.get("Retry-After","60")),int(error.headers.get("X-RateLimit-Reset","0")))
+            except (TypeError,ValueError):
+                retry=now+60
+            raise RateLimited(retry) from error
+        raise
 
 def discover(service, token, name, category, reader=fetch):
     _,role=service.auth.identity(token)

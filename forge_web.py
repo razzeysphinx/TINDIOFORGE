@@ -1,6 +1,6 @@
 """Loopback-only development API. Not a production server."""
 import argparse
-from forge_discover import discover
+from forge_discover import discover,RateLimited
 from urllib.error import URLError
 import base64
 from forge_assembly import assemble, export_assembled
@@ -170,6 +170,8 @@ def handler(service):
                 self.reply(429,{"error":"Too many login attempts"})
             except PermissionError:
                 self.reply(403,{"error":"Access denied"})
+            except RateLimited as error:
+                self.reply(429,{"error":"GitHub rate limit","retry_at":error.retry_at})
             except URLError:
                 self.reply(502,{"error":"GitHub metadata unavailable"})
             except LookupError:

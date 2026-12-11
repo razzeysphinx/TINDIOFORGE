@@ -2,7 +2,7 @@
 import json
 import time
 from urllib.error import URLError
-from forge_discover import discover,fetch
+from forge_discover import discover,fetch,RateLimited
 
 class DiscoveryJobs:
     def __init__(self,service):
@@ -45,12 +45,20 @@ class DiscoveryJobs:
         if row[0] in ("completed","completed_with_errors","cancelled"):
             return {"id":job_id,"status":row[0]}
         # One task per request: bounded API usage and resumable after process exit.
-        task=self.db.execute("SELECT t.resource_id,r.name,r.category FROM discovery_task t JOIN resource r ON r.id=t.resource_id WHERE t.job_id=? AND t.status='queued' ORDER BY t.resource_id LIMIT 1",(job_id,)).fetchone()
+        task=self.db.execute("SELECT t.resource_id,r.name,r.category,t.result FROM discovery_task t JOIN resource r ON r.id=t.resource_id WHERE t.job_id=? AND t.status='queued' ORDER BY t.resource_id LIMIT 1",(job_id,)).fetchone()
         if task:
-            rid,name,category=task
+            rid,name,category,previous=task
+            if previous:
+                retry=json.loads(previous).get('retry_at',0)
+                if retry>time.time():
+                    return {'id':job_id,'status':'queued','retry_at':retry}
             try:
                 result=discover(self.service,token,name,category,reader)
                 state="completed"
+            except RateLimited as error:
+                with self.db:
+                    self.db.execute("UPDATE discovery_task SET result=? WHERE job_id=? AND resource_id=?",(json.dumps({"error":"GitHub rate limit","retry_at":error.retry_at}),job_id,rid))
+                return {"id":job_id,"status":"queued","retry_at":error.retry_at}
             except (URLError,ValueError,KeyError,TypeError,TimeoutError):
                 result={"error":"Metadata unavailable or invalid"}
                 state="failed"

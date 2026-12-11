@@ -4,3 +4,5 @@ Upstream imports are limited to pinned public GitHub regular files. Verify file 
 SQLite backup creates a separate verified database and excludes active sessions.\n\nOutstanding: comprehensive threat model, production-grade authorization, distributed throttling, dependency scanning, broader browser security tests and framework isolation. No production deployment authorized.
 
 Dependency inventory reads pinned manifest text only. It does not resolve transitive packages, execute install scripts, or certify vulnerability absence. Update queue runs one resource per explicit local request, with no scheduled external spending.
+
+Optional FORGE_GITHUB_TOKEN is read from the process environment only, sent solely to the fixed GitHub API host, never logged or persisted by Forge. CI uses its existing read-only workflow token. No redirects allowed. Rate-limited tasks remain queued until the server-provided retry time.
