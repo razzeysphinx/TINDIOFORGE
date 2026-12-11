@@ -171,8 +171,11 @@ def main():
                         standalone=browser.new_page(viewport={"width":width,"height":844})
                         standalone.goto(base)
                         assert standalone.locator("main.forge-canvas").evaluate("e=>getComputedStyle(e).display")== "grid"
-                        span=standalone.locator('[data-forge-block="section:catalog"]').evaluate("e=>getComputedStyle(e).gridColumnEnd")
+                        block=standalone.locator('[data-forge-block="section:catalog"]')
+                        span=block.evaluate("e=>getComputedStyle(e).gridColumnStart")
                         assert span==("span 12" if width==390 else "span 6"),span
+                        ratio=block.evaluate("""e=>{const p=e.parentElement,s=getComputedStyle(p);return e.getBoundingClientRect().width/(p.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight))}""")
+                        assert (0.95<=ratio<=1.05 if width==390 else 0.42<=ratio<=0.55),ratio
                         standalone.get_by_role("checkbox",name="Reveal image").check()
                         img=standalone.get_by_role("img",name="Red image fixture")
                         expect(img).to_be_visible()

@@ -26,10 +26,10 @@ class Governance:
             if row and json.loads(row[0]).get("matches",0)>0:
                 raise ValueError("Known advisory matches; use a remediated version or keep quarantined")
         if approve and self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='advisory_scan'").fetchone():
-            scan=self.db.execute("SELECT status,results FROM advisory_scan WHERE resource_id=? AND sha=? ORDER BY id DESC LIMIT 1",(resource_id,sha)).fetchone()
-            if scan and scan[0]=="queued":
+            scans=self.db.execute("SELECT status,results FROM advisory_scan WHERE resource_id=? AND sha=? AND id>COALESCE((SELECT MAX(id) FROM advisory_scan WHERE resource_id=? AND sha=? AND status='completed'),0) ORDER BY id DESC",(resource_id,sha,resource_id,sha)).fetchall()
+            if any(status=="queued" for status,_ in scans):
                 raise ValueError("Complete or cancel the advisory scan before approving")
-            if scan and scan[0] in {"cancelled","stale"} and any(r["advisories"] for r in json.loads(scan[1])):
+            if any(r["advisories"] for status,results in scans if status in {"cancelled","stale"} for r in json.loads(results)):
                 raise ValueError("Incomplete scan contains advisory matches; complete a new scan")
         with self.db:
             self.db.execute("INSERT INTO review_event(resource_id,sha,decision,evidence,reviewer) VALUES (?,?,?,?,?)",
