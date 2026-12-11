@@ -137,6 +137,34 @@ def main():
                         assert "data:image/png;base64," in archive.read("index.html").decode()
                         assert "about-team.html" in archive.namelist()
                         assert '"slot_capacity": 8' in archive.read("project.json").decode()
+                        output=Path(tmp)/("export-"+str(width))
+                        archive.extractall(output)
+                    # Run the actual exported server and check the embedded image under its own CSP.
+                    import socket
+                    with socket.socket() as sock:
+                        sock.bind(("127.0.0.1",0))
+                        port=sock.getsockname()[1]
+                    exported=subprocess.Popen([sys.executable,"server.py","--port",str(port)],cwd=output)
+                    try:
+                        base="http://127.0.0.1:"+str(port)
+                        for _ in range(50):
+                            try:
+                                with urlopen(base,timeout=1):
+                                    break
+                            except OSError:
+                                time.sleep(.1)
+                        else:
+                            raise RuntimeError("Export server not ready")
+                        standalone=browser.new_page(viewport={"width":width,"height":844})
+                        standalone.goto(base)
+                        standalone.get_by_role("checkbox",name="Reveal image").check()
+                        img=standalone.get_by_role("img",name="Red image fixture")
+                        expect(img).to_be_visible()
+                        assert img.evaluate("e=>e.complete && e.naturalWidth>0")
+                        standalone.close()
+                    finally:
+                        exported.terminate()
+                        exported.wait(timeout=5)
                     # Revoke the selected version, verify it is preserved until explicitly removed, then re-approve for the next viewport.
                     review=page.locator("#review")
                     review.locator("[name=resource_id]").fill(str(rid))

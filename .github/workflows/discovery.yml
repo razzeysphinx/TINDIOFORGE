@@ -10,6 +10,9 @@ on:
       - 'live_upstream_check.py'
       - 'forge_vulnerabilities.py'
       - 'live_osv_check.py'
+      - 'forge_lockfiles.py'
+      - 'forge_inventory.py'
+      - 'live_lockfile_check.py'
       - 'live_acceptance_check.py'
       - '.github/workflows/discovery.yml'
 permissions:
@@ -25,4 +28,5 @@ jobs:
       - run: python3 live_discovery_check.py
       - run: python3 live_upstream_check.py
       - run: python3 live_osv_check.py
+      - run: python3 live_lockfile_check.py
       - run: python3 live_acceptance_check.py

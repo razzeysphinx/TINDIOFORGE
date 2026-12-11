@@ -59,7 +59,10 @@ def clean_png(encoded):
     stride=1+w*(4 if color==6 else 3)
     limit=h*stride
     decoder=zlib.decompressobj()
-    decoded=decoder.decompress(b"".join(compressed),limit+1)
+    try:
+        decoded=decoder.decompress(b"".join(compressed),limit+1)
+    except zlib.error as error:
+        raise ValueError("Invalid PNG compression") from error
     if len(decoded)!=limit or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail or any(decoded[y*stride]>4 for y in range(h)):
         raise ValueError("Invalid bounded PNG image data")
     rebuilt=SIGNATURE+chunk(b"IHDR",header)+chunk(b"IDAT",zlib.compress(decoded,6))+chunk(b"IEND",b"")
@@ -100,6 +103,21 @@ class Media:
             raise PermissionError("Media unavailable")
         n,a,d,p,w,h=row
         return dict(name=n,alt=a,digest=d,png=base64.b64encode(p).decode(),width=w,height=h)
+    def remove(self,token,i):
+        owner,_=self.service.auth.identity(token)
+        if type(i) is not int or i<=0:
+            raise ValueError("Invalid asset ID")
+        self.get(token,i)
+        # Never invalidate historical project revisions. Only unused assets can be removed.
+        if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project'").fetchone():
+            rows=self.db.execute("SELECT brief FROM project WHERE owner=? UNION ALL SELECT h.brief FROM project_history h JOIN project p ON p.id=h.project_id WHERE p.owner=?",(owner,owner))
+            for raw, in rows:
+                config=json.loads(raw).get("media")
+                if isinstance(config,dict) and i in config.get("asset_ids",[]):
+                    raise ValueError("Asset referenced by saved project or history")
+        with self.db:
+            self.db.execute("DELETE FROM media_asset WHERE owner=? AND id=?",(owner,i))
+        return {"ok":True}
     def render(self,token,config):
         if not isinstance(config,dict) or set(config)!={"mode","title","asset_ids"} or not isinstance(config["mode"],str) or config["mode"] not in MODES:
             raise ValueError("Invalid media effect")

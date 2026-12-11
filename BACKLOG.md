@@ -73,3 +73,5 @@ Expanded booking capacity to overlapping intervals with persisted accepted inter
 Expanded first-party library to 12 configurable components and six layouts; static-target compatibility report with active pin and upstream advisory context, advisory-aware recommendations, and actual runtime/file hash/third-party notices manifest in every generated export. Framework conversion/execution remains unsupported. CI pending.
 
 Added explicit account-owned local PNG media storage (20 assets per account), bounded decoding, metadata stripping, rights attestation, image reveal/comparison/accordion/pair effects integrated into saved projects and independent exports. No external image uploads or arbitrary executable imports. Full Canvas Lab effect embedding and asset deletion/migration remain outstanding. CI pending.
+
+Media follow-up: invalid PNG compression returns validation error; explicit deletion for unused account assets, with saved/history references protected. Browser independently serves extracted media-bearing export under actual CSP. Added real public pinned npm v3 lockfile/SBOM CI fixture (MDN express tutorial, 52c8a3d). No source install. CI pending.

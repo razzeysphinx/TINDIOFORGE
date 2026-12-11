@@ -167,6 +167,8 @@ def handler(service):
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/media/upload":
                 return media.upload(self.token(),**data)
+            if path.path=="/media/remove":
+                return media.remove(self.token(),data["id"])
             if path.path=="/components/preview":
                 service.auth.identity(self.token())
                 return component_preview(data)

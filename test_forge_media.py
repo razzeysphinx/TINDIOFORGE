@@ -41,3 +41,29 @@ class MediaTests(unittest.TestCase):
             assemble(s,b,brief)
         with self.assertRaises(ValueError):
             clean_png(base64.b64encode(b"not an image").decode())
+
+    def test_invalid_compression_and_removal(self):
+        invalid=SIGNATURE+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,2,0,0,0))+chunk(b"IDAT",b"broken")+chunk(b"IEND",b"")
+        with self.assertRaises(ValueError):
+            clean_png(base64.b64encode(invalid).decode())
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("a","long-password-1")
+        token=s.auth.login("a","long-password-1")
+        m=Media(s)
+        i=m.upload(token,"Image","Red pixel",image_fixture(),True)["id"]
+        j=m.upload(token,"Second","Second red pixel",image_fixture(),True)["id"]
+        for mode in ("before-after","image-accordion","photo-pair"):
+            html,css,metadata=m.render(token,{"mode":mode,"title":"Test","asset_ids":[i,j]})
+            self.assertEqual(html.count("data:image/png;base64,"),2)
+            self.assertEqual(len(metadata["assets"]),2)
+        p=Projects(s)
+        brief=dict(name="Cafe",industry="restaurant",description="",items=["Coffee"],media={"mode":"image-reveal","title":"Photo","asset_ids":[i]})
+        saved=p.save(token,brief)
+        brief["media"]=None
+        p.save(token,brief,saved["id"],saved["revision"])
+        with self.assertRaises(ValueError):
+            m.remove(token,i)
+        self.assertEqual(m.remove(token,j),{"ok":True})
+        self.assertEqual(len(m.list(token)),1)
