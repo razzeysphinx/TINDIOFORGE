@@ -5,7 +5,7 @@ from forge_framework import adapt,source
 class FrameworkTests(unittest.TestCase):
     def test_source_tree_and_manifest(self):
         files=generate("Cafe <script>","restaurant","Description",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Real team"}])
-        for target in ("react","vue","tailwind","next","react-client"):
+        for target in ("react","vue","tailwind","next","react-client","vue-client"):
             result=adapt(files,target)
             data=json.loads(result["framework/pages.json"])
             self.assertEqual(set(data["pages"]),{"index.html","team.html"})
@@ -15,3 +15,14 @@ class FrameworkTests(unittest.TestCase):
             self.assertEqual(result["index.html"],files["index.html"])
         with self.assertRaises(ValueError):
             source("<html><body><script>bad</script></body></html>")
+
+    def test_client_public_data_minimization(self):
+        config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red","price_minor":49900,"stock":37}]}
+        files=generate("Cafe","retail","",["Coffee"],commerce=config)
+        for target in ("react-client","vue-client"):
+            result=adapt(files,target)
+            public=json.loads(result["framework/public-project.json"])
+            self.assertEqual(public["commerce"]["variants"],[{"sku":"red","price_minor":49900}])
+            self.assertEqual(public["items"],["Coffee"])
+            blank=adapt(generate("Cafe","retail","",["Coffee"],sections=[]),target)
+            self.assertEqual(json.loads(blank["framework/public-project.json"])["items"],[])

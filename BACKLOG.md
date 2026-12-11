@@ -166,3 +166,5 @@ Cargo public package dependency edges now resolved against unique lockfile ident
 Added reversible owner-scoped project archive/restore with optimistic revision invalidation, retained data/history/assets and archived-project dashboard. Archived projects reject stale or current save/duplicate until restored. CI pending.
 
 Operator inbox now shows actual status counts, filters requests/carts by status, and limits each rendered inbox list to 50 entries per page. Contacts and inventory still load in full; this is not production-scale query pagination. Variant stock change audit captures successful allocations, releases and manual adjustments in the same transaction, with recent history in operator UI; no retroactive history fabricated. Added browser archive/restore, status filter and stock audit checks. CI pending.
+
+Added optional Vue interactive catalog/cart build alongside React, with native fallback and local-only script route. Both client adapters now bundle only public item names and variant price/SKU, excluding stock and hidden catalog data. React reset event handling repaired. Browser builds and fallback tests pending.
