@@ -74,6 +74,10 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/projects/history":
+                return projects.history(self.token(),**data)
+            if path.path=="/projects/restore":
+                return projects.restore(self.token(),**data)
             if path.path=="/projects/save":
                 return projects.save(self.token(),**data)
             if path.path=="/generate":

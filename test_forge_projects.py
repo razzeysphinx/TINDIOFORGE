@@ -23,3 +23,11 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.save(a,brief,saved["id"],1)
         self.assertEqual(p.list(a)[0]["brief"]["name"],"Updated")
+
+        self.assertEqual(p.history(b,saved["id"]),[])
+        self.assertEqual(len(p.history(a,saved["id"])),2)
+        with self.assertRaises(ValueError):
+            p.restore(b,saved["id"],2,1)
+        self.assertEqual(p.restore(a,saved["id"],2,1)["revision"],3)
+        self.assertEqual(p.list(a)[0]["brief"]["name"],"Shop")
+        self.assertEqual(len(p.history(a,saved["id"])),3)
