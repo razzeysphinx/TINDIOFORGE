@@ -45,8 +45,11 @@ class Fragment(HTMLParser):
 def sanitize(source):
     if not isinstance(source,str) or not 1<=len(source)<=32768:
         raise ValueError("Invalid source length")
+    # For a conventional standalone document, discard the head and render only
+    # the body through exactly the same fail-closed fragment parser.
+    match=re.fullmatch(r"\s*<!doctype html>\s*<html(?:\s+[^<>]*)?>\s*<head>.*?</head>\s*<body(?:\s+[^<>]*)?>(.*?)</body>\s*</html>\s*",source,re.I|re.S)
     parser=Fragment()
-    parser.feed(source)
+    parser.feed(match.group(1) if match else source)
     parser.close()
     if parser.stack or not parser.parts:
         raise ValueError("Incomplete fragment")

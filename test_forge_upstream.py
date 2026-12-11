@@ -52,3 +52,9 @@ class UpstreamTests(unittest.TestCase):
             with self.subTest(text=text),self.assertRaises(ValueError):
                 sanitize(text)
         self.assertEqual(sanitize("<p>&lt;script&gt;</p>"),"<p>&lt;script&gt;</p>")
+
+    def test_document_body_only(self):
+        source='<!DOCTYPE html><html lang="en"><head><script>alert(1)</script></head><body><p>Content</p></body></html>'
+        self.assertEqual(sanitize(source),'<p>Content</p>')
+        with self.assertRaises(ValueError):
+            sanitize(source.replace('<p>Content</p>','<script>alert(1)</script>'))

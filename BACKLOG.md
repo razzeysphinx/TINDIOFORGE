@@ -22,3 +22,5 @@ Commit 2e68867 passed registry, browser and Docker CI. Added opt-in live GitHub 
 5a10785: registry, browser and Docker CI passed. Added approved pinned static HTML import, Git blob integrity checks, pinned license fetch, file review evidence, revocation-gated preview, dashboard and adversarial tests. Live discovery workflow now runs on relevant pushes. Actual live HTML import and richer CSS/framework rendering still require verification. No third-party code execution.
 
 Added component selection and assembly into independent website exports, version approval checks at generation time, MIT/CC0 attribution manifests and full license text in ZIPs. Other licenses preview-only pending export review. Acceptance/security documentation added. Live import and latest CI pending.
+
+6e99bcd: all four CI checks passed, including live public discovery. Added narrowly scoped HTML body extraction and pinned CC0 fixture verified by source inspection (mdn/learning-area, 21973263ba859ff3477919087b488157f9d618a6); live test runs in disposable database and checks independent assembly for all three industries. Awaiting latest CI.
