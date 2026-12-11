@@ -30,8 +30,10 @@ class GovernanceTests(unittest.TestCase):
         db.execute("CREATE TABLE advisory_scan(id INTEGER PRIMARY KEY,resource_id INTEGER,sha TEXT,status TEXT,results TEXT)")
         db.execute("INSERT INTO advisory_scan VALUES(1,?,?,?,?)",(self.rid,"a"*40,"cancelled",'[{"advisories":["OSV-fixture"]}]'))
         db.execute("INSERT INTO advisory_scan VALUES(2,?,?,?,?)",(self.rid,"a"*40,"cancelled",'[]'))
+        db.commit()
         with self.assertRaisesRegex(ValueError,"Incomplete scan"):
             self.gov.decide(self.rid,"a"*40,self.review,True,"admin")
         db.execute("INSERT INTO advisory_scan VALUES(3,?,?,?,?)",(self.rid,"a"*40,"completed",'[]'))
+        db.commit()
         self.gov.decide(self.rid,"a"*40,self.review,True,"admin")
         self.assertEqual(self.gov.status(self.rid,"a"*40),"approved")

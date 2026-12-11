@@ -35,3 +35,31 @@ class VulnerabilityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             scanner.scan(token,rid,"a"*40,lambda q:{"results":[{},{"next_page_token":"next"}]})
         self.assertEqual(scanner.get(token,rid,"a"*40)["result"],report)
+
+    def test_stale_report_rejects_new_approval(self):
+        import json
+        from forge_versions import Versions
+        registry=Registry(":memory:")
+        self.addCleanup(registry.close)
+        service=ForgeService(registry)
+        service.auth.create_account("admin","long-password-1","admin")
+        token=service.auth.login("admin","long-password-1")
+        rid=service.register(token,"owner/repo","ui","a"*40,"MIT")
+        def read(path):
+            if "package.json" in path:
+                return blob('{"dependencies":{"example":"1.0.0"}}',"package.json")
+            raise HTTPError(path,404,"missing",{},None)
+        inv=Inventory(service)
+        inv.scan(token,rid,"a"*40,read)
+        scanner=Vulnerabilities(service)
+        scanner.scan(token,rid,"a"*40,lambda q:{"results":[{}]})
+        service.review(token,rid,"a"*40,"commercial-reuse","license","review","test",True)
+        data=inv.get(token,rid,"a"*40)["result"]
+        data["note"]="new inventory scope"
+        with registry.db:
+            registry.db.execute("UPDATE dependency_inventory SET result=?",(json.dumps(data),))
+        self.assertTrue(Versions(service).manifest(token,rid,"a"*40)["security"]["stale"])
+        with self.assertRaisesRegex(ValueError,"stale"):
+            service.review(token,rid,"a"*40,"commercial-reuse","license","review","test",True)
+        scanner.scan(token,rid,"a"*40,lambda q:{"results":[{}]})
+        service.review(token,rid,"a"*40,"commercial-reuse","license","review","test",True)

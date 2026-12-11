@@ -1,5 +1,6 @@
 """Explicit active approved-version selection with append-only activation history."""
 import json
+from forge_fingerprint import fingerprint
 
 class Versions:
     def __init__(self,service):
@@ -42,6 +43,10 @@ class Versions:
             if report:
                 result=json.loads(report[0])
                 security={"status":"advisories-found" if result["matches"] else "no-matches-in-scanned-scope","checked_at":report[1],"coverage":result["coverage"],"matches":result["matches"]}
+                if exists("dependency_inventory"):
+                    inventory=self.db.execute("SELECT result FROM dependency_inventory WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
+                    if inventory:
+                        security["stale"]=fingerprint(json.loads(inventory[0]))!=result.get("inventory_sha256")
         if exists("advisory_scan"):
             scan=self.db.execute("SELECT id,status,exact,results FROM advisory_scan WHERE resource_id=? AND sha=? ORDER BY id DESC LIMIT 1",(resource_id,sha)).fetchone()
             if scan:

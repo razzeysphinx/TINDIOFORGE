@@ -1,7 +1,7 @@
 """Bounded OSV advisory checks for exact direct dependency declarations."""
 import json
 import re
-import hashlib
+from forge_fingerprint import fingerprint
 from urllib.request import Request,build_opener
 from forge_discover import NoRedirect,require_public
 from forge_inventory import Inventory
@@ -69,9 +69,6 @@ def lookup(exact,reader):
             raise ValueError("Invalid advisory list")
         results.append({"ecosystem":e,"name":n,"version":v,"advisories":sorted(set(x["id"] for x in vulns))})
     return results
-
-def fingerprint(inventory):
-    return hashlib.sha256(json.dumps(inventory,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 
 def make_report(inventory,results,unresolved):
     lock=inventory.get("lockfile")
@@ -179,6 +176,10 @@ class Vulnerabilities:
         results=lookup(exact,reader)
         report=make_report(inventory["result"],results,unresolved)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            latest=self.inventory.get(token,resource_id,sha)
+            if latest["status"]!="scanned" or fingerprint(latest["result"])!=report["inventory_sha256"]:
+                raise ValueError("Inventory changed during advisory scan")
             self.store(resource_id,sha,report)
         return report
     def get(self,token,resource_id,sha):

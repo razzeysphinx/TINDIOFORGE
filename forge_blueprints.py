@@ -22,7 +22,7 @@ def recommend(service,token,industry):
         if license_id not in {"MIT","CC0-1.0"} or category not in categories|COMMON:
             continue
         status=fragment_status(service,token,item)
-        if status["security"]["status"]=="advisories-found":
+        if status["security"]["status"]=="advisories-found" or status["security"].get("stale") or status["security"].get("latest_scan",{}).get("matches_so_far",0):
             continue
         score=4 if category in categories else 2
         reason="Industry match" if category in categories else "General static component"
