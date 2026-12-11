@@ -11,6 +11,7 @@ COOKIE="forge_customer"
 USERNAME=re.compile(r"[a-z0-9][a-z0-9_.-]{2,63}")
 def schema(conn):
     conn.execute("CREATE TABLE IF NOT EXISTS customer_account(id INTEGER PRIMARY KEY,username TEXT NOT NULL UNIQUE,salt BLOB NOT NULL,password_hash BLOB NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
 def valid(username,password):
     if not isinstance(username,str) or not USERNAME.fullmatch(username) or not isinstance(password,str) or not 12<=len(password)<=256:
         raise ValueError("Use lowercase username 3–64 characters and password 12–256 characters")
@@ -26,7 +27,11 @@ def register(db,username,password):
         if conn.execute("SELECT count(*) FROM customer_account").fetchone()[0]>=1000:
             raise ValueError("Local account limit reached")
         try:
-            return conn.execute("INSERT INTO customer_account(username,salt,password_hash) VALUES (?,?,?)",(username,salt,digest)).lastrowid
+            conn.execute("CREATE TABLE IF NOT EXISTS customer_account_epoch(id INTEGER PRIMARY KEY AUTOINCREMENT)")
+            conn.execute("INSERT OR IGNORE INTO customer_account_epoch(id) SELECT id FROM customer_account")
+            account=conn.execute("INSERT INTO customer_account_epoch DEFAULT VALUES").lastrowid
+            conn.execute("INSERT INTO customer_account(id,username,salt,password_hash) VALUES (?,?,?,?)",(account,username,salt,digest))
+            return account
         except sqlite3.IntegrityError:
             raise ValueError("Account unavailable") from None
 def login(db,username,password):
@@ -75,6 +80,8 @@ def close_account(db,account,password):
             if conn.execute("SELECT 1 FROM cart_order WHERE account_id=? AND status IN ('pending','accepted')",(account,)).fetchone():
                 raise ValueError("Close or complete active requests before closing account")
             conn.execute("UPDATE cart_order SET account_id=NULL WHERE account_id=?",(account,))
+        conn.execute("CREATE TABLE IF NOT EXISTS customer_account_epoch(id INTEGER PRIMARY KEY AUTOINCREMENT)")
+        conn.execute("INSERT OR IGNORE INTO customer_account_epoch(id) SELECT id FROM customer_account")
         conn.execute("DELETE FROM customer_account WHERE id=?",(account,))
 
 def page(title,body):
@@ -96,7 +103,14 @@ class Portal:
         except CookieError:
             return "",None
         key=hashlib.sha256(token.encode()).hexdigest()
-        return key,self.sessions.get(key)
+        session=self.sessions.get(key)
+        if session:
+            with sqlite3.connect(self.db) as conn:
+                row=conn.execute("SELECT salt FROM customer_account WHERE id=?",(session[1],)).fetchone()
+            if not row or not hmac.compare_digest(row[0],session[3]):
+                self.sessions.pop(key,None)
+                session=None
+        return key,session
     def revoke_account_sessions(self,account):
         for key,session in list(self.sessions.items()):
             if session[1]==account:
@@ -229,7 +243,9 @@ class Portal:
             account=(register if handler.path=="/account/register" else login)(self.db,data["username"],data["password"])
             self.sessions.pop(key,None)
             token=secrets.token_urlsafe(32)
-            self.sessions[hashlib.sha256(token.encode()).hexdigest()]=(now+3600,account,secrets.token_urlsafe(32))
+            with sqlite3.connect(self.db) as conn:
+                salt=conn.execute("SELECT salt FROM customer_account WHERE id=?",(account,)).fetchone()[0]
+            self.sessions[hashlib.sha256(token.encode()).hexdigest()]=(now+3600,account,secrets.token_urlsafe(32),salt)
             return self.redirect(handler,self.cookie_name+"="+token+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600")
         except (ValueError,PermissionError,UnicodeError,TimeoutError):
             self.respond(handler,400,page("Account request not applied",'<p>Invalid or unavailable account details.</p><a href="/account">Return to account</a>'))

@@ -29,6 +29,29 @@ class PrivacyTests(unittest.TestCase):
             with self.assertRaises(PermissionError):
                 account_data(db,a)
             replacement=register(db,"buyer-a","new-password-123")
+            self.assertNotEqual(replacement,a)
             self.assertEqual(account_data(db,replacement)["orders"],[])
             self.assertEqual([r["id"] for r in account_data(db,b)["orders"]],[second["id"]])
             self.assertEqual(len(orders(db,config)),3)
+
+    def test_cross_process_session_revocation(self):
+        from forge_customer import Portal,change_password
+        from hashlib import sha256
+        from types import SimpleNamespace
+        from http.cookies import SimpleCookie
+        import sqlite3,time
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            account=register(db,"buyer-a","long-password-123")
+            other=Portal(db)
+            with sqlite3.connect(db) as conn:
+                salt=conn.execute("SELECT salt FROM customer_account WHERE id=?",(account,)).fetchone()[0]
+            token="fixture-token"
+            other.sessions[sha256(token.encode()).hexdigest()]=(time.monotonic()+60,account,"csrf",salt)
+            handler=SimpleNamespace(headers={"Cookie":other.cookie_name+"="+token})
+            self.assertEqual(other.identity(handler),account)
+            change_password(db,account,"long-password-123","new-password-123")
+            self.assertIsNone(other.identity(handler))
+            close_account(db,account,"new-password-123")
+            replacement=register(db,"buyer-a","new-password-456")
+            self.assertNotEqual(account,replacement)

@@ -13,6 +13,7 @@ on:
       - 'forge_lockfiles.py'
       - 'forge_inventory.py'
       - 'live_lockfile_check.py'
+      - 'live_cargo_check.py'
       - 'live_acceptance_check.py'
       - 'forge_audit_catalog.py'
       - 'live_audit_catalog_check.py'
@@ -31,5 +32,6 @@ jobs:
       - run: python3 live_upstream_check.py
       - run: python3 live_osv_check.py
       - run: python3 live_lockfile_check.py
+      - run: python3 live_cargo_check.py
       - run: python3 live_acceptance_check.py
       - run: python3 live_audit_catalog_check.py
