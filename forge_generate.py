@@ -31,7 +31,7 @@ def generate(name, industry, description, items, accent=None, sections=None):
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
     date_fields='<label>Requested date <input name="date" type="date" required></label><label>Requested time <input name="time" type="time" required></label>'
     details={"restaurant":date_fields+'<label>Party size <input name="party" type="number" min="1" max="20" value="2" required></label>',"clinic":date_fields,"retail":'<label>Quantity <input name="quantity" type="number" min="1" max="100" value="1" required></label>'}[industry]
-    form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" required>'+options+'</select></label>'+details+'<button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
+    form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" aria-label="Item" required>'+options+'</select></label>'+details+'<button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
     allowed=["catalog","information","request"]
     sections=allowed if sections is None else sections
     if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):

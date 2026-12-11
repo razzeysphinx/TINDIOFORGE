@@ -21,15 +21,19 @@ def main():
                 expect(page.get_by_label("Item",exact=True)).to_be_visible()
                 assert page.evaluate("document.documentElement.lang")=="en"
                 assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                page.keyboard.press("Tab")
-                expect(page.get_by_label("Name",exact=True)).to_be_focused()
-                page.keyboard.press("Tab")
-                expect(page.get_by_label("Item",exact=True)).to_be_focused()
-                fields={"restaurant":["Requested date","Requested time","Party size"],"clinic":["Requested date","Requested time"],"retail":["Quantity"]}[industry]
-                for field in fields:
+                fields={"restaurant":["date","time","party"],"clinic":["date","time"],"retail":["quantity"]}[industry]
+                expected=["name","item",*fields,"BUTTON"]
+                visited=[]
+                # Chromium native date/time controls may have multiple internal
+                # keyboard stops. Verify each distinct control in DOM order.
+                for _ in range(25):
                     page.keyboard.press("Tab")
-                    expect(page.get_by_label(field,exact=True)).to_be_focused()
-                page.keyboard.press("Tab")
+                    active=page.evaluate("document.activeElement.name || document.activeElement.tagName")
+                    if not visited or active!=visited[-1]:
+                        visited.append(active)
+                    if active=="BUTTON":
+                        break
+                assert visited==expected,visited
                 expect(page.get_by_role("button",name="Submit request")).to_be_focused()
                 assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle")!="none"
                 page.close()

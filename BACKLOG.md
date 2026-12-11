@@ -28,3 +28,5 @@ Added component selection and assembly into independent website exports, version
 Added deterministic blueprint recommendations, browser keyboard/viewport checks for each generated industry, consistent SQLite backups excluding live sessions, and backup restoration tests. Full WCAG audit, rich framework rendering, production security and optional features remain outstanding.
 
 Domain-specific request fields and operator inbox added: restaurant date/time/party size, clinic date/time, retail quantity; persistent pending/accepted/declined status and local CLI review. No automatic availability, payments, inventory or clinical records. CI pending.
+
+7b04808 registry and Docker passed; browser standalone check failed because the wrapping select label included option text. Added an explicit accessible name and native date/time keyboard-stop handling. Reverification required.
