@@ -3,6 +3,7 @@ import argparse
 import getpass
 import json
 import sqlite3
+from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
 from forge_registry import Registry
@@ -29,6 +30,9 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/identity":
+                    username,role=service.auth.identity(self.token())
+                    return {"username":username,"role":role}
                 if path.path=="/resources":
                     return service.search(self.token(),parse_qs(path.query).get("q",[""])[0])
                 raise LookupError()
@@ -52,6 +56,17 @@ def handler(service):
                 return {"ok":True}
             raise LookupError()
         def run_request(self):
+            if self.command == 'GET' and self.path in ('/', '/dashboard.js'):
+                name = 'dashboard.html' if self.path == '/' else 'dashboard.js'
+                body = Path(__file__).with_name(name).read_bytes()
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8')
+                self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+                self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Content-Length', str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             try:
                 self.reply(200,self.dispatch())
             except PermissionError:
