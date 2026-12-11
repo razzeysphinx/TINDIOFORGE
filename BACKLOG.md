@@ -3,3 +3,6 @@ Deferred: exhaustive F01 research, large component catalog, advanced motion/3D, 
 Required before MVP acceptance: real GitHub metadata and update detection, independently verified licensing, isolated approved component preview, dashboard collections, configurable business modules, browser/mobile/accessibility tests, secure local API and independent exports.
 Current batch: original static website export CLI for three industries. Not a complete business backend. No third-party imports, paid services or production deployment.
 Next: authenticated generator UI, persistent project editing, booking/order persistence, discovery and browser verification.
+
+## Integration checkpoint
+Implemented: authenticated project persistence, revision conflict checks, GitHub discovery adapter, dashboard collections, standalone SQLite request intake. Previous project CI passed. Latest batch adds HTTP lifecycle coverage and local login throttling. Remaining: browser execution, approved component previews, live discovery, full license evidence, accessibility, stronger production-grade security. Local-only architecture remains intentional.

@@ -41,6 +41,23 @@ class WebTests(unittest.TestCase):
         token=request("/login",{"username":"admin","password":"long-password-1"})["token"]
         request("/resources",{"name":"owner/repo","category":"ui","sha":"a"*40,"license":"MIT"},token)
         self.assertEqual(len(request("/resources",token=token)),1)
+        brief={"name":"Cafe","industry":"restaurant","description":"Local","items":["Coffee"]}
+        saved=request("/projects/save",{"brief":brief},token)
+        self.assertEqual(request("/projects",token=token)[0]["id"],saved["id"])
+        self.assertIn("Coffee",request("/preview",brief,token)["html"])
+        import base64,io,zipfile
+        with zipfile.ZipFile(io.BytesIO(base64.b64decode(request("/generate",brief,token)["zip"]))) as archive:
+            self.assertIn("server.py",archive.namelist())
+            self.assertIsNone(archive.testzip())
+        request("/collections/add",{"collection":"Favorites","resource_id":1,"sha":"a"*40},token)
+        self.assertEqual(len(request("/collections",token=token)),1)
+        for _ in range(9):
+            with self.assertRaises(HTTPError) as error:
+                request("/login",{"username":"admin","password":"incorrect"})
+            self.assertEqual(error.exception.code,403)
+        with self.assertRaises(HTTPError) as error:
+            request("/login",{"username":"admin","password":"incorrect"})
+        self.assertEqual(error.exception.code,429)
         request("/logout",{},token)
         with self.assertRaises(HTTPError):
             request("/resources",token=token)

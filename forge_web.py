@@ -1,5 +1,6 @@
 """Loopback-only development API. Not a production server."""
 import argparse
+import time
 from forge_discover import discover
 from urllib.error import URLError
 import base64
@@ -18,6 +19,7 @@ from forge_collections import Collections
 def handler(service):
     collections=Collections(service)
     projects=Projects(service)
+    login_attempts=[]
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -59,6 +61,11 @@ def handler(service):
             if not isinstance(data,dict):
                 raise ValueError("Object required")
             if path.path=="/login":
+                now=time.monotonic()
+                login_attempts[:]=[t for t in login_attempts if now-t<60]
+                if len(login_attempts)>=10:
+                    raise BlockingIOError("Login rate limit")
+                login_attempts.append(now)
                 return {"token":service.auth.login(**data)}
             if path.path=="/logout":
                 service.auth.logout(self.token())
@@ -74,7 +81,8 @@ def handler(service):
                 return {"zip":base64.b64encode(export(**data)).decode("ascii")}
             if path.path=="/preview":
                 service.auth.identity(self.token())
-                return {"html":generate(**data)["index.html"].replace('<link rel="stylesheet" href="style.css">',"<style>"+generate(**data)["style.css"]+"</style>")}
+                page=generate(**data)
+                return {"html":page["index.html"].replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
             if path.path=="/collections/add":
                 collections.add(self.token(),**data)
                 return {"ok":True}
@@ -86,6 +94,9 @@ def handler(service):
                 return {"ok":True}
             raise LookupError()
         def run_request(self):
+            self.connection.settimeout(15)
+            if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):
+                return self.reply(403,{'error':'Invalid host'})
             if self.command == 'GET' and self.path in ('/', '/dashboard.js'):
                 name = 'dashboard.html' if self.path == '/' else 'dashboard.js'
                 body = Path(__file__).with_name(name).read_bytes()
@@ -99,6 +110,8 @@ def handler(service):
                 return
             try:
                 self.reply(200,self.dispatch())
+            except BlockingIOError:
+                self.reply(429,{"error":"Too many login attempts"})
             except PermissionError:
                 self.reply(403,{"error":"Access denied"})
             except URLError:
