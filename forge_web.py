@@ -8,8 +8,10 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlsplit, parse_qs
 from forge_registry import Registry
 from forge_service import ForgeService
+from forge_collections import Collections
 
 def handler(service):
+    collections=Collections(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -30,6 +32,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/collections":
+                    return collections.list(self.token())
                 if path.path=="/catalog":
                     return service.catalog(self.token(),parse_qs(path.query).get("q",[""])[0])
                 if path.path=="/identity":
@@ -53,6 +57,12 @@ def handler(service):
                 return {"ok":True}
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
+            if path.path=="/collections/add":
+                collections.add(self.token(),**data)
+                return {"ok":True}
+            if path.path=="/collections/remove":
+                collections.remove(self.token(),**data)
+                return {"ok":True}
             if path.path=="/review":
                 service.review(self.token(),**data)
                 return {"ok":True}
