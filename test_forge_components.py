@@ -11,9 +11,11 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        result=generate("Business","retail","",["Product"],component_blocks=blocks)
-        self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
-        self.assertEqual(result["index.html"].count('class="forge-component '),4)
+        self.assertEqual(len(blocks),12)
+        for start in range(0,len(blocks),4):
+            result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
+            self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
+            self.assertEqual(result["index.html"].count('class="forge-component '),4)
         with self.assertRaises(ValueError):
             generate("Business","retail","",["Product"],component_blocks=blocks*2)
         with self.assertRaises(ValueError):

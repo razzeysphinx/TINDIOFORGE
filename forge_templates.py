@@ -4,6 +4,9 @@ TEMPLATES={
  "grid":dict(name="Catalog grid",description="Responsive grid for products, menus and services",css=""),
  "editorial":dict(name="Editorial list",description="Single-column text-first layout",css="main ul{display:block}main li{margin-bottom:var(--forge-spacing);border-width:0 0 1px;padding-inline:0}header{max-width:48rem}"),
  "compact":dict(name="Compact catalog",description="Dense two-column catalog where space permits",css="main ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr))}header,main{padding:clamp(1rem,3vw,2rem)}"),
+ "split":dict(name="Split workspace",description="Two-column sections on wide screens; stacked on mobile",css="main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2rem}main>section{min-width:0}main>section:has(form){grid-column:1/-1}@media(max-width:720px){main{display:block}}"),
+ "showcase":dict(name="Showcase",description="Large introduction and spacious section panels",css="header{padding-block:clamp(2rem,10vw,7rem)}header h1{font-size:clamp(2rem,6vw,4rem);line-height:1.1}main>section{padding:clamp(1rem,3vw,2rem);margin-bottom:2rem;border:1px solid #bbb;border-radius:var(--forge-radius)}"),
+ "minimal":dict(name="Minimal service site",description="Centered narrow reading column",css="header,main{max-width:48rem}main ul{display:block}main li{border:0;border-bottom:1px solid #bbb;border-radius:0}main>section{margin-block:2rem}"),
 }
 SECTIONS=["catalog","information","request","faq","about"]
 DEFAULT_SECTIONS=SECTIONS[:3]

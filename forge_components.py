@@ -5,6 +5,14 @@ COMPONENTS={
  "process-steps":("Process steps","Explain the real customer journey in order","ol"),
  "price-list":("Price list","Publish user-supplied prices or quotations","dl"),
  "contact-details":("Contact details","Display user-provided address, hours or contact information","dl"),
+ "faq-accordion":("FAQ accordion","Native disclosure controls for actual questions and answers","details"),
+ "testimonials":("Testimonials","Publish only authentic quotes with permission","quotes"),
+ "service-comparison":("Service comparison","Compare actual service options","dl"),
+ "team-directory":("Team directory","List real team members and roles","ul"),
+ "milestone-timeline":("Milestone timeline","Chronological events or project milestones","ol"),
+ "specification-table":("Specification table","Label and value product specifications","table"),
+ "notice-list":("Notice list","Operational notices or requirements","ul"),
+ "resource-directory":("Resource directory","Describe resources without external links","ul"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -24,13 +32,19 @@ def normalize(block):
 def render(block):
     block=normalize(block)
     kind=COMPONENTS[block["component"]][2]
-    if kind=="dl":
+    if kind=="details":
+        body="".join("<details><summary>"+escape(r["label"])+"</summary><p>"+escape(r["value"])+"</p></details>" for r in block["rows"])
+    elif kind=="quotes":
+        body="".join("<figure><blockquote><p>"+escape(r["value"])+"</p></blockquote><figcaption>"+escape(r["label"])+"</figcaption></figure>" for r in block["rows"])
+    elif kind=="table":
+        body="<table><caption>"+escape(block["title"])+" details</caption><tbody>"+"".join("<tr><th scope=\"row\">"+escape(r["label"])+"</th><td>"+escape(r["value"])+"</td></tr>" for r in block["rows"])+"</tbody></table>"
+    elif kind=="dl":
         body="<dl>"+"".join("<div><dt>"+escape(r["label"])+"</dt><dd>"+escape(r["value"])+"</dd></div>" for r in block["rows"])+"</dl>"
     else:
         body="<"+kind+">"+"".join("<li><h3>"+escape(r["label"])+"</h3><p>"+escape(r["value"])+"</p></li>" for r in block["rows"])+"</"+kind+">"
     return '<section class="forge-component forge-component-'+block["component"]+'"><h2>'+escape(block["title"])+"</h2>"+body+"</section>"
 
-CSS=".forge-component h3{margin:0 0 .5rem}.forge-component dl{margin:0}.forge-component dl div{border-bottom:1px solid #bbb;padding:var(--forge-spacing,1rem) 0}.forge-component dt{font-weight:700}.forge-component dd{margin:.35rem 0 0;overflow-wrap:anywhere}.forge-component ol{padding-left:1.6rem}.forge-component li{overflow-wrap:anywhere}"
+CSS=".forge-component h3{margin:0 0 .5rem}.forge-component dl{margin:0}.forge-component dl div{border-bottom:1px solid #bbb;padding:var(--forge-spacing,1rem) 0}.forge-component dt{font-weight:700}.forge-component dd{margin:.35rem 0 0;overflow-wrap:anywhere}.forge-component ol{padding-left:1.6rem}.forge-component li{overflow-wrap:anywhere}.forge-component table{width:100%;border-collapse:collapse;table-layout:fixed}.forge-component th,.forge-component td{text-align:left;border-bottom:1px solid #bbb;padding:.65rem;overflow-wrap:anywhere}.forge-component figure{margin:1rem 0;padding:1rem;border-inline-start:4px solid var(--forge-accent,#555)}.forge-component blockquote{margin:0}.forge-component figcaption{font-weight:600;margin-top:.5rem}.forge-component details{margin:.5rem 0;padding:.75rem;border:1px solid #bbb}.forge-component summary{cursor:pointer;font-weight:600}.forge-component-milestone-timeline li{border-inline-start:3px solid var(--forge-accent,#555)}"
 
 def assemble(blocks=None):
     if blocks is None:

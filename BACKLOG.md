@@ -69,3 +69,5 @@ Core MVP acceptance passed live (ce3e2b9); axe checks passed (07b4ff2) with manu
 Added npm v2/v3 pinned lockfile inventory, CycloneDX component export, OSV nested dependency inclusion and advisory-aware new review gate. Other package managers, large-lockfile pagination, dependency graph and automated revocation remain open. CI pending.
 
 Expanded booking capacity to overlapping intervals with persisted accepted interval snapshots, optional per-service durations, transactional cancellation/fulfillment and recorded stock restoration, append-only status history. Legacy accepted retail rows lacking allocations cannot be cancelled automatically. No payment, notification or provider-specific calendar. CI pending.
+
+Expanded first-party library to 12 configurable components and six layouts; static-target compatibility report with active pin and upstream advisory context, advisory-aware recommendations, and actual runtime/file hash/third-party notices manifest in every generated export. Framework conversion/execution remains unsupported. CI pending.

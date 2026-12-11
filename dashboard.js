@@ -182,3 +182,5 @@ el("preview-page").addEventListener("change",()=>{if(el("generator").reportValid
 async function inventoryAction(path,download=false){try{const form=el("inventory");if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form));data.resource_id=Number(data.resource_id);const result=await api(path,data);el("inventory-results").textContent=JSON.stringify(result,null,2);if(download){const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="forge-sbom.cdx.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}catch(err){message(err.message);}}
 el("lockfile-read").addEventListener("click",()=>inventoryAction("/inventory/lockfile"));
 el("sbom-download").addEventListener("click",()=>inventoryAction("/inventory/sbom",true));
+
+el("compatibility").addEventListener("click",async()=>{try{const b=brief();el("quality-results").textContent=JSON.stringify(await api("/compatibility",{fragment_ids:b.fragment_ids,component_blocks:b.component_blocks,layout:b.layout}),null,2);}catch(err){message(err.message);}});

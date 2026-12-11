@@ -17,6 +17,7 @@ from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
 from forge_upstream import Upstream
 from forge_blueprints import recommend
+from forge_compatibility import check as compatibility
 from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
 from forge_vulnerabilities import Vulnerabilities
@@ -163,6 +164,8 @@ def handler(service):
             if path.path=="/motion/preview":
                 service.auth.identity(self.token())
                 return motion_preview(data)
+            if path.path=="/compatibility":
+                return compatibility(service,self.token(),data["fragment_ids"],data["component_blocks"],data["layout"])
             if path.path=="/recommend":
                 return recommend(service,self.token(),data["industry"])
             if path.path=="/upstream/import":

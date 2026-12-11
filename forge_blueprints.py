@@ -3,6 +3,7 @@ from forge_generate import BLUEPRINTS
 from forge_industries import profile
 from forge_templates import catalog
 from forge_upstream import Upstream
+from forge_compatibility import fragment_status
 
 
 COMMON={"ui","layout","accessibility","accessibility example","navigation","card","design"}
@@ -20,7 +21,14 @@ def recommend(service,token,industry):
         category=category.strip().lower()
         if license_id not in {"MIT","CC0-1.0"} or category not in categories|COMMON:
             continue
-        score=2 if category in categories else 1
-        choices.append(dict(id=item["id"],path=item["path"],sha=item["sha"],score=score,reason="Industry match" if score==2 else "General static component"))
+        status=fragment_status(service,token,item)
+        if status["security"]["status"]=="advisories-found":
+            continue
+        score=4 if category in categories else 2
+        reason="Industry match" if category in categories else "General static component"
+        if status["active"]:
+            score+=1
+            reason+="; active approved pin"
+        choices.append(dict(id=item["id"],path=item["path"],sha=item["sha"],score=score,reason=reason,security=status["security"]["status"]))
     choices.sort(key=lambda x:(-x["score"],x["id"]))
     return {"industry":industry,"accent":color,"sections":["catalog","information","request"],"catalog_label":label,"information_label":info,"components":choices[:5],"layout":"editorial" if profile(industry)["module"]=="inquiry" else "grid","business_module":profile(industry)["module"],"method":"Rule-based; verify visual suitability manually"}

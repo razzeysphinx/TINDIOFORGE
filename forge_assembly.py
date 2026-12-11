@@ -6,6 +6,7 @@ from html import escape
 from forge_generate import generate
 from forge_upstream import Upstream
 from forge_quality import audit
+from forge_manifest import finalize
 
 def assemble(service,token,brief):
     service.auth.identity(token)
@@ -34,7 +35,7 @@ def assemble(service,token,brief):
     project["imported_components"]=attribution
     result["project.json"]=json.dumps(project,indent=2,ensure_ascii=False)
     result["QUALITY.json"]=json.dumps(audit(result),indent=2)
-    return result
+    return finalize(result,attribution)
 
 def export_assembled(service,token,brief):
     out=io.BytesIO()

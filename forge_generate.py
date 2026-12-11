@@ -14,6 +14,7 @@ from forge_motion import render as motion_render
 from forge_components import assemble as component_assembly
 from forge_business import normalize as business_normalize
 from forge_pages import normalize as normalize_pages,nav,render_pages,CSS as page_css
+from forge_manifest import finalize
 
 BLUEPRINTS={key:(profile(key)["catalog_label"],profile(key)["information_label"],profile(key)["accent"]) for key in PROFILES}
 
@@ -66,7 +67,7 @@ def generate(name, industry, description, items, accent=None, sections=None, des
         files.update(render_pages(name,pages))
         files["DESIGN.md"]+="\nAdditional pages: "+", ".join(p["slug"] for p in pages)+".\n"
     files["QUALITY.json"]=json.dumps(audit(files),indent=2)
-    return files
+    return finalize(files)
 
 def export(**brief):
     out=io.BytesIO()
