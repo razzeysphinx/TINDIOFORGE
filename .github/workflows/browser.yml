@@ -19,3 +19,4 @@ jobs:
           FORGE_AXE_PATH: .qa/node_modules/axe-core/axe.min.js
       - run: .venv/bin/python browser_motion_lab_checks.py
       - run: .venv/bin/python browser_site_motion_checks.py
+      - run: .venv/bin/python browser_framework_checks.py

@@ -1,0 +1,129 @@
+"""Optional isolated framework source export. No runtime installation or code execution in Forge."""
+import io,json,re,zipfile
+from html.parser import HTMLParser
+from forge_assembly import assemble
+from forge_manifest import finalize
+from forge_quality import audit
+from forge_site_motion import TAG
+from pathlib import Path
+
+TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"}}
+VOID={"img","input","br","hr"}
+TAGS=set("header main nav a h1 h2 h3 h4 h5 h6 p section article aside div span ul ol li strong em small blockquote code pre hr br button footer figure figcaption dl dt dd details summary table caption tbody tr th td form label input select option textarea img canvas".split())
+ATTR=set("class id title role type name value required maxlength minlength min max step autocomplete action method href src alt width height scope hidden checked selected disabled open multiple size for".split())
+class Tree(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.root=[]
+        self.stack=[]
+    def handle_starttag(self,tag,attrs):
+        if tag not in TAGS or len(self.stack)>40:
+            raise ValueError("Unsupported framework source element")
+        props={}
+        for key,value in attrs:
+            if key in props or (key not in ATTR and not re.fullmatch(r"(?:data|aria)-[a-z0-9-]+",key)):
+                raise ValueError("Unsupported framework attribute")
+            props[key]=value
+        node={"tag":tag,"attrs":props,"children":[]}
+        (self.stack[-1]["children"] if self.stack else self.root).append(node)
+        if tag not in VOID:
+            self.stack.append(node)
+    def handle_endtag(self,tag):
+        if not self.stack or self.stack[-1]["tag"]!=tag:
+            raise ValueError("Unbalanced framework source")
+        self.stack.pop()
+    def handle_startendtag(self,tag,attrs):
+        if tag not in VOID:
+            raise ValueError("Unsupported self closing element")
+        self.handle_starttag(tag,attrs)
+    def handle_data(self,data):
+        (self.stack[-1]["children"] if self.stack else self.root).append(data)
+
+def source(page):
+    head,body=page.split("<body>",1)
+    body,tail=body.rsplit("</body>",1)
+    motion=TAG in body
+    if motion:
+        body=body.replace(TAG,"")
+    parser=Tree()
+    parser.feed(body)
+    parser.close()
+    if parser.stack:
+        raise ValueError("Incomplete framework source")
+    return {"head":head+"<body>","nodes":parser.root,"tail":(TAG if motion else "")+"</body>"+tail}
+
+BUILD=r'''import fs from 'node:fs';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+const here=path.dirname(fileURLToPath(import.meta.url));
+const root=path.dirname(here);
+const out=path.join(root,'framework-site');
+const input=JSON.parse(fs.readFileSync(path.join(here,'pages.json'),'utf8'));
+const target=input.target;
+const bool=new Set(['required','hidden','checked','selected','disabled','open','multiple']);
+const aliases={class:'className',for:'htmlFor',maxlength:'maxLength',minlength:'minLength',autocomplete:'autoComplete'};
+let render;
+if(target==='react'){
+ const {createElement:h}=await import('react');
+ const {renderToStaticMarkup}=await import('react-dom/server');
+ const node=(n,i=0)=>{
+  if(typeof n==='string')return n;
+  const props={key:i};
+  for(const [k,v] of Object.entries(n.attrs)){
+   const key=k==='value'&&n.tag==='input'?'defaultValue':k==='checked'&&n.tag==='input'?'defaultChecked':aliases[k]||k;
+   props[key]=bool.has(k)?true:v??'';
+  }
+  return h(n.tag,props,...n.children.map(node));
+ };
+ render=async nodes=>nodes.map((n,i)=>typeof n==='string'?n.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'):renderToStaticMarkup(node(n,i))).join('');
+}else if(target==='vue'){
+ const {h,createSSRApp,Fragment}=await import('vue');
+ const {renderToString}=await import('@vue/server-renderer');
+ const node=n=>typeof n==='string'?n:h(n.tag,Object.fromEntries(Object.entries(n.attrs).map(([k,v])=>[k,bool.has(k)?true:v??''])),n.children.length?n.children.map(node):undefined);
+ render=async nodes=>renderToString(createSSRApp({render:()=>h(Fragment,null,nodes.map(node))}));
+}else throw Error('Unknown target');
+if(fs.existsSync(out))throw Error('Remove or rename framework-site before rebuilding.');
+fs.mkdirSync(out);
+try{
+ for(const name of input.files){
+  if(!/^(?:licenses\/)?[A-Za-z0-9_.-]+$/.test(name)||name==='.'||name==='..')throw Error('Invalid file path');
+  const dest=path.join(out,name);
+  fs.mkdirSync(path.dirname(dest),{recursive:true});
+  fs.copyFileSync(path.join(root,name),dest);
+ }
+ for(const [name,page] of Object.entries(input.pages)){
+  if(!/^[a-z0-9-]+\.html$/.test(name))throw Error('Invalid page');
+  fs.writeFileSync(path.join(out,name),page.head+await render(page.nodes)+page.tail);
+ }
+ fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,mode:'static server rendering; no hydration; Python business server retained'},null,2));
+ // Recompute export hashes because HTML was rebuilt. Never retain stale hashes.
+ const crypto=await import('node:crypto');
+ const manifest=JSON.parse(fs.readFileSync(path.join(root,'DEPENDENCIES.json'),'utf8'));
+ manifest.files=[...input.files,'FRAMEWORK_BUILD.json'].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
+ fs.writeFileSync(path.join(out,'DEPENDENCIES.json'),JSON.stringify(manifest,null,2));
+}catch(e){fs.rmSync(out,{recursive:true,force:true});throw e;}
+console.log('Built independent '+target+' static site: '+out);
+'''
+
+def adapt(files,target):
+    if not isinstance(target,str) or target not in TARGETS:
+        raise ValueError("Unsupported framework target")
+    report=audit(files)
+    if report["passed"]!=report["total"]:
+        raise ValueError("Resolve static QA before framework export")
+    original=dict(files)
+    pages={name:source(value) for name,value in files.items() if name.endswith(".html")}
+    original["framework/package.json"]=json.dumps({"name":"forge-generated-"+target,"version":"1.0.0","private":True,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":TARGETS[target]},indent=2)
+    original["framework/pages.json"]=json.dumps({"target":target,"files":sorted(files),"pages":pages},ensure_ascii=False)
+    original["framework/build.mjs"]=BUILD
+    original["framework/LICENSE-"+target+".txt"]=Path(__file__).with_name("framework_"+target+"_LICENSE.txt").read_text(encoding="utf-8")
+    original["framework/README.md"]="Optional "+target+" static server-rendering adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. No framework hydration, live development server, Next.js or Tailwind conversion. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
+    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"static server rendering","runtime":"Python business server; no Node required after build","source":"https://github.com/react/react/tree/v19.3.1" if target=="react" else "https://github.com/vuejs/core/tree/v3.5.47"},indent=2)
+    return finalize(original,json.loads(files["THIRD_PARTY.json"]))
+
+def export_framework(service,token,brief,target):
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as z:
+        for name,value in adapt(assemble(service,token,brief),target).items():
+            z.writestr(name,value)
+    return out.getvalue()

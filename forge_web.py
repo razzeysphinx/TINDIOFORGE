@@ -4,6 +4,7 @@ from forge_discover import discover,RateLimited
 from urllib.error import URLError
 import base64
 from forge_assembly import assemble, export_assembled
+from forge_framework import export_framework
 import getpass
 import json
 import sqlite3
@@ -203,6 +204,8 @@ def handler(service):
                 return projects.restore(self.token(),**data)
             if path.path=="/projects/save":
                 return projects.save(self.token(),**data)
+            if path.path=="/framework/export":
+                return {"zip":base64.b64encode(export_framework(service,self.token(),data["brief"],data["target"])).decode("ascii")}
             if path.path=="/generate":
                 service.auth.identity(self.token())
                 return {"zip":base64.b64encode(export_assembled(service,self.token(),data)).decode("ascii")}
