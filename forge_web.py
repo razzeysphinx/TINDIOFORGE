@@ -62,7 +62,7 @@ def handler(service):
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
-                return discover(service,self.token(),**data)
+                return discover(service,self.token(),data["name"],data["category"])
             if path.path=="/generate":
                 service.auth.identity(self.token())
                 return {"zip":base64.b64encode(export(**data)).decode("ascii")}
@@ -99,7 +99,7 @@ def handler(service):
                 self.reply(502,{"error":"GitHub metadata unavailable"})
             except LookupError:
                 self.reply(404,{"error":"Not found"})
-            except (ValueError,TypeError,AttributeError,sqlite3.IntegrityError):
+            except (ValueError,TypeError,AttributeError,KeyError,sqlite3.IntegrityError):
                 self.reply(400,{"error":"Invalid request"})
         do_GET=run_request
         do_POST=run_request
