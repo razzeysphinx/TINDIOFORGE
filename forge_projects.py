@@ -37,6 +37,16 @@ class Projects:
                 raise ValueError("Project unavailable or revision conflict")
             self.db.execute("INSERT INTO project_history VALUES (?,?,?)",(project_id,revision+1,payload))
             return {"id":project_id,"revision":revision+1}
+    def duplicate(self,token,project_id,revision,name):
+        owner,_=self.service.auth.identity(token)
+        if not isinstance(name,str) or not 1<=len(name.strip())<=100:
+            raise ValueError("Copy name required")
+        row=self.db.execute("SELECT brief FROM project WHERE id=? AND owner=? AND revision=?",(project_id,owner,revision)).fetchone()
+        if not row:
+            raise ValueError("Project unavailable or revision conflict")
+        brief=json.loads(row[0])
+        brief["name"]=name.strip()
+        return self.save(token,brief)
     def list(self, token):
         owner,_=self.service.auth.identity(token)
         return [dict(id=i,brief=json.loads(b),revision=r) for i,b,r in self.db.execute("SELECT id,brief,revision FROM project WHERE owner=? ORDER BY id",(owner,))]

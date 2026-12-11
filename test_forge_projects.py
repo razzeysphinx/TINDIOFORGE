@@ -31,3 +31,23 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(p.restore(a,saved["id"],2,1)["revision"],3)
         self.assertEqual(p.list(a)[0]["brief"]["name"],"Shop")
         self.assertEqual(len(p.history(a,saved["id"])),3)
+
+    def test_duplicate_saved_revision_and_owner(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for name in ("a","b"):
+            s.auth.create_account(name,"long-password-1")
+        a=s.auth.login("a","long-password-1")
+        b=s.auth.login("b","long-password-1")
+        p=Projects(s)
+        original=p.save(a,dict(name="Shop",industry="retail",description="Original",items=["Item"]))
+        with self.assertRaises(ValueError):
+            p.duplicate(b,original["id"],1,"Copy")
+        with self.assertRaises(ValueError):
+            p.duplicate(a,original["id"],2,"Copy")
+        copy=p.duplicate(a,original["id"],1,"Copy")
+        self.assertNotEqual(copy["id"],original["id"])
+        self.assertEqual(copy["revision"],1)
+        self.assertEqual(p.list(a)[1]["brief"]["description"],"Original")
+        self.assertEqual(len(p.history(a,original["id"])),1)

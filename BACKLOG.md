@@ -126,3 +126,5 @@ Live file-level audit smoke verifies all three pinned MDN source blobs and CC0 l
 
 ## Current priorities (supersede prior historical pending notes)
 See PROGRESS.md for verified/pending results. Continue deeper licensed source/template research, full framework/client adapters (Next.js/Tailwind not implemented), freeform deeper-nested editor, customer privacy/retention/recovery and richer order workflows, additional lockfile ecosystems and complete graphs, advanced shaders/video/3D, comprehensive manual WCAG/security/load reviews. No payments, deployment or paid services authorized. Local identities are not production-grade.
+
+Project duplication now copies the selected saved revision into a new owner-scoped project, validates current permissions/assets, and creates independent revision history. Unsaved draft changes are deliberately not copied. CI pending.
