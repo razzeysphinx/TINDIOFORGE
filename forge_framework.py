@@ -7,7 +7,7 @@ from forge_quality import audit
 from forge_site_motion import TAG
 from pathlib import Path
 
-TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"}}
+TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"},"tailwind":{"tailwindcss":"4.1.18","@tailwindcss/cli":"4.1.18"}}
 VOID={"img","input","br","hr"}
 TAGS=set("header main nav a h1 h2 h3 h4 h5 h6 p section article aside div span ul ol li strong em small blockquote code pre hr br button footer figure figcaption dl dt dd details summary table caption tbody tr th td form label input select option textarea img canvas".split())
 ATTR=set("class id title role type name value required maxlength minlength min max step autocomplete action method href src alt width height scope hidden checked selected disabled open multiple size for".split())
@@ -55,6 +55,7 @@ def source(page):
 BUILD=r'''import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {execFileSync} from 'node:child_process';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const root=path.dirname(here);
 const out=path.join(root,'framework-site');
@@ -84,6 +85,18 @@ if(target==='react'){
  const {renderToString}=await import('@vue/server-renderer');
  const node=n=>typeof n==='string'?n:h(n.tag,Object.fromEntries(Object.entries(n.attrs).map(([k,v])=>[k,bool.has(k)?true:v??''])),n.children.length?n.children.map(node):undefined);
  render=async nodes=>renderToString(createSSRApp({render:()=>h(Fragment,null,nodes.map(node))}));
+ }else if(target==='tailwind'){
+ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+ const voids=new Set(['img','input','br','hr']);
+ const utility={main:'min-w-0',img:'max-w-full',canvas:'max-w-full',p:'wrap-break-word',h1:'text-balance',h2:'text-balance'};
+ const node=n=>{
+  if(typeof n==='string')return esc(n);
+  const attrs={...n.attrs};
+  if(utility[n.tag])attrs.class=[attrs.class,utility[n.tag]].filter(Boolean).join(' ');
+  const start='<'+n.tag+Object.entries(attrs).map(([k,v])=>' '+k+(v===null?'':'="'+esc(v)+'"')).join('')+'>';
+  return start+(voids.has(n.tag)?'':n.children.map(node).join('')+'</'+n.tag+'>');
+ };
+ render=async nodes=>nodes.map(node).join('');
 }else throw Error('Unknown target');
 if(fs.existsSync(out))throw Error('Remove or rename framework-site before rebuilding.');
 fs.mkdirSync(out);
@@ -98,7 +111,16 @@ try{
   if(!/^[a-z0-9-]+\.html$/.test(name))throw Error('Invalid page');
   fs.writeFileSync(path.join(out,name),page.head+await render(page.nodes)+page.tail);
  }
- fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
+ if(target==='tailwind'){
+  // Explicit static utilities only. No source scanning of arbitrary project/user files.
+  const css=path.join(here,'tailwind.input.css'),compiled=path.join(out,'tailwind.css');
+  execFileSync(process.execPath,[path.join(here,'node_modules/@tailwindcss/cli/dist/index.mjs'),'-i',css,'-o',compiled,'--minify'],{cwd:here,stdio:'inherit'});
+  const generated=fs.readFileSync(compiled,'utf8');
+  if(!generated.includes('.min-w-0')||!generated.includes('.max-w-full'))throw Error('Tailwind utilities missing');
+  fs.appendFileSync(path.join(out,'style.css'),'\n'+generated);
+  fs.unlinkSync(compiled);
+ }
+ fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:target==='tailwind'?'compiled Tailwind utility layer plus original CSS; Python business server retained':'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
  fs.copyFileSync(path.join(here,'package-lock.json'),path.join(out,'FRAMEWORK_LOCK.json'));
  fs.copyFileSync(path.join(here,'LICENSE-'+target+'.txt'),path.join(out,'FRAMEWORK_LICENSE.txt'));
  // Recompute export hashes because HTML was rebuilt. Never retain stale hashes.
@@ -122,8 +144,10 @@ def adapt(files,target):
     original["framework/pages.json"]=json.dumps({"target":target,"files":sorted(files),"pages":pages},ensure_ascii=False)
     original["framework/build.mjs"]=BUILD
     original["framework/LICENSE-"+target+".txt"]=Path(__file__).with_name("framework_"+target+"_LICENSE.txt").read_text(encoding="utf-8")
-    original["framework/README.md"]="Optional "+target+" static server-rendering adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. No framework hydration, live development server, Next.js or Tailwind conversion. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
-    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"static server rendering","runtime":"Python business server; no Node required after build","source":"https://github.com/react/react/tree/v19.3.1" if target=="react" else "https://github.com/vuejs/core/tree/v3.5.47"},indent=2)
+    if target=="tailwind":
+        original["framework/tailwind.input.css"]='@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities) source(none);\n@source inline("min-w-0 max-w-full wrap-break-word text-balance");\n'
+    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. No framework hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. No Next.js support. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
+    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"compiled Tailwind utility layer" if target=="tailwind" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18"}[target]},indent=2)
     return finalize(original,json.loads(files["THIRD_PARTY.json"]))
 
 def export_framework(service,token,brief,target):

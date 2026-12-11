@@ -9,7 +9,7 @@ from forge_framework import adapt
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
-        for target in ("react","vue"):
+        for target in ("react","vue","tailwind"):
             folder=Path(tmp)/target
             folder.mkdir()
             is_cart=target=="vue"
@@ -27,6 +27,9 @@ def main():
                 self_bytes=(output/entry["path"]).read_bytes()
                 assert hashlib.sha256(self_bytes).hexdigest()==entry["sha256"]
             assert (output/"FRAMEWORK_LOCK.json").is_file() and (output/"FRAMEWORK_LICENSE.txt").is_file()
+            if target=="tailwind":
+                assert ".min-w-0" in (output/"style.css").read_text()
+                assert 'class="min-w-0"' in (output/"index.html").read_text()
             with socket.socket() as s:
                 s.bind(("127.0.0.1",0))
                 port=s.getsockname()[1]

@@ -130,3 +130,5 @@ See PROGRESS.md for verified/pending results. Continue deeper licensed source/te
 Project duplication now copies the selected saved revision into a new owner-scoped project, validates current permissions/assets, and creates independent revision history. Unsaved draft changes are deliberately not copied. CI pending.
 
 Added two-level responsive grouping with validated outer/inner widths and full-width request ancestors. Existing flat and one-level layouts remain compatible. Browser tests exercise nested groups, saved project copies and source preservation. CI pending.
+
+Optional Tailwind 4.1.18 export adds a real isolated compiled utility layer to original CSS, with explicit static class selection and MIT notice. Existing Python runtime retained; not a full utility conversion. Browser build verification pending.
