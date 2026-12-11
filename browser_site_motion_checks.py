@@ -10,6 +10,12 @@ from forge_media import Media
 from forge_assembly import export_assembled
 from forge_site_motion import MODES
 from test_forge_media import image_fixture
+from forge_media import SIGNATURE,chunk
+import base64,struct,zlib
+
+def fixture(rgb):
+    raw=SIGNATURE+chunk(b"IHDR",struct.pack(">IIBBBBB",2,2,8,2,0,0,0))+chunk(b"IDAT",zlib.compress((b"\x00"+bytes(rgb)*2)*2))+chunk(b"IEND",b"")
+    return base64.b64encode(raw).decode()
 
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
@@ -17,7 +23,7 @@ def main():
         service=ForgeService(registry)
         service.auth.create_account("owner","long-password-1")
         t=service.auth.login("owner","long-password-1")
-        ids=[Media(service).upload(t,n,n,image_fixture(),True)["id"] for n in ("One","Two")]
+        ids=[Media(service).upload(t,n,n,fixture(rgb),True)["id"] for n,rgb in (("One",(255,0,0)),("Two",(0,0,255)))]
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
@@ -25,6 +31,7 @@ def main():
         page=browser.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
+        rendered=set()
         for mode in sorted(MODES):
             out=Path(tmp)/mode
             brief=dict(name="Demo",industry="retail",description="",items=["Item"],canvas_motion=dict(mode=mode,title="Motion",asset_ids=ids,intensity=60,progress=50,duration=1200))
@@ -43,12 +50,17 @@ def main():
                 expect(page.locator(".forge-site-motion")).to_have_attribute("data-ready","true")
                 canvas=page.locator(".forge-site-motion canvas")
                 expect(canvas).to_be_visible()
-                assert canvas.evaluate("c=>c.toDataURL().length")>1000
+                initial=canvas.evaluate("c=>c.toDataURL()")
+                assert len(initial)>1000
+                rendered.add(initial)
                 page.get_by_role("button",name="Play effect once").click()
                 expect(page.get_by_label("Effect progress")).to_have_value("100")
+                if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion"}:
+                    assert canvas.evaluate("c=>c.toDataURL()")!=initial,mode
             finally:
                 server.terminate()
                 server.wait(timeout=5)
+        assert len(rendered)>=8,len(rendered)
         assert not errors,errors
         browser.close()
         registry.close()

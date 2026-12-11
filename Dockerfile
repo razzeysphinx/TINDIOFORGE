@@ -1,6 +1,6 @@
 FROM python:3.12-slim
 WORKDIR /app
-COPY *.py dashboard.html dashboard.js motion_lab.html motion_lab.js ./
+COPY *.py dashboard.html dashboard.js motion_lab.html motion_lab.js forge_site_motion.js ./
 COPY docs/research/upstream-pins.json ./docs/research/upstream-pins.json
 RUN useradd --create-home forge && mkdir /data && chown forge:forge /data
 USER forge

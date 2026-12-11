@@ -7,7 +7,7 @@ TAG='<script src="forge-site-motion.js" defer></script>'
 def runtime():
     return Path(__file__).with_name("forge_site_motion.js").read_text(encoding="utf-8")
 def normalize(config):
-    if not isinstance(config,dict) or set(config)!={"mode","title","asset_ids","intensity","progress","duration"} or config["mode"] not in MODES:
+    if not isinstance(config,dict) or set(config)!={"mode","title","asset_ids","intensity","progress","duration"} or not isinstance(config["mode"],str) or config["mode"] not in MODES:
         raise ValueError("Invalid Canvas effect")
     title,ids=config["title"],config["asset_ids"]
     if not isinstance(title,str) or not 1<=len(title.strip())<=100 or not isinstance(ids,list) or not 1<=len(ids)<=4 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):

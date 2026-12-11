@@ -53,7 +53,7 @@ class Inspect(HTMLParser):
 
 def audit_page(files,name):
     allowed=[n for n in files if n.endswith(".html")]
-    if files.get(SCRIPT)==runtime():
+    if SCRIPT in files and files[SCRIPT]==runtime():
         allowed.append(SCRIPT)
     parser=Inspect(allowed)
     parser.feed(files[name])

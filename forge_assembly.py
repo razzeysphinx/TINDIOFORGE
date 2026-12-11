@@ -56,6 +56,8 @@ def assemble(service,token,brief):
         result["DESIGN.md"]+="Imported static fragments adapted to original styling; see THIRD_PARTY.json and licenses/.\n"
     project=json.loads(result["project.json"])
     project["imported_components"]=attribution
+    if lab_meta is not None:
+        project["canvas_motion"]=lab_meta
     result["project.json"]=json.dumps(project,indent=2,ensure_ascii=False)
     result["QUALITY.json"]=json.dumps(audit(result),indent=2)
     return finalize(result,attribution)
