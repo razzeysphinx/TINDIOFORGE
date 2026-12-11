@@ -21,3 +21,5 @@ Follow-up 112beeb: [registry](https://github.com/razzeysphinx/TINDIOFORGE/action
 Live acceptance used historical MDN commit d55e1c2e3ff401519811b64e5b2a7d3643b43d0f and discovered distinct current commit 21973263ba859ff3477919087b488157f9d618a6. The older CC0 fragment was reviewed and imported in a disposable test database, then used in independent restaurant, clinic and retail exports. No production library was automatically approved.
 
 Axe run 48786718784 reported zero automated violations in six generated-site viewport cases and four sign-in/workspace cases. Both workspace viewports had two incomplete rules requiring manual review. Example HTML+CSS payloads were 2628, 2550 and 2491 bytes respectively; those are fixture sizes, not general performance guarantees. No full WCAG certification or production security/load audit.
+
+9ee51a3 verified: registry 48788889972, browser 48788889958 and Docker 48788889951 all passed.

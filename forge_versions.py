@@ -36,4 +36,10 @@ class Versions:
         fragments=[]
         if exists("upstream_fragment"):
             fragments=[dict(id=i,path=p,digest=d) for i,p,d in self.db.execute("SELECT id,path,digest FROM upstream_fragment WHERE resource_id=? AND sha=? ORDER BY id",(resource_id,sha))]
-        return {"id":resource_id,"repository":name,"category":category,"sha":sha,"license_hint":license_id,"status":self.service.governance.status(resource_id,sha),"active_sha":self.active(resource_id),"metadata":metadata,"reviews":reviews,"fragments":fragments}
+        security={"status":"not-scanned"}
+        if exists("vulnerability_report"):
+            report=self.db.execute("SELECT result,checked_at FROM vulnerability_report WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
+            if report:
+                result=json.loads(report[0])
+                security={"status":"advisories-found" if result["matches"] else "no-matches-in-scanned-scope","checked_at":report[1],"coverage":result["coverage"],"matches":result["matches"]}
+        return {"security":security,"id":resource_id,"repository":name,"category":category,"sha":sha,"license_hint":license_id,"status":self.service.governance.status(resource_id,sha),"active_sha":self.active(resource_id),"metadata":metadata,"reviews":reviews,"fragments":fragments}

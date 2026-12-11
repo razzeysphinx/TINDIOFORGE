@@ -151,6 +151,10 @@ def handler(service):
                 return vulnerabilities.scan(self.token(),data["resource_id"],data["sha"])
             if path.path=="/vulnerabilities/get":
                 return vulnerabilities.get(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/inventory/lockfile":
+                return inventory.lockfile(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/inventory/sbom":
+                return inventory.sbom(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/components/preview":

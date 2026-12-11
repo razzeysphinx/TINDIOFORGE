@@ -29,8 +29,12 @@ def extract(inventory):
                 exact.add(("PyPI",re.sub(r"[-_.]+","-",m[1]).lower(),m[2]))
             else:
                 unresolved.append({"ecosystem":"PyPI","declaration":line})
+    lock=inventory.get('lockfile')
+    if lock:
+        exact.update((p['ecosystem'],p['name'],p['version']) for p in lock['packages'])
+        unresolved.extend(dict(item,ecosystem='npm') for item in lock['unresolved'])
     if len(exact)>LIMIT:
-        raise ValueError("Too many exact declarations for a bounded scan")
+        raise ValueError("Too many exact versions for a bounded scan (maximum 100)")
     return sorted(exact),unresolved
 
 def query_osv(queries):
@@ -75,7 +79,8 @@ class Vulnerabilities:
             if not isinstance(vulns,list) or any(not isinstance(x,dict) or not isinstance(x.get("id"),str) for x in vulns):
                 raise ValueError("Invalid advisory list")
             results.append({"ecosystem":e,"name":n,"version":v,"advisories":sorted(set(x["id"] for x in vulns))})
-        report={"source":"OSV querybatch","scope":"Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(queries),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not queries else "direct-exact-only"}
+        lock=inventory["result"].get("lockfile")
+        report={"source":"OSV querybatch","lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned npm lockfile entries; no completeness or security certification" if lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(queries),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not queries else ("npm-lockfile-and-direct" if lock else "direct-exact-only")}
         with self.db:
             self.db.execute("INSERT INTO vulnerability_report(resource_id,sha,result) VALUES (?,?,?) ON CONFLICT(resource_id,sha) DO UPDATE SET result=excluded.result,checked_at=CURRENT_TIMESTAMP",(resource_id,sha,json.dumps(report)))
         return report

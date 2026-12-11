@@ -21,6 +21,10 @@ class Governance:
             raise ValueError("Reviewer required")
         if approve and not eligible(review):
             raise ValueError("Review evidence insufficient")
+        if approve and self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vulnerability_report'").fetchone():
+            row=self.db.execute("SELECT result FROM vulnerability_report WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
+            if row and json.loads(row[0]).get("matches",0)>0:
+                raise ValueError("Known advisory matches; use a remediated version or keep quarantined")
         with self.db:
             self.db.execute("INSERT INTO review_event(resource_id,sha,decision,evidence,reviewer) VALUES (?,?,?,?,?)",
                 (resource_id,sha,"approved" if approve else "rejected",json.dumps(vars(review)),review.reviewer))
