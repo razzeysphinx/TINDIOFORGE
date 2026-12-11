@@ -49,3 +49,17 @@ class LockfileTests(unittest.TestCase):
         result=parse_npm('{"lockfileVersion":2,"packages":{"node_modules/alias":{"name":"different","version":"1.0.0"},"node_modules/remote":{"version":"1.0.0","resolved":"https://example.org/x"}}}')
         self.assertFalse(result["packages"])
         self.assertEqual(len(result["unresolved"]),2)
+
+    def test_dependency_edges_and_python_registry_lock(self):
+        from forge_lockfiles import parse_pipfile,sbom
+        from forge_vulnerabilities import extract
+        lock=parse_npm(json.dumps({"lockfileVersion":3,"packages":{"":{"dependencies":{"a":"^1"}},"node_modules/a":{"version":"1.0.0","dependencies":{"b":"^2"}},"node_modules/a/node_modules/b":{"version":"2.0.0"},"node_modules/b":{"version":"3.0.0"}}}))
+        self.assertIn({"from":"node_modules/a","to":"node_modules/a/node_modules/b","group":"dependencies"},lock["edges"])
+        py=parse_pipfile(json.dumps({"_meta":{"pipfile-spec":6,"sources":[{"name":"pypi","url":"https://pypi.org/simple","verify_ssl":True}]},"default":{"Django":{"version":"==4.2.1"},"private":{"version":"==1.0","index":"other"},"gitpkg":{"git":"https://example.org/x","version":"==1.0"}}}))
+        self.assertEqual(len(py["packages"]),1)
+        self.assertEqual(len(py["unresolved"]),2)
+        bom=sbom("owner/repo","a"*40,lock,py)
+        self.assertEqual(len(bom["components"]),4)
+        self.assertIn({"ref":"pkg:npm/a@1.0.0","dependsOn":["pkg:npm/b@2.0.0"]},bom["dependencies"])
+        exact,_=extract({"manifests":{},"lockfile":lock,"python_lockfile":py})
+        self.assertIn(("PyPI","django","4.2.1"),exact)

@@ -169,7 +169,7 @@ def handler(service):
             if path.path=="/vulnerabilities/get":
                 return vulnerabilities.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/lockfile":
-                return inventory.lockfile(self.token(),data["resource_id"],data["sha"])
+                return inventory.lockfile(self.token(),data["resource_id"],data["sha"],kind=data.get("kind","npm"))
             if path.path=="/inventory/sbom":
                 return inventory.sbom(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":

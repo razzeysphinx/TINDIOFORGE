@@ -1,5 +1,6 @@
 """Read-only npm lockfile v2/v3 inventory and CycloneDX 1.6 document."""
 import json,re,hashlib
+import posixpath
 from urllib.parse import quote
 NAME=re.compile(r"(?:@[a-z0-9._-]+/)?[a-z0-9._-]+")
 VERSION=re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
@@ -27,12 +28,85 @@ def parse_npm(source):
             unresolved.append({"path":path,"reason":"Nonstandard registry or source"})
             continue
         rows.append({"ecosystem":"npm","name":name,"version":version,"path":path,"dev":entry.get("dev") is True})
-    return {"status":"read","lockfile_version":doc["lockfileVersion"],"packages":rows,"unresolved":unresolved,"sha256":hashlib.sha256(source.encode()).hexdigest()}
+    by_path={r["path"]:r for r in rows}
+    edges=[]
+    missing=[]
+    def resolve(path,name):
+        here=path
+        while True:
+            candidate=(here+"/" if here else "")+"node_modules/"+name
+            if candidate in packages:
+                return candidate if candidate in by_path else None
+            if not here:
+                return None
+            parent=here.rsplit("/node_modules/",1)[0] if "/node_modules/" in here else ""
+            here=parent
+    for path in [""]+sorted(by_path):
+        entry=packages.get(path,{})
+        for group in ("dependencies","optionalDependencies","peerDependencies","devDependencies"):
+            if group=="devDependencies" and path:
+                continue
+            declarations=entry.get(group,{})
+            if not isinstance(declarations,dict):
+                raise ValueError("Invalid lockfile dependency map")
+            for name,version in declarations.items():
+                if not NAME.fullmatch(name) or not isinstance(version,str):
+                    raise ValueError("Invalid dependency declaration")
+                target=resolve(path,name)
+                if target is None:
+                    missing.append({"from":path or "root","name":name,"group":group})
+                else:
+                    edges.append({"from":path or "root","to":target,"group":group})
+    return {"status":"read","lockfile_version":doc["lockfileVersion"],"packages":rows,"unresolved":unresolved,"edges":edges,"unresolved_edges":missing,"sha256":hashlib.sha256(source.encode()).hexdigest()}
 
-def sbom(repository,sha,lock):
-    rows=lock["packages"]
-    components=[]
-    for name,version in sorted({(p["name"],p["version"]) for p in rows}):
-        purl="pkg:npm/"+quote(name,safe="/")+"@"+quote(version,safe="")
-        components.append({"type":"library","name":name,"version":version,"purl":purl,"bom-ref":purl})
-    return {"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":repository,"version":sha},"properties":[{"name":"forge:scope","value":"npm package-lock v2/v3 registry entries; unresolved entries excluded; no dependency graph"},{"name":"forge:unresolved-count","value":str(len(lock["unresolved"]))},{"name":"forge:lockfile-sha256","value":lock["sha256"]}]},"components":components}
+def parse_pipfile(source):
+    doc=json.loads(source)
+    if not isinstance(doc,dict) or not isinstance(doc.get("_meta"),dict) or doc["_meta"].get("pipfile-spec")!=6:
+        raise ValueError("Pipfile.lock spec 6 required")
+    sources=doc["_meta"].get("sources",[])
+    if not isinstance(sources,list):
+        raise ValueError("Invalid Python registry sources")
+    public={s.get("name") for s in sources if isinstance(s,dict) and s.get("url","").rstrip("/")=="https://pypi.org/simple" and s.get("verify_ssl") is True}
+    all_public=bool(sources) and len(public)==len(sources)
+    rows=[]
+    unresolved=[]
+    for group in ("default","develop"):
+        entries=doc.get(group,{})
+        if not isinstance(entries,dict) or len(entries)>2000:
+            raise ValueError("Invalid lockfile group")
+        for name,entry in entries.items():
+            if not isinstance(entry,dict):
+                raise ValueError("Invalid lockfile entry")
+            version=entry.get("version","")
+            index=entry.get("index")
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*",name) or not isinstance(version,str) or not re.fullmatch(r"==[0-9][0-9A-Za-z.+!-]*",version) or any(k in entry for k in ("git","file","path","ref","editable","uri")) or not (index in public if index else all_public):
+                unresolved.append({"path":group+"/"+name,"reason":"Non-public-index, non-exact or non-registry entry"})
+                continue
+            rows.append({"ecosystem":"PyPI","name":re.sub(r"[-_.]+","-",name).lower(),"version":version[2:],"path":group+"/"+name,"dev":group=="develop"})
+    if len(rows)+len(unresolved)>2000:
+        raise ValueError("Lockfile exceeds 2000 entries")
+    return {"status":"read","lockfile_version":6,"packages":rows,"unresolved":unresolved,"sha256":hashlib.sha256(source.encode()).hexdigest()}
+
+def sbom(repository,sha,lock=None,python_lock=None):
+    locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock)) if v is not None]
+    def purl(p):
+        return "pkg:"+("npm" if p["ecosystem"]=="npm" else "pypi")+"/"+quote(p["name"],safe="/")+"@"+quote(p["version"],safe="")
+    components={}
+    graph={}
+    root="forge:root:"+sha
+    for key,data in locks:
+        by_path={p["path"]:purl(p) for p in data["packages"]}
+        for p in data["packages"]:
+            ref=purl(p)
+            components[ref]={"type":"library","name":p["name"],"version":p["version"],"purl":ref,"bom-ref":ref}
+        for edge in data.get("edges",[]):
+            a=root if edge["from"]=="root" else by_path[edge["from"]]
+            b=by_path[edge["to"]]
+            graph.setdefault(a,set()).add(b)
+    properties=[{"name":"forge:scope","value":"Supported pinned npm and Pipfile registry entries; npm installed-path edges are inferred from lockfile declarations, not semver-validated; Python dependency graph unavailable; unresolved entries excluded"}]
+    for key,data in locks:
+        properties.extend([{"name":"forge:"+key+":sha256","value":data["sha256"]},{"name":"forge:"+key+":unresolved","value":str(len(data["unresolved"])+len(data.get("unresolved_edges",[])))}])
+    result={"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":repository,"version":sha,"bom-ref":root},"properties":properties},"components":[components[k] for k in sorted(components)]}
+    if graph:
+        result["dependencies"]=[{"ref":ref,"dependsOn":sorted(deps)} for ref,deps in sorted(graph.items())]
+    return result

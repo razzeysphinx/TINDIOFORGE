@@ -34,6 +34,10 @@ def extract(inventory,limit=LIMIT):
     if lock:
         exact.update((p['ecosystem'],p['name'],p['version']) for p in lock['packages'])
         unresolved.extend(dict(item,ecosystem='npm') for item in lock['unresolved'])
+    python_lock=inventory.get("python_lockfile")
+    if python_lock:
+        exact.update((p["ecosystem"],p["name"],p["version"]) for p in python_lock["packages"])
+        unresolved.extend(dict(item,ecosystem="PyPI") for item in python_lock["unresolved"])
     if len(exact)>limit:
         raise ValueError("Exact versions exceed scan limit")
     return sorted(exact),unresolved
@@ -71,7 +75,8 @@ def fingerprint(inventory):
 
 def make_report(inventory,results,unresolved):
     lock=inventory.get("lockfile")
-    return {"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned npm lockfile entries; no completeness or security certification" if lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not results else ("npm-lockfile-and-direct" if lock else "direct-exact-only")}
+    python_lock=inventory.get("python_lockfile")
+    return {"python_lockfile_sha256":python_lock["sha256"] if python_lock else None,"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned lockfile entries; no completeness or security certification" if lock or python_lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not results else ("multi-lockfile-and-direct" if python_lock and lock else "python-lockfile-and-direct" if python_lock else "npm-lockfile-and-direct" if lock else "direct-exact-only")}
 
 class Vulnerabilities:
     def __init__(self,service):
