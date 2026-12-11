@@ -38,3 +38,37 @@ class BusinessTests(unittest.TestCase):
         for bad in ({"slot_capacity":1},{"stock":{"Unknown":3}},{"stock":{"Shirt":-1}}):
             with self.assertRaises(ValueError):
                 generate("Store","retail","",["Shirt"],business_settings=bad)
+
+    def test_overlap_snapshot_and_cancellation(self):
+        from export_request_server import history
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            day=(dt.date.today()+dt.timedelta(days=1)).isoformat()
+            settings=normalize("clinic",["Consultation"],{"slot_capacity":1,"slot_minutes":60})
+            for when in ("10:00","10:30","11:00"):
+                save_request(db,"Client","Consultation","clinic",{"date":day,"time":when})
+            set_status(db,1,"accepted",settings)
+            changed=normalize("clinic",["Consultation"],{"slot_capacity":1,"slot_minutes":15})
+            with self.assertRaises(ValueError):
+                set_status(db,2,"accepted",changed)
+            set_status(db,3,"accepted",settings)
+            set_status(db,1,"cancelled",settings)
+            set_status(db,2,"accepted",changed)
+            self.assertEqual([r["status"] for r in list_requests(db)],["cancelled","accepted","accepted"])
+            self.assertEqual([r["status"] for r in history(db,1)],["accepted","cancelled"])
+    def test_cancellation_restores_stock_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            settings=normalize("retail",["Shirt"],{"stock":{"Shirt":5}})
+            for _ in range(2):
+                save_request(db,"Client","Shirt","retail",{"quantity":2})
+            set_status(db,1,"accepted",settings)
+            set_status(db,1,"cancelled",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":5})
+            with self.assertRaises(ValueError):
+                set_status(db,1,"cancelled",settings)
+            set_status(db,2,"accepted",settings)
+            set_status(db,2,"fulfilled",settings)
+            with self.assertRaises(ValueError):
+                set_status(db,2,"cancelled",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":3})

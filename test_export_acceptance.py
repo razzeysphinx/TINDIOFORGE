@@ -57,6 +57,9 @@ class ExportAcceptance(unittest.TestCase):
                     subprocess.check_call([sys.executable,"server.py","--set-status","1","accepted"],cwd=tmp)
                     with sqlite3.connect(Path(tmp)/"requests.db") as db:
                         self.assertEqual(db.execute("SELECT status FROM requests").fetchone(),("accepted",))
+                    subprocess.check_call([sys.executable,"server.py","--set-status","1","fulfilled"],cwd=tmp)
+                    events=json.loads(subprocess.check_output([sys.executable,"server.py","--history","1"],cwd=tmp))
+                    self.assertEqual([e["status"] for e in events],["accepted","fulfilled"])
                 finally:
                     server.terminate()
                     server.wait(timeout=5)

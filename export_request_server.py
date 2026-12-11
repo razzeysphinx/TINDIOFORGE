@@ -8,14 +8,14 @@ from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
-from forge_business import normalize,initialize_stock,check_acceptance
+from forge_business import normalize,initialize_stock,check_acceptance,release_stock
 
 ROOT=Path(__file__).resolve().parent
 
 def schema(conn):
     conn.execute("CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, name TEXT NOT NULL, item TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     columns={r[1] for r in conn.execute("PRAGMA table_info(requests)")}
-    for column,definition in (("industry","TEXT NOT NULL DEFAULT 'legacy'"),("details","TEXT NOT NULL DEFAULT '{}'"),("status","TEXT NOT NULL DEFAULT 'pending'")):
+    for column,definition in (("industry","TEXT NOT NULL DEFAULT 'legacy'"),("details","TEXT NOT NULL DEFAULT '{}'"),("status","TEXT NOT NULL DEFAULT 'pending'"),("allocation","TEXT NOT NULL DEFAULT '{}'")):
         if column not in columns:
             conn.execute("ALTER TABLE requests ADD COLUMN "+column+" "+definition)
 
@@ -35,18 +35,29 @@ def list_requests(db):
         return [dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=status,created_at=created) for i,n,item,industry,details,status,created in conn.execute("SELECT id,name,item,industry,details,status,created_at FROM requests ORDER BY id")]
 
 def set_status(db,id_,status,settings=None):
-    if status not in {"accepted","declined"}:
+    if status not in {"accepted","declined","cancelled","fulfilled"}:
         raise ValueError("Invalid status")
     with sqlite3.connect(db) as conn:
         schema(conn)
         conn.commit()
         conn.execute("BEGIN IMMEDIATE")
-        row=conn.execute("SELECT item,industry,details FROM requests WHERE id=? AND status='pending'",(id_,)).fetchone()
+        row=conn.execute("SELECT item,industry,details,status,allocation FROM requests WHERE id=?",(id_,)).fetchone()
         if not row:
-            raise ValueError("Pending request not found")
-        if status=="accepted" and settings:
-            check_acceptance(conn,row[0],row[1],json.loads(row[2]),settings)
-        conn.execute("UPDATE requests SET status=? WHERE id=?",(status,id_))
+            raise ValueError("Request not found")
+        item,industry,details,previous,raw=row
+        transitions={"pending":{"accepted","declined","cancelled"},"accepted":{"cancelled","fulfilled"}}
+        if status not in transitions.get(previous,set()):
+            raise ValueError("Invalid request status transition")
+        allocation=json.loads(raw)
+        if status=="accepted":
+            allocation=check_acceptance(conn,item,industry,json.loads(details),settings or {})
+        if status=="cancelled" and previous=="accepted":
+            if "stock" not in allocation and industry=="retail":
+                raise ValueError("Legacy accepted retail request lacks allocation; reconcile stock manually before migration")
+            release_stock(conn,item,allocation)
+        conn.execute("UPDATE requests SET status=?,allocation=? WHERE id=?",(status,json.dumps(allocation),id_))
+        conn.execute("CREATE TABLE IF NOT EXISTS request_event(id INTEGER PRIMARY KEY,request_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+        conn.execute("INSERT INTO request_event(request_id,previous,status) VALUES (?,?,?)",(id_,previous,status))
 
 def project_settings():
     brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
@@ -64,6 +75,13 @@ def inventory(db,settings,item=None,quantity=None):
             conn.execute("UPDATE inventory SET quantity=? WHERE item=?",(quantity,item))
         return dict(conn.execute("SELECT item,quantity FROM inventory ORDER BY item"))
 
+def history(db,id_):
+    with sqlite3.connect(db) as conn:
+        schema(conn)
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='request_event'").fetchone():
+            return []
+        return [dict(previous=p,status=s,created_at=t) for p,s,t in conn.execute("SELECT previous,status,created_at FROM request_event WHERE request_id=? ORDER BY id",(id_,))]
+
 def calendar(db):
     return [r for r in list_requests(db) if r["status"]=="accepted" and "date" in r["details"]]
 
@@ -78,7 +96,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
     def valid_host(self):
-        return self.headers.get("Host","") in ("127.0.0.1:"+str(self.server.server_port),"localhost:"+str(self.server.server_port))
+        return len(self.headers.get_all("Host",[]))==1 and self.headers.get("Host","") in ("127.0.0.1:"+str(self.server.server_port),"localhost:"+str(self.server.server_port))
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
@@ -136,6 +154,7 @@ if __name__=="__main__":
     group.add_argument("--inventory",action="store_true")
     group.add_argument("--set-stock",nargs=2,metavar=("ITEM","QUANTITY"))
     group.add_argument("--calendar",action="store_true")
+    group.add_argument("--history",type=int)
     args=parser.parse_args()
     if args.list_requests:
         print(json.dumps(list_requests(ROOT/"requests.db"),ensure_ascii=False,indent=2))
@@ -146,6 +165,8 @@ if __name__=="__main__":
         print(json.dumps(inventory(ROOT/"requests.db",project_settings()),ensure_ascii=False,indent=2))
     elif args.set_stock:
         print(json.dumps(inventory(ROOT/"requests.db",project_settings(),args.set_stock[0],int(args.set_stock[1])),ensure_ascii=False,indent=2))
+    elif args.history is not None:
+        print(json.dumps(history(ROOT/"requests.db",args.history),indent=2))
     elif args.calendar:
         print(json.dumps(calendar(ROOT/"requests.db"),ensure_ascii=False,indent=2))
     else:
