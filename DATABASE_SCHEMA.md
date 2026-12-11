@@ -13,3 +13,5 @@ SQLite with foreign keys enabled. Tables are initialized additively by the ownin
 - design_system: account-owned named token presets.
 - Independent exported requests.db: requests with name, item, industry, details, status and creation date; additive migration for legacy rows.
 Back up with forge_backup.py. Recovery uses a separate database file, not an overwrite. Backups exclude live sessions but contain sensitive hashes and project data.
+
+- discovery_schedule: resource-scoped interval, admin owner, enabled flag and next due time.

@@ -8,3 +8,5 @@ Dependency inventory reads pinned manifest text only. It does not resolve transi
 Optional FORGE_GITHUB_TOKEN is read from the process environment only, sent solely to the fixed GitHub API host, never logged or persisted by Forge. CI uses its existing read-only workflow token. No redirects allowed. Rate-limited tasks remain queued until the server-provided retry time.
 
 Static QA reports are deterministic source checks, not a security certification. Version activation requires an approved pin; revoking an active pin removes it from the current active view. Existing exports remain independent and immutable.
+
+Local scheduler uses an ordinary expiring admin session, never stores the admin password, and stops scheduling when the session expires. No automatic external scheduler or cloud service is provisioned.

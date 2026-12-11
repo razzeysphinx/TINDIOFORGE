@@ -22,6 +22,8 @@ from forge_inventory import Inventory
 from forge_design import Designs
 from forge_versions import Versions
 from forge_quality import audit
+from forge_scheduler import Scheduler
+import time
 
 def unique_object(pairs):
     result={}
@@ -39,6 +41,7 @@ def handler(service):
     inventory=Inventory(service)
     designs=Designs(service)
     versions=Versions(service)
+    scheduler=Scheduler(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -63,6 +66,8 @@ def handler(service):
                     return {"status":"ok"}
                 if path.path=="/designs":
                     return designs.list(self.token())
+                if path.path=="/schedules":
+                    return scheduler.list(self.token())
                 if path.path=="/jobs":
                     return jobs.list(self.token())
                 if path.path=="/upstream":
@@ -110,6 +115,8 @@ def handler(service):
                 return audit(assemble(service,self.token(),data))
             if path.path=="/designs/save":
                 return designs.save(self.token(),**data)
+            if path.path=="/schedules/set":
+                return scheduler.set(self.token(),**data)
             if path.path=="/jobs/create":
                 return jobs.create(self.token(),data["resource_ids"])
             if path.path=="/jobs/step":
@@ -196,6 +203,7 @@ def main():
     parser.add_argument("--db",default="forge.db")
     parser.add_argument("--port",type=int,default=8765)
     parser.add_argument("--create-admin")
+    parser.add_argument("--scheduler-admin",help="Opt-in local scheduling while server runs; requires an existing admin password")
     args=parser.parse_args()
     registry=Registry(args.db)
     try:
@@ -203,8 +211,30 @@ def main():
         if args.create_admin:
             service.auth.create_account(args.create_admin,getpass.getpass("Password: "),"admin")
         else:
-            with HTTPServer(("127.0.0.1",args.port),handler(service)) as server:
-                server.serve_forever()
+            if args.scheduler_admin:
+                token=service.auth.login(args.scheduler_admin,getpass.getpass("Scheduler admin password: "))
+                scheduler=Scheduler(service)
+                try:
+                    scheduler.jobs.admin(token)
+                    with HTTPServer(("127.0.0.1",args.port),handler(service)) as server:
+                        server.timeout=1
+                        next_tick=0
+                        while True:
+                            server.handle_request()
+                            if time.monotonic()>=next_tick:
+                                # Authenticated session expires after one hour. Do not silently renew.
+                                try:
+                                    scheduler.tick(token)
+                                except PermissionError:
+                                    print("Scheduler session expired; restart with --scheduler-admin to resume.",flush=True)
+                                    server.serve_forever()
+                                    break
+                                next_tick=time.monotonic()+60
+                finally:
+                    service.auth.logout(token)
+            else:
+                with HTTPServer(("127.0.0.1",args.port),handler(service)) as server:
+                    server.serve_forever()
     finally:
         registry.close()
 

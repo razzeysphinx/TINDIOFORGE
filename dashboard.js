@@ -113,3 +113,8 @@ bind("manifest",async data=>{data.resource_id=Number(data.resource_id);el("manif
 bind("activate-version",async data=>{data.resource_id=Number(data.resource_id);await api("/versions/activate",data);message("Active version updated");});
 el("quality").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;el("quality-results").textContent=JSON.stringify(await api("/quality",brief()),null,2);}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{el("manifest-results").textContent="";el("quality-results").textContent="";});
+
+async function loadSchedules(){el("schedule-results").textContent=JSON.stringify(await api("/schedules"),null,2);}
+bind("schedule",async data=>{data.resource_id=Number(data.resource_id);data.interval_hours=Number(data.interval_hours);data.enabled=data.enabled==="true";await api("/schedules/set",data);await loadSchedules();});
+el("schedule-refresh").addEventListener("click",async()=>{try{await loadSchedules();}catch(err){message(err.message);}});
+el("logout").addEventListener("click",()=>{el("schedule-results").textContent="";});
