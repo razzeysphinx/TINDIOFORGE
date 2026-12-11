@@ -19,5 +19,5 @@ class AccessibilityStructureTests(unittest.TestCase):
             self.assertEqual(p.tags.count("h1"),1)
             self.assertEqual(p.tags.count("main"),1)
             self.assertIn(("html",{"lang":"en"}),p.attrs)
-            self.assertEqual(p.tags.count("label"),2)
+            self.assertEqual(p.tags.count("label"),{"restaurant":5,"clinic":4,"retail":3}[industry])
             self.assertIn("button",p.tags)

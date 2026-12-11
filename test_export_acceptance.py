@@ -1,3 +1,4 @@
+import datetime as dt
 import io,json,sqlite3,subprocess,sys,tempfile,time,unittest,zipfile,socket
 from pathlib import Path
 from urllib.request import urlopen,Request
@@ -26,15 +27,26 @@ class ExportAcceptance(unittest.TestCase):
                             time.sleep(.1)
                     else:
                         self.fail("Export server did not start")
-                    def submit(value):
-                        return urlopen(Request(base+"/request",data=urlencode({"name":"Customer","item":value}).encode(),headers={"Origin":base}),timeout=3)
+                    details={"quantity":"2"} if industry=="retail" else {"date":(dt.date.today()+dt.timedelta(days=1)).isoformat(),"time":"10:30"}
+                    if industry=="restaurant":
+                        details["party"]="3"
+                    def submit(value,fields=details):
+                        return urlopen(Request(base+"/request",data=urlencode({"name":"Customer","item":value,**fields}).encode(),headers={"Origin":base}),timeout=3)
                     with submit(item) as response:
                         self.assertEqual(response.status,201)
                     with self.assertRaises(HTTPError) as error:
                         submit("Unknown")
                     self.assertEqual(error.exception.code,400)
+                    with self.assertRaises(HTTPError) as error:
+                        submit(item,{})
+                    self.assertEqual(error.exception.code,400)
                     with sqlite3.connect(Path(tmp)/"requests.db") as db:
-                        self.assertEqual(db.execute("SELECT name,item FROM requests").fetchall(),[("Customer",item)])
+                        self.assertEqual(db.execute("SELECT name,item,industry,status FROM requests").fetchall(),[("Customer",item,industry,"pending")])
+                    listed=json.loads(subprocess.check_output([sys.executable,"server.py","--list-requests"],cwd=tmp))
+                    self.assertEqual(listed[0]["industry"],industry)
+                    subprocess.check_call([sys.executable,"server.py","--set-status","1","accepted"],cwd=tmp)
+                    with sqlite3.connect(Path(tmp)/"requests.db") as db:
+                        self.assertEqual(db.execute("SELECT status FROM requests").fetchone(),("accepted",))
                 finally:
                     server.terminate()
                     server.wait(timeout=5)

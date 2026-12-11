@@ -25,6 +25,10 @@ def main():
                 expect(page.get_by_label("Name",exact=True)).to_be_focused()
                 page.keyboard.press("Tab")
                 expect(page.get_by_label("Item",exact=True)).to_be_focused()
+                fields={"restaurant":["Requested date","Requested time","Party size"],"clinic":["Requested date","Requested time"],"retail":["Quantity"]}[industry]
+                for field in fields:
+                    page.keyboard.press("Tab")
+                    expect(page.get_by_label(field,exact=True)).to_be_focused()
                 page.keyboard.press("Tab")
                 expect(page.get_by_role("button",name="Submit request")).to_be_focused()
                 assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle")!="none"

@@ -26,3 +26,5 @@ Added component selection and assembly into independent website exports, version
 6e99bcd: all four CI checks passed, including live public discovery. Added narrowly scoped HTML body extraction and pinned CC0 fixture verified by source inspection (mdn/learning-area, 21973263ba859ff3477919087b488157f9d618a6); live test runs in disposable database and checks independent assembly for all three industries. Awaiting latest CI.
 
 Added deterministic blueprint recommendations, browser keyboard/viewport checks for each generated industry, consistent SQLite backups excluding live sessions, and backup restoration tests. Full WCAG audit, rich framework rendering, production security and optional features remain outstanding.
+
+Domain-specific request fields and operator inbox added: restaurant date/time/party size, clinic date/time, retail quantity; persistent pending/accepted/declined status and local CLI review. No automatic availability, payments, inventory or clinical records. CI pending.
