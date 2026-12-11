@@ -1,5 +1,8 @@
 # Testing and acceptance
-Run python -m unittest discover -v. Browser verification: install Playwright in a venv, install Chromium, run browser_checks.py and browser_export_checks.py. Docker: docker build -t forge-local .; docker run --rm forge-local python -m unittest discover -v.
-Live checks: python live_discovery_check.py and python live_upstream_check.py (public GitHub, optional read-only FORGE_GITHUB_TOKEN). CI uses an existing scoped workflow token. No secret in repository.
-Verified baseline bc7331471829e1786fb7b7e3076c97a3e53c14aa: registry 48773836405, Docker 48773836377, browser 48773836407, live discovery/import 48773836447 all passed. Test scope includes three independent sites, request intake and manual review, keyboard/viewport checks, registry version lifecycle, auth, revocation, project restoration, design preset export, backups, live CC0 source import and assembly. Subsequent 2f09d9f registry and live checks passed; remaining CI must be checked at latest head.
-Static QA reports are not WCAG certification. Browser smoke is Chromium desktop/mobile viewport only; cross-browser, manual assistive-technology, security and production load testing remain open. See ACCEPTANCE.md.
+- Unit/HTTP/standalone integration: `python -m unittest discover -v`.
+- Browser: create a venv, install playwright==1.51.0, run `python -m playwright install chromium`, then browser_checks.py, browser_export_checks.py, browser_motion_checks.py and browser_motion_lab_checks.py.
+- Axe: test-only install `npm install --ignore-scripts --no-audit --no-fund --prefix .qa axe-core@4.14.1`, set FORGE_AXE_PATH to .qa/node_modules/axe-core/axe.min.js, and run browser_a11y_checks.py. Test dependency does not ship in generated projects.
+- Docker: `docker build -t forge-local .`; `docker run --rm forge-local python -m unittest discover -v`.
+- Live checks: live discovery/import and integrated acceptance (see current .github/workflows definitions), public GitHub and OSV. Optional read-only FORGE_GITHUB_TOKEN; CI uses existing scoped workflow token. Never commit secrets.
+
+PROGRESS.md lists exact observed run IDs. ACCEPTANCE.md maps all twenty local MVP requirements to verified scope. Browser checks use actual Chromium and two viewport widths, not cross-browser/device certification. Static QA and automated axe are not full WCAG conformance; review incomplete nodes manually. Browser fixtures and local payload checks are not production load/performance guarantees.
