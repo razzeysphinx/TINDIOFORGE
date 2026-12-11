@@ -20,6 +20,8 @@ from forge_blueprints import recommend
 from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
 from forge_design import Designs
+from forge_versions import Versions
+from forge_quality import audit
 
 def unique_object(pairs):
     result={}
@@ -36,6 +38,7 @@ def handler(service):
     jobs=DiscoveryJobs(service)
     inventory=Inventory(service)
     designs=Designs(service)
+    versions=Versions(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -99,6 +102,12 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/versions/activate":
+                return versions.activate(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/versions/manifest":
+                return versions.manifest(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/quality":
+                return audit(assemble(service,self.token(),data))
             if path.path=="/designs/save":
                 return designs.save(self.token(),**data)
             if path.path=="/jobs/create":

@@ -38,3 +38,5 @@ Added persisted discovery metadata, category/license search, bounded resumable a
 Added reusable account-owned design systems, validated tokens, tokens.json and DESIGN.md exports, and three original CSS motion choices with reduced-motion safeguards. Dashboard and browser tests updated. Advanced motion playground/framework components remain deferred.
 
 Live c4e8d43 discovery failed with public GitHub HTTP 403 rate limit; registry/browser/Docker passed. CI now uses the existing read-only workflow token and jobs persist rate-limit retry times. Reverify actual live requests. No personal token required.
+
+Added static generated-site quality reports (explicit unrun checks), dashboard QA, version manifests and explicit approved-version activation/rollback with history. Activation is advisory selection metadata; individual exports remain pinned by fragment ID. Latest CI pending.

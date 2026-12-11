@@ -108,3 +108,8 @@ async function loadDesigns(){presets=await api("/designs");const select=el("desi
 el("design-presets").addEventListener("change",()=>{const preset=presets.find(p=>String(p.id)===el("design-presets").value);if(preset){applyDesign(preset.design);el("generator").elements.namedItem("accent").value=preset.accent;el("design-name").value=preset.name;}});
 el("save-design").addEventListener("click",async()=>{try{await api("/designs/save",{name:el("design-name").value,accent:el("generator").elements.namedItem("accent").value,design:designBrief()});await loadDesigns();message("Design system saved");}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{presets=[];el("design-presets").replaceChildren();el("design-name").value="";});
+
+bind("manifest",async data=>{data.resource_id=Number(data.resource_id);el("manifest-results").textContent=JSON.stringify(await api("/versions/manifest",data),null,2);});
+bind("activate-version",async data=>{data.resource_id=Number(data.resource_id);await api("/versions/activate",data);message("Active version updated");});
+el("quality").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;el("quality-results").textContent=JSON.stringify(await api("/quality",brief()),null,2);}catch(err){message(err.message);}});
+el("logout").addEventListener("click",()=>{el("manifest-results").textContent="";el("quality-results").textContent="";});

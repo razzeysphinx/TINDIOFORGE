@@ -13,3 +13,5 @@ Do not declare MVP complete until live upstream import and assembly, live discov
 63ce91a: live pinned CC0 import, preview and three assembled exports passed; registry CI passed. Added rule-based industry recommendations, standalone browser keyboard/viewport checks and backup/recovery tests; newest CI pending.
 
 Functional module expanded to industry-specific validated request intake and manual operator review. HTTP acceptance exercises persistence and status updates for all three industries. Latest verification pending.
+
+bc73314 passed registry, browser, Docker and live discovery after rate-limit correction. Design systems, tokens and original reduced-motion CSS passed prior CI. New version manifests/rollback and per-project static QA added; awaiting CI.

@@ -5,6 +5,7 @@ import zipfile
 from html import escape
 from forge_generate import generate
 from forge_upstream import Upstream
+from forge_quality import audit
 
 def assemble(service,token,brief):
     service.auth.identity(token)
@@ -32,6 +33,7 @@ def assemble(service,token,brief):
     project=json.loads(result["project.json"])
     project["imported_components"]=attribution
     result["project.json"]=json.dumps(project,indent=2,ensure_ascii=False)
+    result["QUALITY.json"]=json.dumps(audit(result),indent=2)
     return result
 
 def export_assembled(service,token,brief):

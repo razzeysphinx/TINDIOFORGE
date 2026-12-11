@@ -6,3 +6,5 @@ SQLite backup creates a separate verified database and excludes active sessions.
 Dependency inventory reads pinned manifest text only. It does not resolve transitive packages, execute install scripts, or certify vulnerability absence. Update queue runs one resource per explicit local request, with no scheduled external spending.
 
 Optional FORGE_GITHUB_TOKEN is read from the process environment only, sent solely to the fixed GitHub API host, never logged or persisted by Forge. CI uses its existing read-only workflow token. No redirects allowed. Rate-limited tasks remain queued until the server-provided retry time.
+
+Static QA reports are deterministic source checks, not a security certification. Version activation requires an approved pin; revoking an active pin removes it from the current active view. Existing exports remain independent and immutable.
