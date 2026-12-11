@@ -49,7 +49,10 @@ def main():
                     form=page.locator('form[action="/account/register"]')
                     form.get_by_label("Username").fill("framework-user")
                     form.get_by_label("Password").fill("fixture-password-123")
-                    form.get_by_role("button",name="Create local account").click()
+                    with page.expect_response(lambda r:r.url==base+"/account/register") as submitted:
+                        form.get_by_role("button",name="Create local account").click()
+                    assert submitted.value.request.headers.get("origin")==base,submitted.value.request.headers.get("origin")
+                    assert submitted.value.status==303,submitted.value.status
                     expect(page.get_by_text("Signed in as framework-user")).to_be_visible()
                     page.get_by_role("link",name="Return to website").click()
                     page.get_by_label("Name",exact=True).fill("Fixture")

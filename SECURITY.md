@@ -38,3 +38,5 @@ Customer accounts use scrypt with per-account salts, random hashed in-memory ses
 Optional React/Vue adapters build only from validated structured generated content, use official pinned direct versions and no lifecycle scripts during CI install. Transitive versions are not pre-pinned in the source archive; actual build lockfile and MIT notice are retained in the built output. No untrusted upstream code, hydration or runtime package installation inside Forge.
 
 Operator contact notes are local and order-administration-only, versioned with an audit record, escaped on rendering and inaccessible through customer routes. Cookie names are namespaced by local project path; sessions remain process-local. Manual privacy review and retention/deletion controls remain open.
+
+Customer and operator HTML responses use Referrer-Policy: same-origin so legitimate same-origin browser form POSTs retain Origin; cross-origin referrers are not sent. Exact origin and CSRF enforcement are unchanged. No relaxation for opaque/null Origin.

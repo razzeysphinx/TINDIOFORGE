@@ -68,7 +68,7 @@ class Portal:
         handler.send_header("Content-Length",str(len(body)))
         handler.send_header("Cache-Control","no-store")
         handler.send_header("X-Content-Type-Options","nosniff")
-        handler.send_header("Referrer-Policy","no-referrer")
+        handler.send_header("Referrer-Policy","same-origin")
         handler.send_header("Content-Security-Policy","default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
         if cookie:
             handler.send_header("Set-Cookie",cookie)
@@ -81,7 +81,7 @@ class Portal:
     def get(self,handler):
         key,session=self.current(handler)
         if not session:
-            fields='<label>Username <input name="username" required minlength="3" maxlength="64" autocomplete="username" pattern="[a-z0-9][a-z0-9_.-]{2,63}"></label>'
+            fields='<label>Username <input name="username" required minlength="3" maxlength="64" autocomplete="username" pattern="[a-z0-9][a-z0-9_.\\-]{2,63}"></label>'
             body='<p>Create a local account to see new cart requests placed while signed in. Existing guest orders cannot be claimed by email. No email verification or password recovery service is enabled.</p><h2>Sign in</h2><form action="/account/login" method="post">'+fields+'<label>Password <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="current-password"></label><button>Sign in</button></form><h2>Create account</h2><form action="/account/register" method="post">'+fields+'<label>Password <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button>Create local account</button></form>'
             return self.respond(handler,200,page("Customer account",body))
         account=session[1]

@@ -38,7 +38,10 @@ def main():
             form=customer.locator('form[action="/account/register"]')
             form.get_by_label("Username").fill("local-buyer")
             form.get_by_label("Password").fill("fixture-password-123")
-            form.get_by_role("button",name="Create local account").click()
+            with customer.expect_response(lambda r:r.url==customer_base+"/account/register") as submitted:
+                form.get_by_role("button",name="Create local account").click()
+            assert submitted.value.status==303,submitted.value.status
+            assert submitted.value.request.headers.get("origin")==customer_base
             expect(customer.get_by_text("Signed in as local-buyer")).to_be_visible()
             customer.get_by_role("link",name="Return to website").click()
             customer.get_by_label("Name",exact=True).fill("Buyer")
@@ -51,7 +54,10 @@ def main():
             expect(customer.get_by_text("pending",exact=False)).to_be_visible()
             operator.goto(operator_base)
             operator.get_by_label("Operator password").fill("fixture-operator-123")
-            operator.get_by_role("button",name="Sign in").click()
+            with operator.expect_response(lambda r:r.url==operator_base+"/login") as signed_in:
+                operator.get_by_role("button",name="Sign in").click()
+            assert signed_in.value.status==303,signed_in.value.status
+            assert signed_in.value.request.headers.get("origin")==operator_base
             expect(operator.get_by_role("heading",name="Cart #1")).to_be_visible()
             expect(operator.get_by_text("Buyer — buyer@example.invalid — pending")).to_be_visible()
             operator.get_by_label("Cart status").select_option("accepted")
