@@ -163,3 +163,5 @@ el("logout").addEventListener("click",()=>{el("vulnerability-results").textConte
 
 function businessBrief(){const capacity=el("slot-capacity").value;const stock={};for(const line of el("stock-config").value.split("\n").filter(s=>s.trim())){const i=line.lastIndexOf("|");if(i<0||!line.slice(i+1).trim())throw Error("Stock rows require item | quantity");const key=line.slice(0,i).trim();if(Object.hasOwn(stock,key))throw Error("Duplicate stock item");Object.defineProperty(stock,key,{value:Number(line.slice(i+1).trim()),enumerable:true});}return {slot_capacity:capacity===""?null:Number(capacity),stock};}
 function applyBusiness(settings){el("slot-capacity").value=settings?.slot_capacity??"";el("stock-config").value=Object.entries(settings?.stock||{}).map(([k,v])=>k+" | "+v).join("\n");}
+
+el("seed-references").addEventListener("click",async()=>{try{const rows=await api("/seed/references",{});await search();message(rows.length+" curated references registered or already present; approvals unchanged");}catch(err){message(err.message);}});

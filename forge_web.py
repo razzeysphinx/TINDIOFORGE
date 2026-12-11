@@ -28,6 +28,7 @@ from forge_industries import profiles
 from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
 from forge_components import catalog as component_catalog,preview as component_preview
+from forge_seed import seed
 import time
 
 def unique_object(pairs):
@@ -123,6 +124,8 @@ def handler(service):
                 return {"ok":True}
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
+            if path.path=="/seed/references":
+                return seed(service,self.token())
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
             if path.path=="/versions/activate":

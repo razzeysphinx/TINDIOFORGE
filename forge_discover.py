@@ -48,6 +48,8 @@ def discover(service, token, name, category, reader=fetch):
         raise ValueError("Invalid repository")
     path="/repos/"+name
     meta=reader(path)
+    if meta.get("private") is True:
+        raise PermissionError("Only public repositories are discoverable")
     if meta["full_name"].lower()!=name.lower():
         raise ValueError("Repository identity mismatch")
     commit=reader(path+"/commits/"+quote(meta["default_branch"],safe=""))

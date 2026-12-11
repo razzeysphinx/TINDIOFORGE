@@ -15,3 +15,5 @@ Do not declare MVP complete until live upstream import and assembly, live discov
 Functional module expanded to industry-specific validated request intake and manual operator review. HTTP acceptance exercises persistence and status updates for all three industries. Latest verification pending.
 
 bc73314 passed registry, browser, Docker and live discovery after rate-limit correction. Design systems, tokens and original reduced-motion CSS passed prior CI. New version manifests/rollback and per-project static QA added; awaiting CI.
+
+Current functional baseline 8cc4214 passed registry, browser and Docker. OSV exact-version live lookup passed on 72a5dfb. Expanded twelve industries, first-party components/templates, motion studies, builder, scheduler and optional business constraints. Added live end-to-end acceptance covering all core registry/generation/update/independent export operations in one real HTTP session, with previous pinned MDN commit verified against current branch. Awaiting live CI before release-candidate decision.

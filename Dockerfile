@@ -1,6 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
 COPY *.py dashboard.html dashboard.js ./
+COPY docs/research/upstream-pins.json ./docs/research/upstream-pins.json
 RUN useradd --create-home forge && mkdir /data && chown forge:forge /data
 USER forge
 CMD ["python","forge_web.py","--db","/data/forge.db"]
