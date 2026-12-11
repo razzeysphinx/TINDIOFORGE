@@ -14,3 +14,6 @@ Create an administrator with `python forge_web.py --create-admin admin`, then ru
 
 ## Container verification
 `docker build -t forge-local .` builds a local test image. `docker run --rm forge-local python -m unittest discover -v` runs tests. The container server intentionally binds to its own loopback; no public ports or deployment are configured.
+
+## Backup and recovery
+`python forge_backup.py forge.db backup.db` creates a consistent, non-overwriting backup with active sessions removed. Keep backups private because they include account password hashes and project data. To test recovery, start a separate local process using `python forge_web.py --db backup.db --port 8766`; do not overwrite the original database.

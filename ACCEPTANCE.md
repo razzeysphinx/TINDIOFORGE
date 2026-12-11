@@ -9,3 +9,5 @@ Criteria 14–18: independent request intake, ZIP export, desktop/mobile browser
 Do not declare MVP complete until live upstream import and assembly, live discovery and accessibility/security checks are verified. Advanced motion, media, billing and production infrastructure deferred in BACKLOG.md.
 
 6e99bcd: registry, browser, Docker and live discovery workflows passed. Live public metadata acceptance established. Pinned CC0 live import and three-industry assembly workflow added, awaiting execution.
+
+63ce91a: live pinned CC0 import, preview and three assembled exports passed; registry CI passed. Added rule-based industry recommendations, standalone browser keyboard/viewport checks and backup/recovery tests; newest CI pending.

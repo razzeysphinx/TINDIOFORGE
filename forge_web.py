@@ -17,6 +17,7 @@ from forge_projects import Projects
 from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
 from forge_upstream import Upstream
+from forge_blueprints import recommend
 
 def handler(service):
     collections=Collections(service)
@@ -79,6 +80,8 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/recommend":
+                return recommend(service,self.token(),data["industry"])
             if path.path=="/upstream/import":
                 return upstream.import_fragment(self.token(),data["resource_id"],data["sha"],data["path"],data["evidence"])
             if path.path=="/upstream/preview":

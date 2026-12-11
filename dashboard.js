@@ -80,3 +80,14 @@ bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);aw
 bind("upstream-preview",async data=>{el("upstream-frame").srcdoc="";el("upstream-frame").srcdoc=(await api("/upstream/preview",{fragment_id:Number(data.fragment_id)})).html;});
 
 function setFragments(brief){const selected=brief?.fragment_ids||[];for(const option of el("project-fragments").options)option.selected=selected.includes(Number(option.value));}
+
+el("recommend").addEventListener("click",async()=>{
+ try{
+ const field=el("generator").elements.namedItem("industry");
+ const result=await api("/recommend",{industry:field.value});
+ el("generator").elements.namedItem("accent").value=result.accent;
+ setSections(result);
+ setFragments({fragment_ids:result.components.map(c=>c.id)});
+ el("blueprint-reason").textContent=result.catalog_label+" · "+result.information_label+" · "+result.components.length+" compatible approved fragments. "+result.method;
+ }catch(err){message(err.message);}
+});

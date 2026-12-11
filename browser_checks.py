@@ -34,6 +34,8 @@ def main():
                     page.locator('#login [name=password]').fill("long-password-1")
                     page.get_by_role("button",name="Sign in").click()
                     expect(page.locator("#workspace")).to_be_visible()
+                    page.get_by_role("button",name="Recommend blueprint").click()
+                    expect(page.locator("#blueprint-reason")).to_contain_text("Rule-based")
                     page.locator('#generator [name=name]').fill("Cafe "+str(width))
                     page.locator('#generator [name=items]').fill("Coffee")
                     page.get_by_role("button",name="Save project").click()
