@@ -14,3 +14,5 @@ Verified all three CI workflows on e72b440: registry 48721988139, browser 487219
 Approval-gated original static component samples added. Actual upstream component rendering remains outstanding; no third-party code execution is enabled. Revision dashboard registry and Docker CI passed; browser verification pending at time of change.
 
 All three CI pipelines passed on 78f0132. Basic section ordering and visibility controls implemented; browser regression coverage for these controls pending. Actual upstream rendering, live discovery, comprehensive accessibility and acceptance audit remain outstanding.
+
+Added independent exported-site HTTP acceptance tests for restaurant, clinic and retail, configurable local export port, browser section visibility/reorder regression, and logout history clearing. Tests await CI. These exercise request intake, not full booking or commerce.

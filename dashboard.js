@@ -73,4 +73,4 @@ function renderSections(){
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...defaultSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
 el("saved-projects").addEventListener("change",()=>setSections(currentProject?.brief));
-el("logout").addEventListener("click",()=>setSections(null));
+el("logout").addEventListener("click",()=>{setSections(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});

@@ -1,5 +1,6 @@
 """Standalone local request intake. No payments or confirmed bookings."""
 import json
+import argparse
 import sqlite3
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -32,7 +33,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if self.path!="/request" or self.headers.get_content_type()!="application/x-www-form-urlencoded":
                 raise ValueError()
-            if self.headers.get("Origin") not in ("http://127.0.0.1:8000",None):
+            if self.headers.get("Origin") not in ("http://127.0.0.1:"+str(self.server.server_port),None):
                 return self.reply(403,b"Forbidden")
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<=4096:
@@ -48,5 +49,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400,b"Invalid request")
 
 if __name__=="__main__":
-    with HTTPServer(("127.0.0.1",8000),Handler) as server:
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--port",type=int,default=8000)
+    args=parser.parse_args()
+    with HTTPServer(("127.0.0.1",args.port),Handler) as server:
         server.serve_forever()

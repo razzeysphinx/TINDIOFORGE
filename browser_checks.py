@@ -47,6 +47,10 @@ def main():
                     expect(page.locator('#generator [name=name]')).to_have_value("Cafe "+str(width))
                     page.get_by_role("button",name="Preview website").click()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Cafe "+str(width))).to_be_visible()
+                    page.get_by_role("button",name="Move up request").click()
+                    page.get_by_role("checkbox",name="information").uncheck()
+                    page.get_by_role("button",name="Preview website").click()
+                    expect(page.frame_locator("#preview").get_by_role("heading",name="Opening hours")).to_have_count(0)
                     with page.expect_download() as download:
                         page.get_by_role("button",name="Export ZIP").click()
                     assert download.value.suggested_filename=="forge-project.zip"
