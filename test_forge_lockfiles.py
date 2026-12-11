@@ -63,3 +63,37 @@ class LockfileTests(unittest.TestCase):
         self.assertIn({"ref":"pkg:npm/a@1.0.0","dependsOn":["pkg:npm/b@2.0.0"]},bom["dependencies"])
         exact,_=extract({"manifests":{},"lockfile":lock,"python_lockfile":py})
         self.assertIn(("PyPI","django","4.2.1"),exact)
+
+    def test_cargo_inventory_and_advisory_scope(self):
+        from forge_lockfiles import parse_cargo,sbom
+        from forge_vulnerabilities import extract,make_report
+        source='version = 4\n[[package]]\nname = "serde"\nversion = "1.0.219"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n[[package]]\nname = "workspace"\nversion = "0.1.0"\n'
+        lock=parse_cargo(source)
+        self.assertEqual(len(lock["packages"]),1)
+        self.assertEqual(len(lock["unresolved"]),1)
+        self.assertEqual(sbom("owner/repo","a"*40,cargo_lock=lock)["components"][0]["purl"],"pkg:cargo/serde@1.0.219")
+        inventory={"manifests":{},"cargo_lockfile":lock}
+        exact,unresolved=extract(inventory)
+        self.assertEqual(exact,[("crates.io","serde","1.0.219")])
+        self.assertEqual(make_report(inventory,[],unresolved)["cargo_lockfile_sha256"],lock["sha256"])
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        t=s.auth.login("admin","long-password-1")
+        rid=s.register(t,"owner/repo","research","a"*40,"MIT")
+        inv=Inventory(s)
+        def reader(path):
+            if "/Cargo.lock?" in path:
+                return blob(source,"Cargo.lock")
+            raise HTTPError(path,404,"missing",{},None)
+        inv.scan(t,rid,"a"*40,reader)
+        inv.lockfile(t,rid,"a"*40,reader,kind="cargo")
+        inv.scan(t,rid,"a"*40,reader)
+        self.assertEqual(inv.sbom(t,rid,"a"*40)["components"][0]["purl"],"pkg:cargo/serde@1.0.219")
+        def osv(queries):
+            self.assertEqual(queries,[{"package":{"ecosystem":"crates.io","name":"serde"},"version":"1.0.219"}])
+            return {"results":[{}]}
+        result=Vulnerabilities(s).scan(t,rid,"a"*40,osv)
+        self.assertEqual(result["queried"],1)
+        self.assertEqual(result["coverage"],"partial")

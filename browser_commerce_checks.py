@@ -71,7 +71,7 @@ def main():
             expect(operator.get_by_label("red available quantity")).to_have_value("3")
             expect(operator.get_by_label("blue available quantity")).to_have_value("1")
             customer.reload()
-            expect(customer.get_by_text("cancelled",exact=False)).to_be_visible()
+            expect(customer.locator("article p")).to_contain_text("cancelled")
             expect(operator.get_by_role("heading",name="Customer directory")).to_be_visible()
             operator.get_by_label("Contact label").select_option("follow-up")
             operator.get_by_label("Operator note").fill("Confirm local pickup")
@@ -90,6 +90,18 @@ def main():
             form.get_by_label("Password").fill("new-fixture-password-456")
             form.get_by_role("button",name="Sign in").click()
             expect(customer.get_by_role("heading",name="Cart #1")).to_be_visible()
+            with customer.expect_download() as download:
+                customer.get_by_role("link",name="Download my account data").click()
+            import json
+            data=json.loads(Path(download.value.path()).read_text())
+            assert data["username"]=="local-buyer" and len(data["orders"])==1
+            assert data["orders"][0]["status"]=="cancelled"
+            assert "password_hash" not in data
+            form=customer.locator('form[action="/account/close"]')
+            form.get_by_label("Password to close account").fill("new-fixture-password-456")
+            form.get_by_role("checkbox").check()
+            form.get_by_role("button",name="Close local account").click()
+            expect(customer.get_by_role("button",name="Create local account")).to_be_visible()
             customer.goto(customer_base+"/cart-status")
             expect(customer.get_by_text("Not found")).to_be_visible()
             browser.close()

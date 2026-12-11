@@ -87,10 +87,37 @@ def parse_pipfile(source):
         raise ValueError("Lockfile exceeds 2000 entries")
     return {"status":"read","lockfile_version":6,"packages":rows,"unresolved":unresolved,"sha256":hashlib.sha256(source.encode()).hexdigest()}
 
-def sbom(repository,sha,lock=None,python_lock=None):
-    locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock)) if v is not None]
+def parse_cargo(source):
+    try:
+        import tomllib
+    except ImportError as exc:
+        raise ValueError("Cargo.lock inventory requires Python 3.11 or newer") from exc
+    doc=tomllib.loads(source)
+    if doc.get("version") not in (3,4) or not isinstance(doc.get("package"),list) or len(doc["package"])>2000:
+        raise ValueError("Cargo.lock version 3 or 4 with at most 2000 entries required")
+    rows=[]
+    unresolved=[]
+    seen=set()
+    for entry in doc["package"]:
+        if not isinstance(entry,dict):
+            raise ValueError("Invalid Cargo entry")
+        name,version=entry.get("name"),entry.get("version")
+        if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or not isinstance(version,str) or not VERSION.fullmatch(version):
+            raise ValueError("Invalid Cargo package identity")
+        registry=entry.get("source")
+        if registry not in ("registry+https://github.com/rust-lang/crates.io-index","sparse+https://index.crates.io/"):
+            unresolved.append({"path":name+"@"+version,"reason":"Workspace, git or nonstandard registry source"})
+            continue
+        key=name+"@"+version
+        if key in seen:
+            raise ValueError("Duplicate public Cargo package")
+        seen.add(key)
+        rows.append({"ecosystem":"crates.io","name":name,"version":version,"path":key,"dev":False})
+    return {"status":"read","lockfile_version":doc["version"],"packages":rows,"unresolved":unresolved,"sha256":hashlib.sha256(source.encode()).hexdigest()}
+def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
+    locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock),("cargo",cargo_lock)) if v is not None]
     def purl(p):
-        return "pkg:"+("npm" if p["ecosystem"]=="npm" else "pypi")+"/"+quote(p["name"],safe="/")+"@"+quote(p["version"],safe="")
+        return "pkg:"+{"npm":"npm","PyPI":"pypi","crates.io":"cargo"}[p["ecosystem"]]+"/"+quote(p["name"],safe="/")+"@"+quote(p["version"],safe="")
     components={}
     graph={}
     root="forge:root:"+sha
@@ -103,7 +130,7 @@ def sbom(repository,sha,lock=None,python_lock=None):
             a=root if edge["from"]=="root" else by_path[edge["from"]]
             b=by_path[edge["to"]]
             graph.setdefault(a,set()).add(b)
-    properties=[{"name":"forge:scope","value":"Supported pinned npm and Pipfile registry entries; npm installed-path edges are inferred from lockfile declarations, not semver-validated; Python dependency graph unavailable; unresolved entries excluded"}]
+    properties=[{"name":"forge:scope","value":"Supported pinned npm, Pipfile and Cargo registry entries; npm installed-path edges inferred, not semver-validated; Python and Cargo graphs unavailable; unresolved entries excluded"}]
     for key,data in locks:
         properties.extend([{"name":"forge:"+key+":sha256","value":data["sha256"]},{"name":"forge:"+key+":unresolved","value":str(len(data["unresolved"])+len(data.get("unresolved_edges",[])))}])
     result={"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":repository,"version":sha,"bom-ref":root},"properties":properties},"components":[components[k] for k in sorted(components)]}

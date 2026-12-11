@@ -151,3 +151,5 @@ Secondary pages now have component CRUD, responsive visual block map, per-breakp
 Expanded first-party catalog to 32 configurable components (five new semantic render patterns) and 14 original layouts. No upstream content copied or invented business claims. Automated generator/QA tests added; CI pending.
 
 Fixed mobile disclosure touch target flagged by axe, guarded concurrent visual component additions. Added authenticated owner-only JSON account data export and password-confirmed account closure, blocked while active orders remain. Closure removes credentials and detaches terminal orders but preserves business/contact records; not full data erasure. Tests pending.
+
+Cargo.lock v3/v4 support added for public crates.io exact versions, SBOM purls, OSV scopes and stale report fingerprint. Workspace/git/custom registry entries excluded as unresolved. Python 3.11+ required only for Cargo parsing. No dependency graph for Cargo yet. Fixed overly broad commerce browser selector and added actual browser data download/closure. CI pending.

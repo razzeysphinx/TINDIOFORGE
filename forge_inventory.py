@@ -3,7 +3,7 @@ import json
 from urllib.error import HTTPError
 from forge_discover import fetch,require_public
 from forge_upstream import decode_file
-from forge_lockfiles import parse_npm,parse_pipfile,sbom
+from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,sbom
 
 class Inventory:
     def __init__(self,service):
@@ -48,7 +48,7 @@ class Inventory:
             result["manifests"][path]={"status":"read","declared":deps}
         previous=self.get(token,resource_id,sha)
         if previous["status"]=="scanned":
-            for key in ("lockfile","python_lockfile"):
+            for key in ("lockfile","python_lockfile","cargo_lockfile"):
                 if key in previous["result"]:
                     result[key]=previous["result"][key]
         with self.db:
@@ -66,24 +66,24 @@ class Inventory:
             raise ValueError("Read dependency declarations first")
         if reader is fetch:
             require_public(row[0])
-        if kind not in {"npm","pipfile"}:
+        if kind not in {"npm","pipfile","cargo"}:
             raise ValueError("Unsupported lockfile kind")
-        path="package-lock.json" if kind=="npm" else "Pipfile.lock"
+        path={"npm":"package-lock.json","pipfile":"Pipfile.lock","cargo":"Cargo.lock"}[kind]
         data=reader("/repos/"+row[0]+"/contents/"+path+"?ref="+sha)
         if data.get("path")!=path:
             raise ValueError("Lockfile path mismatch")
-        lock=(parse_npm if kind=="npm" else parse_pipfile)(decode_file(data,524288))
+        lock={"npm":parse_npm,"pipfile":parse_pipfile,"cargo":parse_cargo}[kind](decode_file(data,524288))
         result=old["result"]
-        result["lockfile" if kind=="npm" else "python_lockfile"]=lock
+        result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile"}[kind]]=lock
         with self.db:
             self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
         return lock
     def sbom(self,token,resource_id,sha):
         inventory=self.get(token,resource_id,sha)
-        if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile")):
+        if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile","cargo_lockfile")):
             raise ValueError("Read a supported pinned lockfile first")
         name=self.db.execute("SELECT name FROM resource WHERE id=?",(resource_id,)).fetchone()[0]
-        return sbom(name,sha,inventory["result"].get("lockfile"),inventory["result"].get("python_lockfile"))
+        return sbom(name,sha,inventory["result"].get("lockfile"),inventory["result"].get("python_lockfile"),inventory["result"].get("cargo_lockfile"))
     def get(self,token,resource_id,sha):
         self.service.auth.identity(token)
         row=self.db.execute("SELECT result,checked_at FROM dependency_inventory WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
