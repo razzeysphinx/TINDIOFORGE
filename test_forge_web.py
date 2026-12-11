@@ -35,6 +35,13 @@ class WebTests(unittest.TestCase):
             with urlopen(Request(base+path,data=None if data is None else json.dumps(data).encode(),headers=headers),timeout=5) as response:
                 return json.load(response)
         self.assertEqual(request("/health"),{"status":"ok"})
+        for headers,status in [({"Host":"example.invalid"},403),({"Origin":"https://example.invalid"},403)]:
+            with self.assertRaises(HTTPError) as error:
+                urlopen(Request(base+"/health",headers=headers),timeout=3)
+            self.assertEqual(error.exception.code,status)
+        with self.assertRaises(HTTPError) as error:
+            urlopen(Request(base+"/login",data=b'{"username":"a","username":"b","password":"x"}',headers={"Content-Type":"application/json"}),timeout=3)
+        self.assertEqual(error.exception.code,400)
         with self.assertRaises(HTTPError) as error:
             request("/resources")
         self.assertEqual(error.exception.code,403)

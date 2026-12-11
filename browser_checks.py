@@ -8,12 +8,26 @@ from urllib.request import urlopen
 from playwright.sync_api import sync_playwright, expect
 from forge_registry import Registry
 from forge_service import ForgeService
+from forge_upstream import Upstream
+from test_forge_upstream import blob
+import zipfile
 
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         db=str(Path(tmp)/"forge.db")
         registry=Registry(db)
-        ForgeService(registry).auth.create_account("admin","long-password-1","admin")
+        service=ForgeService(registry)
+        service.auth.create_account("admin","long-password-1","admin")
+        token=service.auth.login("admin","long-password-1")
+        sha="a"*40
+        rid=service.register(token,"fixture/components","restaurant",sha,"MIT")
+        service.review(token,rid,sha,"commercial-reuse","Fixture only","Static HTML","Unit tests",True)
+        def reader(path):
+            if "/license?" in path:
+                return dict(blob("Fixture MIT license","LICENSE"),license={"spdx_id":"MIT"})
+            return blob("<article><h2>Fixture component</h2></article>","card.html")
+        fragment=Upstream(service).import_fragment(token,rid,sha,"card.html","Synthetic browser fixture only",reader=reader)
+        service.auth.logout(token)
         registry.close()
         server=subprocess.Popen([sys.executable,"forge_web.py","--db",db,"--port","18765"])
         try:
@@ -34,8 +48,12 @@ def main():
                     page.locator('#login [name=password]').fill("long-password-1")
                     page.get_by_role("button",name="Sign in").click()
                     expect(page.locator("#workspace")).to_be_visible()
+                    expect(page.locator("#upstream-list option")).to_have_count(2)
+                    page.locator("#upstream-list").select_option(str(fragment["id"]))
+                    page.get_by_role("button",name="Preview upstream HTML").click()
+                    expect(page.frame_locator("#upstream-frame").get_by_role("heading",name="Fixture component")).to_be_visible()
                     page.get_by_role("button",name="Recommend blueprint").click()
-                    expect(page.locator("#blueprint-reason")).to_contain_text("Rule-based")
+                    expect(page.locator("#blueprint-reason")).to_contain_text("1 compatible approved fragments")
                     page.locator('#generator [name=name]').fill("Cafe "+str(width))
                     page.locator('#generator [name=items]').fill("Coffee")
                     page.get_by_role("button",name="Save project").click()
@@ -49,6 +67,7 @@ def main():
                     expect(page.locator('#generator [name=name]')).to_have_value("Cafe "+str(width))
                     page.get_by_role("button",name="Preview website").click()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Cafe "+str(width))).to_be_visible()
+                    expect(page.frame_locator("#preview").get_by_role("heading",name="Fixture component")).to_be_visible()
                     page.get_by_role("button",name="Move up request").click()
                     page.get_by_role("checkbox",name="information").uncheck()
                     page.get_by_role("button",name="Preview website").click()
@@ -56,6 +75,9 @@ def main():
                     with page.expect_download() as download:
                         page.get_by_role("button",name="Export ZIP").click()
                     assert download.value.suggested_filename=="forge-project.zip"
+                    with zipfile.ZipFile(download.value.path()) as archive:
+                        assert "Fixture component" in archive.read("index.html").decode()
+                        assert "THIRD_PARTY.json" in archive.namelist()
                     page.get_by_role("button",name="Sign out").click()
                     expect(page.locator("#signin")).to_be_visible()
                     assert not errors,errors

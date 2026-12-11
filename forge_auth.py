@@ -16,6 +16,7 @@ class Auth:
           digest TEXT PRIMARY KEY, username TEXT NOT NULL REFERENCES account(username),
           expires INTEGER NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS login_attempt (attempted_at REAL NOT NULL);
         """)
     @staticmethod
     def derive(password, salt):
@@ -26,8 +27,15 @@ class Auth:
         salt=secrets.token_bytes(16)
         with self.db:
             self.db.execute("INSERT INTO account VALUES (?,?,?,?)",(username,salt,self.derive(password,salt),role))
+    def throttle(self):
+        now=time.time()
+        with self.db:
+            self.db.execute('DELETE FROM login_attempt WHERE attempted_at<=?',(now-60,))
+            if self.db.execute('SELECT count(*) FROM login_attempt').fetchone()[0]>=10:
+                raise BlockingIOError('Login rate limit')
+            self.db.execute('INSERT INTO login_attempt VALUES (?)',(now,))
     def login(self, username, password):
-        if len(password)>256:
+        if not isinstance(username,str) or not isinstance(password,str) or len(username)>100 or len(password)>256:
             raise PermissionError("Invalid credentials")
         row=self.db.execute("SELECT salt,digest FROM account WHERE username=?",(username,)).fetchone()
         salt,digest=row if row else (bytes(16),bytes(64))
@@ -35,6 +43,7 @@ class Auth:
             raise PermissionError("Invalid credentials")
         token=secrets.token_urlsafe(32)
         with self.db:
+            self.db.execute("DELETE FROM session WHERE expires<=?",(int(time.time()),))
             self.db.execute("INSERT INTO session VALUES (?,?,?)",(self.key(token),username,int(time.time())+3600))
         return token
     @staticmethod

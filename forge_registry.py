@@ -18,11 +18,11 @@ class Registry:
         );
         """)
     def register(self, name, category, sha, license):
-        if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name):
+        if not isinstance(name,str) or len(name)>200 or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", name) or any(p in (".","..") for p in name.split("/")):
             raise ValueError("Expected owner/repository")
         if not re.fullmatch(r"[a-f0-9]{40}", sha):
             raise ValueError("Expected immutable commit SHA")
-        if not category.strip() or not license.strip():
+        if not isinstance(category,str) or not isinstance(license,str) or not 1<=len(category.strip())<=100 or not 1<=len(license.strip())<=100:
             raise ValueError("Category and license required")
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO resource(name,category) VALUES (?,?)", (name.lower(),category))

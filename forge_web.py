@@ -1,6 +1,5 @@
 """Loopback-only development API. Not a production server."""
 import argparse
-import time
 from forge_discover import discover
 from urllib.error import URLError
 import base64
@@ -19,11 +18,18 @@ from forge_collections import Collections
 from forge_upstream import Upstream
 from forge_blueprints import recommend
 
+def unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate JSON key")
+        result[key]=value
+    return result
+
 def handler(service):
     collections=Collections(service)
     projects=Projects(service)
     upstream=Upstream(service)
-    login_attempts=[]
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -31,6 +37,8 @@ def handler(service):
             self.send_header("Content-Type","application/json")
             self.send_header("Content-Length",str(len(body)))
             self.send_header("Cache-Control","no-store")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("Cross-Origin-Resource-Policy","same-origin")
             self.send_header("X-Content-Type-Options","nosniff")
             self.end_headers()
             self.wfile.write(body)
@@ -58,20 +66,21 @@ def handler(service):
                 if path.path=="/resources":
                     return service.search(self.token(),parse_qs(path.query).get("q",[""])[0])
                 raise LookupError()
+            if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
+                raise ValueError("Ambiguous body framing")
             size=int(self.headers.get("Content-Length","0"))
             if not 0<size<=16384:
                 raise ValueError("Invalid body size")
             if self.headers.get_content_type()!="application/json":
                 raise ValueError("JSON required")
-            data=json.loads(self.rfile.read(size))
+            raw=self.rfile.read(size)
+            if len(raw)!=size:
+                raise ValueError("Incomplete body")
+            data=json.loads(raw,object_pairs_hook=unique_object)
             if not isinstance(data,dict):
                 raise ValueError("Object required")
             if path.path=="/login":
-                now=time.monotonic()
-                login_attempts[:]=[t for t in login_attempts if now-t<60]
-                if len(login_attempts)>=10:
-                    raise BlockingIOError("Login rate limit")
-                login_attempts.append(now)
+                service.auth.throttle()
                 return {"token":service.auth.login(**data)}
             if path.path=="/logout":
                 service.auth.logout(self.token())
@@ -113,8 +122,12 @@ def handler(service):
             raise LookupError()
         def run_request(self):
             self.connection.settimeout(15)
-            if self.headers.get('Host','').split(':')[0] not in ('127.0.0.1','localhost'):
-                return self.reply(403,{'error':'Invalid host'})
+            hosts={"127.0.0.1:"+str(self.server.server_port),"localhost:"+str(self.server.server_port)}
+            host=self.headers.get("Host","")
+            if host not in hosts or len(self.headers.get_all("Host",[]))!=1:
+                return self.reply(403,{"error":"Invalid host"})
+            if self.headers.get("Origin") not in (None,"http://"+host):
+                return self.reply(403,{"error":"Invalid origin"})
             if self.command == 'GET' and self.path in ('/', '/dashboard.js'):
                 name = 'dashboard.html' if self.path == '/' else 'dashboard.js'
                 body = Path(__file__).with_name(name).read_bytes()
@@ -122,6 +135,9 @@ def handler(service):
                 self.send_header('Content-Type', 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8')
                 self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
                 self.send_header('X-Content-Type-Options', 'nosniff')
+                self.send_header('Cache-Control','no-store')
+                self.send_header('Referrer-Policy','no-referrer')
+                self.send_header('Cross-Origin-Resource-Policy','same-origin')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
@@ -136,7 +152,7 @@ def handler(service):
                 self.reply(502,{"error":"GitHub metadata unavailable"})
             except LookupError:
                 self.reply(404,{"error":"Not found"})
-            except (ValueError,TypeError,AttributeError,KeyError,sqlite3.IntegrityError):
+            except (ValueError,TypeError,AttributeError,KeyError,sqlite3.IntegrityError,TimeoutError):
                 self.reply(400,{"error":"Invalid request"})
         do_GET=run_request
         do_POST=run_request

@@ -30,3 +30,5 @@ Added deterministic blueprint recommendations, browser keyboard/viewport checks 
 Domain-specific request fields and operator inbox added: restaurant date/time/party size, clinic date/time, retail quantity; persistent pending/accepted/declined status and local CLI review. No automatic availability, payments, inventory or clinical records. CI pending.
 
 7b04808 registry and Docker passed; browser standalone check failed because the wrapping select label included option text. Added an explicit accessible name and native date/time keyboard-stop handling. Reverification required.
+
+Added persistent local login throttling, expired-session cleanup, strict loopback Host/Origin validation, duplicate JSON/framing checks and browser lifecycle of a synthetic approved component through preview, recommended assembly and downloadable ZIP. Latest CI pending.
