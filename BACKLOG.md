@@ -98,3 +98,5 @@ Added npm installed-path dependency graph with unresolved edges and CycloneDX re
 Review gate now checks inventory fingerprint freshness atomically with approval. Existing approvals remain unchanged; stale reports are labeled and omitted from new recommendations, and short advisory scans recheck inventory before publication. CI pending.
 
 Added ten original Canvas Lab drawing modes as website-integrated first-party runtime with explicit account-owned image selection, persisted controls and responsive canvas block. Sandbox preview remains static; independently served exports execute only the local renderer. Full advanced WebGL/video remains deferred. CI pending.
+
+Independent exported sites now include a separate loopback operator dashboard with temporary password authentication, expiring sessions, CSRF/origin validation, request status history, rescheduling and stock adjustments. No customer administration routes on public intake server. Production identity/RBAC, TLS and remote deployment remain deferred. CI pending.

@@ -22,3 +22,6 @@ Run `python -m unittest discover -v`. Browser, live and Docker commands are in T
 
 ## Backup and recovery
 `python forge_backup.py forge.db backup.db` creates a consistent, non-overwriting backup with active sessions removed. Keep backups private because they include account password hashes and project data. Test a separate local recovery process using `python forge_web.py --db backup.db --port 8766`; do not overwrite the original.
+
+### Local operator dashboard
+In an extracted site, run `python server.py --operator --port 8001` separately from the customer server. Choose a temporary strong operator password at startup; open http://127.0.0.1:8001. Review requests, accept/decline/cancel/fulfill, reschedule and adjust stock. This is a local single-operator service, not a production authentication system. It never exposes operator routes on the customer website server.

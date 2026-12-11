@@ -191,6 +191,7 @@ if __name__=="__main__":
     parser.add_argument("--port",type=int,default=8000)
     group=parser.add_mutually_exclusive_group()
     group.add_argument("--list-requests",action="store_true")
+    group.add_argument("--operator",action="store_true")
     group.add_argument("--set-status",nargs=2,metavar=("ID","STATUS"))
     group.add_argument("--inventory",action="store_true")
     group.add_argument("--set-stock",nargs=2,metavar=("ITEM","QUANTITY"))
@@ -200,7 +201,12 @@ if __name__=="__main__":
     group.add_argument("--booking-history",type=int)
     parser.add_argument("--provider",default=None)
     args=parser.parse_args()
-    if args.list_requests:
+    if args.operator:
+        import getpass,sys
+        from forge_operator import serve
+        password=getpass.getpass("Operator session password (12+ characters): ")
+        serve(ROOT,sys.modules[__name__],password,args.port)
+    elif args.list_requests:
         print(json.dumps(list_requests(ROOT/"requests.db"),ensure_ascii=False,indent=2))
     elif args.set_status:
         set_status(ROOT/"requests.db",int(args.set_status[0]),args.set_status[1],project_settings())

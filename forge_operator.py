@@ -1,0 +1,158 @@
+"""Separate local operator server for a generated website; no public customer admin routes."""
+import hashlib,hmac,secrets,time
+from collections import deque
+from html import escape
+from http.cookies import SimpleCookie,CookieError
+from http.server import HTTPServer,BaseHTTPRequestHandler
+from urllib.parse import parse_qs
+
+COOKIE="forge_operator"
+def page(title,body):
+    return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><style>body{font:16px/1.5 system-ui;margin:auto;max-width:70rem;padding:1rem;color:#17212b;background:#fff}article,section{border:1px solid #bbb;border-radius:8px;margin:1rem 0;padding:1rem;overflow-wrap:anywhere}label{display:block;margin:.5rem 0}input,select,button{font:inherit;max-width:100%;padding:.5rem;box-sizing:border-box}button{min-height:44px;background:#17212b;color:white;border:0}pre{white-space:pre-wrap;overflow-wrap:anywhere}a{color:#115e59}:focus-visible{outline:3px solid #115e59;outline-offset:3px}</style></head><body><main><h1>'+escape(title)+'</h1>'+body+'</main></body></html>').encode()
+def hidden(name,value):
+    return '<input type="hidden" name="'+escape(name,quote=True)+'" value="'+escape(str(value),quote=True)+'">'
+def handler(root,api,password):
+    if not isinstance(password,str) or not 12<=len(password)<=256:
+        raise ValueError("Operator password must be 12–256 characters")
+    salt=secrets.token_bytes(16)
+    password_hash=hashlib.scrypt(password.encode(),salt=salt,n=16384,r=8,p=1)
+    del password
+    sessions={}
+    attempts=deque()
+    db=root/"requests.db"
+    class Operator(BaseHTTPRequestHandler):
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(10)
+        def reply(self,status,body=b"",cookie=None,location=None):
+            self.send_response(status)
+            self.send_header("Content-Type","text/html; charset=utf-8")
+            self.send_header("Content-Length",str(len(body)))
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.send_header("Referrer-Policy","no-referrer")
+            self.send_header("Content-Security-Policy","default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if cookie:
+                self.send_header("Set-Cookie",cookie)
+            if location:
+                self.send_header("Location",location)
+            self.end_headers()
+            self.wfile.write(body)
+        def valid_host(self):
+            return len(self.headers.get_all("Host",[]))==1 and self.headers["Host"] in ("127.0.0.1:"+str(self.server.server_port),"localhost:"+str(self.server.server_port))
+        def session(self):
+            now=time.monotonic()
+            for key in list(sessions):
+                if sessions[key][0]<=now:
+                    sessions.pop(key,None)
+            try:
+                cookies=SimpleCookie(self.headers.get("Cookie",""))
+                value=cookies[COOKIE].value if COOKIE in cookies else ""
+            except CookieError:
+                return "",None
+            return value,sessions.get(value)
+        def redirect(self,cookie=None):
+            self.reply(303,cookie=cookie,location="/")
+        def login_page(self,status=200,note=""):
+            body=("<p>"+escape(note)+"</p>" if note else "")+'<p>Local operator access only. Customer website runs separately.</p><form action="/login" method="post"><label>Operator password <input name="password" type="password" required maxlength="256" autocomplete="current-password"></label><button>Sign in</button></form>'
+            self.reply(status,page("Business operator",body))
+        def do_GET(self):
+            if not self.valid_host():
+                return self.reply(403)
+            if self.path!="/":
+                return self.reply(404)
+            _,session=self.session()
+            if not session:
+                return self.login_page()
+            csrf=hidden("csrf",session[1])
+            body='<form action="/logout" method="post">'+csrf+'<button>Sign out</button></form><p>Requests require manual review. No payment or customer notification is sent.</p>'
+            settings=api.project_settings()
+            body+='<section><h2>Request inbox</h2>'
+            for r in reversed(api.list_requests(db)):
+                item=escape(r["item"]);name=escape(r["name"]);state=r["status"]
+                body+='<article><h3>Request #'+str(r["id"])+' — '+item+'</h3><p>'+name+' · '+escape(state)+'</p><dl>'
+                for k,v in r["details"].items():
+                    body+="<dt>"+escape(str(k))+"</dt><dd>"+escape(str(v))+"</dd>"
+                body+="</dl>"
+                choices={"pending":("accepted","declined","cancelled"),"accepted":("cancelled","fulfilled")}.get(state,())
+                if choices:
+                    body+='<form action="/status" method="post">'+csrf+hidden("id",r["id"])+'<label>New status <select name="status">'+"".join('<option value="'+x+'">'+x+'</option>' for x in choices)+'</select></label><button>Update request '+str(r["id"])+'</button></form>'
+                if state in {"pending","accepted"} and "date" in r["details"]:
+                    body+='<form action="/reschedule" method="post">'+csrf+hidden("id",r["id"])+'<label>New date <input name="date" type="date" required value="'+escape(r["details"]["date"],quote=True)+'"></label><label>New time <input name="time" type="time" required value="'+escape(r["details"]["time"],quote=True)+'"></label>'
+                    if settings.get("providers"):
+                        body+='<label>Provider <select name="provider" required>'+"".join('<option value="'+escape(n,quote=True)+'"'+(" selected" if n==r["details"].get("provider") else "")+'>'+escape(n)+'</option>' for n,p in settings["providers"].items() if r["item"] in p["services"])+'</select></label>'
+                    body+='<button>Reschedule request '+str(r["id"])+'</button></form>'
+                events=api.history(db,r["id"])
+                changes=api.booking_history(db,r["id"])
+                if events or changes:
+                    body+='<details><summary>Request history</summary><ul>'+"".join('<li>'+escape(e["created_at"]+" — "+e["previous"]+" → "+e["status"])+'</li>' for e in events)+"".join('<li>'+escape(e["created_at"]+" — "+str(e["previous"])+" → "+str(e["current"]))+'</li>' for e in changes)+'</ul></details>'
+                body+="</article>"
+            body+="</section>"
+            if settings.get("stock"):
+                body+='<section><h2>Stock</h2>'
+                for item,qty in api.inventory(db,settings).items():
+                    if item not in settings["stock"]:
+                        continue
+                    body+='<form action="/stock" method="post">'+csrf+hidden("item",item)+'<label>'+escape(item)+' available quantity <input type="number" name="quantity" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust '+escape(item)+'</button></form>'
+                body+="</section>"
+            self.reply(200,page("Business operator",body))
+        def do_POST(self):
+            try:
+                if not self.valid_host() or self.headers.get_all("Origin",[])!=["http://"+self.headers["Host"]]:
+                    return self.reply(403)
+                if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1 or self.headers.get_content_type()!="application/x-www-form-urlencoded":
+                    raise ValueError()
+                size=int(self.headers["Content-Length"])
+                if not 0<size<=8192:
+                    raise ValueError()
+                raw=self.rfile.read(size)
+                if len(raw)!=size:
+                    raise ValueError()
+                values=parse_qs(raw.decode("utf-8"),max_num_fields=8,strict_parsing=True,keep_blank_values=True)
+                if any(len(v)!=1 for v in values.values()):
+                    raise ValueError()
+                fields={k:v[0] for k,v in values.items()}
+                key,session=self.session()
+                if self.path=="/login":
+                    if set(fields)!={"password"} or len(fields["password"])>256:
+                        raise ValueError()
+                    now=time.monotonic()
+                    while attempts and attempts[0]<=now-60:
+                        attempts.popleft()
+                    if len(attempts)>=5:
+                        return self.login_page(429,"Too many login attempts; retry after one minute.")
+                    attempts.append(now)
+                    supplied=hashlib.scrypt(fields["password"].encode(),salt=salt,n=16384,r=8,p=1)
+                    if not hmac.compare_digest(supplied,password_hash):
+                        return self.login_page(403,"Invalid operator password.")
+                    if key:
+                        sessions.pop(key,None)
+                    if len(sessions)>=20:
+                        return self.login_page(429,"Too many operator sessions.")
+                    key=secrets.token_urlsafe(32)
+                    sessions[key]=(now+3600,secrets.token_urlsafe(32))
+                    attempts.clear()
+                    return self.redirect(COOKIE+"="+key+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600")
+                if not session or not hmac.compare_digest(fields.pop("csrf",""),session[1]):
+                    return self.reply(403)
+                if self.path=="/logout" and not fields:
+                    sessions.pop(key,None)
+                    return self.redirect(COOKIE+"=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+                settings=api.project_settings()
+                if self.path=="/status" and set(fields)=={"id","status"}:
+                    api.set_status(db,int(fields["id"]),fields["status"],settings)
+                elif self.path=="/reschedule" and set(fields) in ({"id","date","time"},{"id","date","time","provider"}):
+                    api.reschedule(db,int(fields["id"]),fields["date"],fields["time"],settings,fields.get("provider"))
+                elif self.path=="/stock" and set(fields)=={"item","quantity"}:
+                    api.inventory(db,settings,fields["item"],int(fields["quantity"]))
+                else:
+                    raise ValueError()
+                self.redirect()
+            except (ValueError,KeyError,UnicodeError,TimeoutError):
+                self.reply(400,page("Request not applied",'<p>The operation was invalid or unavailable. Existing records were preserved.</p><a href="/">Return to inbox</a>'))
+    return Operator
+
+def serve(root,api,password,port):
+    with HTTPServer(("127.0.0.1",port),handler(root,api,password)) as server:
+        print("Local operator: http://127.0.0.1:"+str(server.server_port),flush=True)
+        server.serve_forever()
