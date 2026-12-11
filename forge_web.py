@@ -32,6 +32,8 @@ from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
 from forge_components import catalog as component_catalog,preview as component_preview
 from forge_seed import seed
+from forge_starters import catalog as starter_catalog
+from forge_audit_catalog import catalog as audit_catalog,register as register_audited
 from forge_pages import preview_navigation
 from forge_site_motion import TAG as CANVAS_SCRIPT_TAG
 from forge_media import Media
@@ -86,6 +88,12 @@ def handler(service):
                 if path.path=="/motion":
                     service.auth.identity(self.token())
                     return motion_catalog()
+                if path.path=="/starters":
+                    service.auth.identity(self.token())
+                    return starter_catalog()
+                if path.path=="/audit-catalog":
+                    service.auth.identity(self.token())
+                    return audit_catalog()
                 if path.path=="/profiles":
                     service.auth.identity(self.token())
                     return profiles()
@@ -136,6 +144,8 @@ def handler(service):
                 return {"ok":True}
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
+            if path.path=="/audit-catalog/register":
+                return register_audited(service,self.token(),data["id"])
             if path.path=="/seed/references":
                 return seed(service,self.token())
             if path.path=="/discover":

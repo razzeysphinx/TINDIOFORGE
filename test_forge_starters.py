@@ -1,0 +1,26 @@
+
+import unittest
+from forge_starters import catalog
+from forge_audit_catalog import catalog as audited,register
+from forge_generate import generate
+from forge_registry import Registry
+from forge_service import ForgeService
+class StarterTests(unittest.TestCase):
+    def test_every_recipe_generates(self):
+        self.assertEqual(len(catalog()),12)
+        for row in catalog():
+            files=generate("Actual name",row["industry"],"",["Actual item"],layout=row["layout"],accent=row["accent"],design=row["design"],sections=row["sections"])
+            self.assertIn("Actual name",files["index.html"])
+            self.assertEqual(len(row["suggested_components"]),3)
+    def test_catalog_does_not_autoapprove(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        t=s.auth.login("admin","long-password-1")
+        self.assertEqual(len(audited()),3)
+        result=register(s,t,"semantic-document")
+        self.assertEqual(result["status"],"quarantined")
+        self.assertEqual(register(s,t,"semantic-document")["resource_id"],result["resource_id"])
+        with self.assertRaises(ValueError):
+            register(s,t,"recipe-structure")

@@ -111,3 +111,5 @@ Added opt-in React 19.3.1 and Vue 3.5.47 static SSR source exports with inspecte
 Added retail multi-item cart requests, explicit variant SKUs/prices in minor units, transactionally allocated variant stock, cancellation/fulfillment, immutable submitted prices, status history and local operator customer contact directory. Cart and legacy stock modes are mutually exclusive. No payment, tax/shipping, customer authentication or marketing. CI pending.
 
 Added optional local customer registration/login and account-owned cart history to retail exports. Guest and old orders cannot be claimed by email; unverified contact directory remains operator-only. Separate in-memory customer sessions, exact-origin authenticated cart submission and logout CSRF. No password recovery, email verification or remote access. Independent HTTP isolation test pending CI.
+
+Added 12 original industry starter recipes with layout/design/section presets, real-data prompts and suggested components (no invented facts); searchable three-file pinned MDN research catalog with one explicit registration candidate and two reference-only records. No upstream automatic approval or import. CI pending.
