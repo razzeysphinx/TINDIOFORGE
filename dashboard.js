@@ -33,6 +33,24 @@ el("remove-collection").addEventListener("click",async()=>{try{if(!el("collectio
 
 let currentProject=null;
 let savedProjects=[];
-async function loadProjects(){savedProjects=await api("/projects");const select=el("saved-projects");select.replaceChildren(new Option("New project",""));for(const p of savedProjects)select.add(new Option(p.brief.name,String(p.id)));select.value=currentProject?String(currentProject.id):"";}
-el("saved-projects").addEventListener("change",()=>{currentProject=savedProjects.find(p=>String(p.id)===el("saved-projects").value)||null;el("generator").reset();el("preview").srcdoc="";if(currentProject){for(const [k,v] of Object.entries(currentProject.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}}});
+async function loadProjects(){savedProjects=await api("/projects");const select=el("saved-projects");select.replaceChildren(new Option("New project",""));for(const p of savedProjects)select.add(new Option(p.brief.name,String(p.id)));select.value=currentProject?String(currentProject.id):"";await loadHistory();}
+el("saved-projects").addEventListener("change",async()=>{currentProject=savedProjects.find(p=>String(p.id)===el("saved-projects").value)||null;el("generator").reset();el("preview").srcdoc="";if(currentProject){for(const [k,v] of Object.entries(currentProject.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}}try{await loadHistory();}catch(err){message(err.message);}});
 el("save-project").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const data={brief:brief()};if(currentProject){data.project_id=currentProject.id;data.revision=currentProject.revision;}currentProject=await api("/projects/save",data);await loadProjects();message("Project saved");}catch(err){message(err.message);}});
+
+async function loadHistory(){
+ const select=el("revision-history");select.replaceChildren();select.disabled=true;el("restore-revision").disabled=true;
+ if(!currentProject)return;
+ const rows=await api("/projects/history",{project_id:currentProject.id});
+ for(const row of rows)select.add(new Option("Revision "+row.revision+" · "+row.brief.name,String(row.revision)));
+ select.disabled=!rows.length;el("restore-revision").disabled=!rows.length;
+}
+el("restore-revision").addEventListener("click",async()=>{
+ try{
+ if(!currentProject)return;
+ currentProject=await api("/projects/restore",{project_id:currentProject.id,revision:currentProject.revision,target_revision:Number(el("revision-history").value)});
+ await loadProjects();
+ const saved=savedProjects.find(p=>p.id===currentProject.id);
+ for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
+ el("preview").srcdoc="";message("Revision restored");
+ }catch(err){message(err.message);}
+});

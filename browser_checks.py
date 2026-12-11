@@ -38,6 +38,13 @@ def main():
                     page.locator('#generator [name=items]').fill("Coffee")
                     page.get_by_role("button",name="Save project").click()
                     expect(page.locator("#message")).to_have_text("Project saved")
+                    page.locator('#generator [name=name]').fill("Changed")
+                    page.get_by_role("button",name="Save project").click()
+                    expect(page.locator("#revision-history option")).to_have_count(2)
+                    page.locator("#revision-history").select_option("1")
+                    page.get_by_role("button",name="Restore revision").click()
+                    expect(page.locator("#message")).to_have_text("Revision restored")
+                    expect(page.locator('#generator [name=name]')).to_have_value("Cafe "+str(width))
                     page.get_by_role("button",name="Preview website").click()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Cafe "+str(width))).to_be_visible()
                     with page.expect_download() as download:
