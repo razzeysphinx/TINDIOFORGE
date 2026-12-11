@@ -26,9 +26,10 @@ class Scheduler:
         now=int(time.time()) if now is None else now
         # At most one newly scheduled job and one network task per tick.
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
             row=self.db.execute("""SELECT s.resource_id,s.interval_hours FROM discovery_schedule s JOIN account a ON a.username=s.owner
               WHERE enabled=1 AND next_at<=? AND a.role='admin'
-              AND NOT EXISTS(SELECT 1 FROM discovery_task t JOIN discovery_job j ON j.id=t.job_id WHERE t.resource_id=s.resource_id AND t.status='queued' AND j.status='queued')
+              AND NOT EXISTS(SELECT 1 FROM discovery_task t JOIN discovery_job j ON j.id=t.job_id WHERE t.resource_id=s.resource_id AND t.status IN ('queued','running') AND j.status='queued')
               ORDER BY next_at,resource_id LIMIT 1""",(now,)).fetchone()
             if row:
                 rid,hours=row
@@ -37,7 +38,7 @@ class Scheduler:
                 jid=self.db.execute("INSERT INTO discovery_job(owner,status) VALUES (?,'queued')",(owner,)).lastrowid
                 self.db.execute("INSERT INTO discovery_task(job_id,resource_id,status) VALUES (?,?,'queued')",(jid,rid))
                 self.db.execute("UPDATE discovery_schedule SET next_at=? WHERE resource_id=?",(now+hours*3600,rid))
-        pending=self.db.execute("SELECT id FROM discovery_job WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
-        if pending:
-            return self.jobs.step(token,pending[0],reader) if reader else self.jobs.step(token,pending[0])
+        pending=self.jobs.ready_job(now)
+        if pending is not None:
+            return self.jobs.step(token,pending,reader) if reader else self.jobs.step(token,pending)
         return {"status":"idle"}

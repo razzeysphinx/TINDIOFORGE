@@ -21,3 +21,5 @@ Back up with forge_backup.py. Recovery uses a separate database file, not an ove
 - media_asset: owner, immutable normalized PNG bytes, digest, dimensions, name and alternative text; project briefs reference account-owned asset IDs.
 
 - advisory_scan: pinned resource, initiating admin, immutable inventory snapshot, exact version list, partial results and resumable status.
+
+- discovery_task adds lease_token, lease_until and retry_at with migration preserving old queued retry times.
