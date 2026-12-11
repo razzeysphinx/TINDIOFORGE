@@ -59,6 +59,26 @@ class CustomerTests(unittest.TestCase):
                 with self.assertRaises(HTTPError) as error:
                     post(a,"/cart",fields,origin="https://example.invalid")
                 self.assertEqual(error.exception.code,403)
+                with a.open(base+"/account") as response:
+                    body=response.read().decode()
+                csrf=re.search(r'name="csrf" value="([^"]+)"',body)[1]
+                self.assertIn("Red",body)
+                with self.assertRaises(HTTPError) as error:
+                    post(a,"/account/cancel-order",{"csrf":csrf,"order":"3"})
+                self.assertEqual(error.exception.code,400)
+                with post(a,"/account/cancel-order",{"csrf":csrf,"order":"2"}) as response:
+                    self.assertIn("cancelled",response.read().decode())
+                second=build_opener(HTTPCookieProcessor(CookieJar()))
+                with post(second,"/account/login",{"username":"customer-a","password":"fixture-password-123"}) as response:
+                    self.assertIn("Cart #2",response.read().decode())
+                with post(a,"/account/password",{"csrf":csrf,"current":"fixture-password-123","new":"new-fixture-password-789"}) as response:
+                    self.assertNotIn("Cart #2",response.read().decode())
+                with second.open(base+"/account") as response:
+                    self.assertNotIn("Cart #2",response.read().decode())
+                with self.assertRaises(HTTPError):
+                    post(a,"/account/login",{"username":"customer-a","password":"fixture-password-123"})
+                with post(a,"/account/login",{"username":"customer-a","password":"new-fixture-password-789"}) as response:
+                    self.assertIn("Cart #2",response.read().decode())
                 with self.assertRaises(HTTPError) as error:
                     a.open(base+"/requests.db")
                 self.assertEqual(error.exception.code,404)

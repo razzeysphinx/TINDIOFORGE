@@ -133,3 +133,15 @@ def history(db,config,order):
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(previous=p,status=s,created_at=t) for p,s,t in conn.execute("SELECT previous,status,created_at FROM cart_event WHERE order_id=? ORDER BY id",(order,))]
+
+def cancel_pending_owned(db,account_id,order_id):
+    """Owner may cancel only a pending request; never release accepted stock here."""
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cart_order'").fetchone():
+            raise ValueError("Order unavailable")
+        if "account_id" not in {r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}:
+            raise ValueError("Order unavailable")
+        if conn.execute("UPDATE cart_order SET status='cancelled' WHERE id=? AND account_id=? AND status='pending'",(order_id,account_id)).rowcount!=1:
+            raise ValueError("Order unavailable")
+        conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,'pending','cancelled')",(order_id,))

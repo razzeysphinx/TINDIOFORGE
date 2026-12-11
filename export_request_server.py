@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not self.valid_host():
                 return self.reply(403,b"Forbidden")
-            if self.path in ("/account/register","/account/login","/account/logout"):
+            if self.path in ("/account/register","/account/login","/account/logout","/account/password","/account/cancel-order"):
                 brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
                 if brief.get("commerce") is None:
                     return self.reply(404,b"Not found")
