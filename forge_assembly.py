@@ -7,15 +7,17 @@ from forge_generate import generate
 from forge_upstream import Upstream
 from forge_quality import audit
 from forge_manifest import finalize
+from forge_media import Media
 
 def assemble(service,token,brief):
     service.auth.identity(token)
     data=dict(brief)
     ids=data.pop("fragment_ids",[])
+    media=data.pop("media",None)
     if not isinstance(ids,list) or len(ids)>5 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):
         raise ValueError("Invalid component selection")
     result=generate(**data)
-    if not ids:
+    if not ids and media is None:
         return result
     upstream=Upstream(service)
     attribution=[]
@@ -28,9 +30,16 @@ def assemble(service,token,brief):
         blocks.append('<section aria-label="Imported component">'+fragment["rendered"].replace("<h1>","<h2>").replace("</h1>","</h2>")+'<p><small>Source: '+escape(source)+'</small></p></section>')
         result["licenses/"+str(i)+".txt"]=fragment["license_text"]
         attribution.append({k:fragment[k] for k in ("resource","path","sha","digest","license_id")})
+    if media is not None:
+        markup,css,metadata=Media(service).render(token,media)
+        blocks.append(markup)
+        result["style.css"]+=css
+        result["MEDIA.json"]=json.dumps(metadata,indent=2,ensure_ascii=False)
+        result["DESIGN.md"]+="\nUser-authorized local PNG effect: "+metadata["mode"]+". No external media dependencies.\n"
     result["index.html"]=result["index.html"].replace("</main>","".join(blocks)+"</main>")
     result["THIRD_PARTY.json"]=json.dumps(attribution,indent=2)
-    result["DESIGN.md"]+="Imported static fragments adapted to original styling; see THIRD_PARTY.json and licenses/.\n"
+    if attribution:
+        result["DESIGN.md"]+="Imported static fragments adapted to original styling; see THIRD_PARTY.json and licenses/.\n"
     project=json.loads(result["project.json"])
     project["imported_components"]=attribution
     result["project.json"]=json.dumps(project,indent=2,ensure_ascii=False)

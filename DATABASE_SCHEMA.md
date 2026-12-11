@@ -17,3 +17,5 @@ Back up with forge_backup.py. Recovery uses a separate database file, not an ove
 - discovery_schedule: resource-scoped interval, admin owner, enabled flag and next due time.
 
 - vulnerability_report: pinned resource version, exact-declaration OSV report and checked timestamp.
+
+- media_asset: owner, immutable normalized PNG bytes, digest, dimensions, name and alternative text; project briefs reference account-owned asset IDs.

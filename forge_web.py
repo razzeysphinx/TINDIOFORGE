@@ -31,6 +31,7 @@ from forge_motion import catalog as motion_catalog,preview as motion_preview
 from forge_components import catalog as component_catalog,preview as component_preview
 from forge_seed import seed
 from forge_pages import preview_navigation
+from forge_media import Media
 import time
 
 def unique_object(pairs):
@@ -50,6 +51,7 @@ def handler(service):
     vulnerabilities=Vulnerabilities(service)
     designs=Designs(service)
     versions=Versions(service)
+    media=Media(service)
     scheduler=Scheduler(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
@@ -73,6 +75,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/media":
+                    return media.list(self.token())
                 if path.path=="/components":
                     service.auth.identity(self.token())
                     return component_catalog()
@@ -108,7 +112,10 @@ def handler(service):
             if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
                 raise ValueError("Ambiguous body framing")
             size=int(self.headers.get("Content-Length","0"))
-            if not 0<size<=16384:
+            limit=650000 if path.path=="/media/upload" else 16384
+            if path.path=="/media/upload":
+                service.auth.identity(self.token())
+            if not 0<size<=limit:
                 raise ValueError("Invalid body size")
             if self.headers.get_content_type()!="application/json":
                 raise ValueError("JSON required")
@@ -158,6 +165,8 @@ def handler(service):
                 return inventory.sbom(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/media/upload":
+                return media.upload(self.token(),**data)
             if path.path=="/components/preview":
                 service.auth.identity(self.token())
                 return component_preview(data)
@@ -216,6 +225,8 @@ def handler(service):
                 policy="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
                 if name=='motion_lab.html':
                     policy+="; img-src data: blob:"
+                elif name=='dashboard.html':
+                    policy+="; img-src data:"
                 self.send_header('Content-Security-Policy',policy)
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Cache-Control','no-store')

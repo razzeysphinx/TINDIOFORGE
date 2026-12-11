@@ -1,5 +1,7 @@
 """Deterministic static website checks. Browser and manual WCAG checks are separate."""
 from html.parser import HTMLParser
+from forge_media import clean_png
+import zlib
 
 class Inspect(HTMLParser):
     def __init__(self,allowed=None):
@@ -11,6 +13,7 @@ class Inspect(HTMLParser):
         self.labels=0
         self.unsafe=[]
         self.external=[]
+        self.image_alts=[]
         self.lang=""
         self.form_actions=[]
     def handle_starttag(self,tag,attrs):
@@ -28,7 +31,15 @@ class Inspect(HTMLParser):
             self.form_actions.append(attrs.get("action",""))
         if tag in {"script","iframe","object","embed","svg","base"} or any(k.startswith("on") for k in attrs):
             self.unsafe.append(tag)
+        if tag=="img":
+            self.image_alts.append(bool(attrs.get("alt","").strip()))
         for key in ("src","href","action","formaction"):
+            if tag=="img" and key=="src" and isinstance(attrs.get(key),str) and attrs[key].startswith("data:image/png;base64,"):
+                try:
+                    clean_png(attrs[key].split(",",1)[1])
+                    continue
+                except (ValueError,TypeError,zlib.error):
+                    pass
             if key in attrs and (not isinstance(attrs[key],str) or (attrs[key] not in self.allowed and not attrs[key].startswith("#"))):
                 self.external.append(attrs[key])
     def handle_endtag(self,tag):
@@ -46,6 +57,7 @@ def audit_page(files,name):
         ("page-title","title" in parser.tags),
         ("unique-ids",len(parser.ids)==len(set(parser.ids))),
         ("form-labels",all(parser.controls)),
+        ("image-alternative-text",all(parser.image_alts)),
         ("local-request-action",all(action=="/request" for action in parser.form_actions)),
         ("no-active-elements",not parser.unsafe),
         ("no-external-references",not parser.external),
