@@ -142,3 +142,6 @@ Customer portal: itemized order history, owner-only pending cart cancellation wi
 Blank-start changed an old test contract: empty section lists are intentionally valid, unknown and duplicate values still fail. Added source inspector HTTP authorization/path boundary regression checks and scoped pending-status browser assertion. Reverify CI.
 
 Optional Next.js 16.5.1 static export builds original validated structured page trees using official Next/React packages, then extracts marked server-rendered page markup into the independent Python business site. Retains Next/React MIT notices and actual build lockfile. No Next bootstrap scripts, server runtime or hydration are shipped; client-side Next editing remains deferred. CI pending.
+
+## Latest remaining scope
+Tailwind and Next.js static build adapters implemented (no hydration/full client editing); deeper responsive group editor, secondary-page structured layout, source inspection and project duplication implemented. Customer password rotation/pending cancellation implemented. Continue full visual secondary-page editing, deeper/freeform layout, interactive client-side framework adapters, larger vetted template catalog, privacy lifecycle, additional dependency ecosystems, advanced motion and production-grade review. See PROGRESS.md for observed verification.
