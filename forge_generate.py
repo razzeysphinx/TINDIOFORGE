@@ -6,6 +6,7 @@ import json
 import re
 import zipfile
 from pathlib import Path
+from forge_design import normalize,tokens,css_tokens
 
 BLUEPRINTS = {
     "restaurant": ("Menu", "Opening hours", "#78350f"),
@@ -13,7 +14,7 @@ BLUEPRINTS = {
     "retail": ("Products", "Shopping information", "#3730a3"),
 }
 
-def generate(name, industry, description, items, accent=None, sections=None):
+def generate(name, industry, description, items, accent=None, sections=None, design=None):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
@@ -22,6 +23,8 @@ def generate(name, industry, description, items, accent=None, sections=None):
     accent=accent or default
     if not re.fullmatch(r"#[0-9a-fA-F]{6}",accent):
         raise ValueError("Invalid color")
+    design=normalize(design)
+    design_tokens=tokens(accent,design)
     cards=[]
     for item in items:
         if not isinstance(item,str) or not 1<=len(item.strip())<=200:
@@ -39,8 +42,8 @@ def generate(name, industry, description, items, accent=None, sections=None):
     blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>Contact the business directly for current availability.</p></section>',"request":form}
     body="".join(blocks[s] for s in sections)
     page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header><h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
-    css=f"body{{margin:0;font:1rem/1.6 system-ui;color:#17212b;background:#fff}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid {accent}}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;padding:0;list-style:none}}li{{border:1px solid #bbb;padding:1rem;overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
-    return {"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nSystem typography; responsive grid; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone.\n"}
+    css=css_tokens(accent,design)+f"body{{margin:0;font:1rem/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
+    return {"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nResponsive grid; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Use python server.py --list-requests to view the local inbox; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone.\n"}
 
 def export(**brief):
     out=io.BytesIO()

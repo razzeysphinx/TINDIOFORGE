@@ -54,6 +54,11 @@ def main():
                     expect(page.frame_locator("#upstream-frame").get_by_role("heading",name="Fixture component")).to_be_visible()
                     page.get_by_role("button",name="Recommend blueprint").click()
                     expect(page.locator("#blueprint-reason")).to_contain_text("1 compatible approved fragments")
+                    page.locator("#design-font").select_option("editorial")
+                    page.locator("#design-motion").select_option("fade")
+                    page.locator("#design-name").fill("Design "+str(width))
+                    page.get_by_role("button",name="Save design system").click()
+                    expect(page.locator("#message")).to_have_text("Design system saved")
                     page.locator('#generator [name=name]').fill("Cafe "+str(width))
                     page.locator('#generator [name=items]').fill("Coffee")
                     page.get_by_role("button",name="Save project").click()
@@ -78,6 +83,7 @@ def main():
                     with zipfile.ZipFile(download.value.path()) as archive:
                         assert "Fixture component" in archive.read("index.html").decode()
                         assert "THIRD_PARTY.json" in archive.namelist()
+                        assert "Georgia,serif" in archive.read("tokens.json").decode()
                     page.get_by_role("button",name="Sign out").click()
                     expect(page.locator("#signin")).to_be_visible()
                     assert not errors,errors

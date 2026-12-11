@@ -15,14 +15,14 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();await loadUpstream();el("upstream-frame").srcdoc="";});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
 bind("generator",async()=>{el("preview").srcdoc=(await api("/preview",brief())).html;message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
@@ -51,7 +51,7 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- setSections(saved.brief);setFragments(saved.brief);el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
@@ -72,8 +72,8 @@ function renderSections(){
 }
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...defaultSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
-el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);});
-el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
 
 async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>o.value);select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label,String(row.id)));project.add(new Option(label,String(row.id),false,selected.includes(String(row.id))));}}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});
@@ -99,3 +99,12 @@ el("job-cancel").addEventListener("click",async()=>{try{await api("/jobs/cancel"
 el("job-refresh").addEventListener("click",async()=>{try{await loadJobs();}catch(err){message(err.message);}});
 bind("inventory",async data=>{data.resource_id=Number(data.resource_id);el("inventory-results").textContent=JSON.stringify(await api("/inventory/scan",data),null,2);});
 el("logout").addEventListener("click",()=>{el("job-results").textContent="";el("inventory-results").textContent="";});
+
+const designDefaults={font:"system",density:"balanced",radius:"square",motion:"none"};
+let presets=[];
+function designBrief(){return Object.fromEntries(Object.keys(designDefaults).map(k=>[k,el("design-"+k).value]));}
+function applyDesign(design){for(const [k,v] of Object.entries({...designDefaults,...design}))el("design-"+k).value=v;}
+async function loadDesigns(){presets=await api("/designs");const select=el("design-presets");select.replaceChildren(new Option("Choose preset",""));for(const preset of presets)select.add(new Option(preset.name,String(preset.id)));}
+el("design-presets").addEventListener("change",()=>{const preset=presets.find(p=>String(p.id)===el("design-presets").value);if(preset){applyDesign(preset.design);el("generator").elements.namedItem("accent").value=preset.accent;el("design-name").value=preset.name;}});
+el("save-design").addEventListener("click",async()=>{try{await api("/designs/save",{name:el("design-name").value,accent:el("generator").elements.namedItem("accent").value,design:designBrief()});await loadDesigns();message("Design system saved");}catch(err){message(err.message);}});
+el("logout").addEventListener("click",()=>{presets=[];el("design-presets").replaceChildren();el("design-name").value="";});

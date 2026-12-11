@@ -34,3 +34,5 @@ Domain-specific request fields and operator inbox added: restaurant date/time/pa
 Added persistent local login throttling, expired-session cleanup, strict loopback Host/Origin validation, duplicate JSON/framing checks and browser lifecycle of a synthetic approved component through preview, recommended assembly and downloadable ZIP. Latest CI pending.
 
 Added persisted discovery metadata, category/license search, bounded resumable admin refresh jobs, cancellation, and pinned package.json/requirements.txt dependency declaration inventory. No automatic scheduler or vulnerability scanner; those remain open. CI pending.
+
+Added reusable account-owned design systems, validated tokens, tokens.json and DESIGN.md exports, and three original CSS motion choices with reduced-motion safeguards. Dashboard and browser tests updated. Advanced motion playground/framework components remain deferred.

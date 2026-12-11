@@ -1,0 +1,54 @@
+"""Original design tokens, reusable account-owned presets and bounded CSS motion."""
+import json
+import re
+
+FONTS={"system":"system-ui,sans-serif","editorial":"Georgia,serif","mono":"ui-monospace,monospace"}
+DENSITY={"compact":"0.75rem","balanced":"1rem","spacious":"1.5rem"}
+RADII={"square":"0","soft":"0.5rem","rounded":"1rem"}
+MOTION={
+    "none":"",
+    "fade":"@keyframes forge-fade{from{opacity:0}to{opacity:1}}@media(prefers-reduced-motion:no-preference){main section{animation:forge-fade .35s ease-out}}",
+    "rise":"@keyframes forge-rise{from{transform:translateY(8px);opacity:.5}to{transform:translateY(0);opacity:1}}@media(prefers-reduced-motion:no-preference){main section{animation:forge-rise .3s ease-out}}",
+}
+DEFAULT={"font":"system","density":"balanced","radius":"square","motion":"none"}
+
+def normalize(design=None):
+    if design is None:
+        return dict(DEFAULT)
+    if not isinstance(design,dict) or set(design)-set(DEFAULT):
+        raise ValueError("Unknown design token")
+    result={**DEFAULT,**design}
+    for key,values in (("font",FONTS),("density",DENSITY),("radius",RADII),("motion",MOTION)):
+        if not isinstance(result[key],str) or result[key] not in values:
+            raise ValueError("Invalid design token")
+    return result
+
+def tokens(accent,design=None):
+    if not isinstance(accent,str) or not re.fullmatch(r"#[0-9a-fA-F]{6}",accent):
+        raise ValueError("Invalid accent")
+    design=normalize(design)
+    return dict(accent=accent.lower(),foreground="#17212b",background="#ffffff",font=FONTS[design["font"]],spacing=DENSITY[design["density"]],radius=RADII[design["radius"]],motion=design["motion"])
+
+def css_tokens(accent,design=None):
+    values=tokens(accent,design)
+    return ":root{"+ "".join("--forge-"+key+":"+value+";" for key,value in values.items() if key!="motion")+"}"+MOTION[values["motion"]]
+
+class Designs:
+    def __init__(self,service):
+        self.service=service
+        self.db=service.registry.db
+        self.db.execute("""CREATE TABLE IF NOT EXISTS design_system(
+          id INTEGER PRIMARY KEY,owner TEXT NOT NULL REFERENCES account(username),
+          name TEXT NOT NULL,accent TEXT NOT NULL,design TEXT NOT NULL,UNIQUE(owner,name))""")
+    def save(self,token,name,accent,design=None):
+        owner,_=self.service.auth.identity(token)
+        if not isinstance(name,str) or not 1<=len(name.strip())<=80:
+            raise ValueError("Design name required")
+        design=normalize(design)
+        tokens(accent,design)
+        with self.db:
+            self.db.execute("INSERT INTO design_system(owner,name,accent,design) VALUES (?,?,?,?) ON CONFLICT(owner,name) DO UPDATE SET accent=excluded.accent,design=excluded.design",(owner,name.strip(),accent,json.dumps(design)))
+        return {"ok":True}
+    def list(self,token):
+        owner,_=self.service.auth.identity(token)
+        return [dict(id=i,name=n,accent=a,design=json.loads(d)) for i,n,a,d in self.db.execute("SELECT id,name,accent,design FROM design_system WHERE owner=? ORDER BY name",(owner,))]

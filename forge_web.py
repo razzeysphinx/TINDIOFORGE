@@ -19,6 +19,7 @@ from forge_upstream import Upstream
 from forge_blueprints import recommend
 from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
+from forge_design import Designs
 
 def unique_object(pairs):
     result={}
@@ -34,6 +35,7 @@ def handler(service):
     upstream=Upstream(service)
     jobs=DiscoveryJobs(service)
     inventory=Inventory(service)
+    designs=Designs(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -56,6 +58,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/designs":
+                    return designs.list(self.token())
                 if path.path=="/jobs":
                     return jobs.list(self.token())
                 if path.path=="/upstream":
@@ -95,6 +99,8 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/designs/save":
+                return designs.save(self.token(),**data)
             if path.path=="/jobs/create":
                 return jobs.create(self.token(),data["resource_ids"])
             if path.path=="/jobs/step":
