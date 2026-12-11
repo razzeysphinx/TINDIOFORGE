@@ -154,6 +154,18 @@ def handler(service):
                 return versions.activate(self.token(),data["resource_id"],data["sha"])
             if path.path=="/versions/manifest":
                 return versions.manifest(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/source/list":
+                files=assemble(service,self.token(),data)
+                return [{"path":name,"bytes":len(content.encode("utf-8"))} for name,content in sorted(files.items())]
+            if path.path=="/source/read":
+                files=assemble(service,self.token(),data["brief"])
+                name=data["path"]
+                if not isinstance(name,str) or name not in files:
+                    raise LookupError("Unknown generated file")
+                raw=files[name]
+                if len(raw.encode("utf-8"))>1048576:
+                    raise ValueError("Generated source exceeds inspection limit; export ZIP instead")
+                return {"path":name,"content":raw}
             if path.path=="/quality":
                 return audit(assemble(service,self.token(),data))
             if path.path=="/designs/save":

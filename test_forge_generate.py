@@ -19,3 +19,11 @@ class GeneratorTests(unittest.TestCase):
             generate("Example","retail","",[],accent="red;}")
         with self.assertRaises(ValueError):
             generate("Example","unknown","",[])
+
+    def test_blank_start_and_custom_component(self):
+        files=generate("Blank","retail","",[],sections=[],canvas=[])
+        self.assertIn('<main class="forge-canvas"></main>',files["index.html"])
+        self.assertNotIn("Products",files["index.html"])
+        block={"component":"feature-grid","title":"Custom","rows":[{"label":"Feature","value":"Detail"}]}
+        files=generate("Blank","retail","",[],sections=[],component_blocks=[block],canvas=[{"key":"component:0","span":"full"}])
+        self.assertIn("Custom",files["index.html"])

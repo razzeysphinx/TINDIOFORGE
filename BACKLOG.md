@@ -134,3 +134,5 @@ Added two-level responsive grouping with validated outer/inner widths and full-w
 Optional Tailwind 4.1.18 export adds a real isolated compiled utility layer to original CSS, with explicit static class selection and MIT notice. Existing Python runtime retained; not a full utility conversion. Browser build verification pending.
 
 Secondary pages now support independently validated original components and responsive block layouts, custom navigation labels/visibility/order and escaped metadata. Old three-field pages remain valid. Page component/layout configuration uses structured JSON rather than full visual page editing. CI pending.
+
+Added empty default-section selection for blank-start projects (preserves custom components/pages), and read-only authenticated generated source listing/inspection with 1 MiB per-file cap, exact generated path allowlist and text-only DOM rendering. CI pending.

@@ -254,3 +254,13 @@ el("canvas-redo").addEventListener("click",()=>{if(!canvasRedo.length)return;can
 
 el("duplicate-project").addEventListener("click",async()=>{try{if(!currentProject)return;const name=el("copy-project-name").value.trim();if(!name)throw Error("Enter a copy name");currentProject=await api("/projects/duplicate",{project_id:currentProject.id,revision:currentProject.revision,name});await loadProjects();el("saved-projects").dispatchEvent(new Event("change"));el("copy-project-name").value="";message("Saved project duplicated");}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{el("copy-project-name").value="";el("duplicate-project").disabled=true;});
+
+el("blank-sections").addEventListener("click",()=>{setSections({sections:[]});queuePreview();message("Default sections removed from draft");});
+el("restore-default-sections").addEventListener("click",()=>{setSections({sections:defaultSections});queuePreview();message("Default sections restored");});
+let sourceGeneration=0;
+function clearSource(){sourceGeneration++;el("source-content").textContent="";el("source-file").replaceChildren();el("source-read").disabled=true;}
+el("source-refresh").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;clearSource();const generation=sourceGeneration,rows=await api("/source/list",brief());if(!token||generation!==sourceGeneration)return;el("source-file").replaceChildren(...rows.map(r=>new Option(r.path+" ("+r.bytes+" bytes)",r.path)));el("source-read").disabled=!rows.length;if(rows.some(r=>r.path==="index.html"))el("source-file").value="index.html";message("Generated files listed");}catch(err){message(err.message);}});
+el("source-read").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const generation=++sourceGeneration,result=await api("/source/read",{brief:brief(),path:el("source-file").value});if(!token||generation!==sourceGeneration)return;el("source-content").textContent=result.content;message("Generated source inspected");}catch(err){message(err.message);}});
+el("source-file").addEventListener("change",()=>{sourceGeneration++;el("source-content").textContent="";});
+el("saved-projects").addEventListener("change",clearSource);
+el("logout").addEventListener("click",clearSource);

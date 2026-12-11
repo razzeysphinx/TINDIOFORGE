@@ -62,7 +62,7 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
         form=commerce_render(commerce)
     allowed=SECTIONS
     sections=DEFAULT_SECTIONS if sections is None else sections
-    if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
+    if not isinstance(sections,list) or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
         raise ValueError("Invalid sections")
     blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>{html.escape(content["information"] or "Contact the business directly for current availability.")}</p></section>',"request":form,**extra_sections(content)}
     block_map={"section:"+s:blocks[s] for s in sections}
