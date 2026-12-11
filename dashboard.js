@@ -15,15 +15,15 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();await loadUpstream();el("upstream-frame").srcdoc="";});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.content=contentBrief();data.effect=projectEffect;data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
-bind("generator",async()=>{el("preview").srcdoc=(await api("/preview",brief())).html;message("Preview generated");});
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.content=contentBrief();data.effect=projectEffect;data.component_blocks=projectComponents;data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
+bind("generator",async()=>{await renderProjectPreview();message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
 bind("discover",async data=>{const result=await api("/discover",data);await search();message(result.new_version?"New version quarantined":"Version already registered");});
@@ -51,7 +51,7 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);applyContent(saved.brief.content);applyEffect(saved.brief.effect);el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);applyContent(saved.brief.content);applyEffect(saved.brief.effect);applyComponents(saved.brief.component_blocks);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
@@ -65,16 +65,17 @@ function renderSections(){
  const list=el("section-order");list.replaceChildren();
  sectionOrder.forEach((s,i)=>{
  const li=document.createElement("li"),label=document.createElement("label"),check=document.createElement("input");
- check.type="checkbox";check.checked=enabledSections.has(s);check.addEventListener("change",()=>{if(check.checked)enabledSections.add(s);else enabledSections.delete(s);});
+ li.draggable=true;li.addEventListener("dragstart",e=>e.dataTransfer.setData("text/plain",s));li.addEventListener("dragover",e=>e.preventDefault());li.addEventListener("drop",e=>{e.preventDefault();const from=sectionOrder.indexOf(e.dataTransfer.getData("text/plain"));if(from>=0&&from!==i){const [item]=sectionOrder.splice(from,1);sectionOrder.splice(i,0,item);renderSections();queuePreview();}});
+ check.type="checkbox";check.checked=enabledSections.has(s);check.addEventListener("change",()=>{if(check.checked)enabledSections.add(s);else enabledSections.delete(s);queuePreview();});
  label.append(check,document.createTextNode(" "+s));li.append(label);
- for(const delta of [-1,1]){const b=document.createElement("button");b.type="button";b.textContent=delta===-1?"Move up":"Move down";b.setAttribute("aria-label",b.textContent+" "+s);b.disabled=i+delta<0||i+delta>=sectionOrder.length;b.addEventListener("click",()=>{[sectionOrder[i],sectionOrder[i+delta]]=[sectionOrder[i+delta],sectionOrder[i]];renderSections();});li.append(b);}
+ for(const delta of [-1,1]){const b=document.createElement("button");b.type="button";b.textContent=delta===-1?"Move up":"Move down";b.setAttribute("aria-label",b.textContent+" "+s);b.disabled=i+delta<0||i+delta>=sectionOrder.length;b.addEventListener("click",()=>{[sectionOrder[i],sectionOrder[i+delta]]=[sectionOrder[i+delta],sectionOrder[i]];renderSections();queuePreview();});li.append(b);}
  list.append(li);
  });
 }
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...availableSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
-el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);applyEffect(currentProject?.brief?.effect);});
-el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);applyEffect(currentProject?.brief?.effect);applyComponents(currentProject?.brief?.component_blocks);});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);applyComponents(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
 
 async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>o.value);select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label,String(row.id)));project.add(new Option(label,String(row.id),false,selected.includes(String(row.id))));}}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});
@@ -136,3 +137,21 @@ el("motion-apply").addEventListener("click",async()=>{try{const result=await api
 el("motion-remove").addEventListener("click",()=>applyEffect(null));
 el("motion-download").addEventListener("click",async()=>{try{const result=await api("/motion/preview",motionConfig());const url=URL.createObjectURL(new Blob([JSON.stringify(result.config,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="forge-motion.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{lastMotion=null;el("motion-frame").srcdoc="";el("motion-source").textContent="";el("motion-description").textContent="";});
+
+let projectComponents=[];
+let componentEditIndex=-1;
+let previewGeneration=0;
+let previewTimer=null;
+async function loadComponents(){const rows=await api("/components");el("component-type").replaceChildren(...rows.map(row=>new Option(row.name,row.id)));}
+function componentBrief(){const data=Object.fromEntries(new FormData(el("component-editor")));return {component:data.component,title:data.title,rows:data.rows.split("\n").filter(s=>s.trim()).map(line=>{const i=line.indexOf("|");return {label:i<0?line:line.slice(0,i).trim(),value:i<0?"":line.slice(i+1).trim()};})};}
+bind("component-editor",async()=>{el("component-frame").srcdoc=(await api("/components/preview",componentBrief())).html;});
+el("component-add").addEventListener("click",async()=>{try{const result=await api("/components/preview",componentBrief());if(componentEditIndex>=0){projectComponents[componentEditIndex]=result.config;componentEditIndex=-1;}else{if(projectComponents.length>=5)throw Error("Maximum five components");projectComponents.push(result.config);}renderProjectComponents();queuePreview();message("Project component saved");}catch(err){message(err.message);}});
+function renderProjectComponents(){const list=el("project-components");list.replaceChildren();projectComponents.forEach((block,i)=>{const li=document.createElement("li");li.append(document.createTextNode(block.title+" ("+block.component+") "));for(const action of ["Edit","Move up","Move down","Remove"]){const button=document.createElement("button");button.type="button";button.textContent=action;button.setAttribute("aria-label",action+" component "+(i+1));button.disabled=(action==="Move up"&&i===0)||(action==="Move down"&&i===projectComponents.length-1);button.addEventListener("click",()=>{if(action==="Edit"){componentEditIndex=i;const form=el("component-editor");form.elements.namedItem("component").value=block.component;form.elements.namedItem("title").value=block.title;form.elements.namedItem("rows").value=block.rows.map(r=>r.label+" | "+r.value).join("\n");form.scrollIntoView({block:"center"});return;}componentEditIndex=-1;if(action==="Remove")projectComponents.splice(i,1);else{const target=i+(action==="Move up"?-1:1);[projectComponents[i],projectComponents[target]]=[projectComponents[target],projectComponents[i]];}renderProjectComponents();queuePreview();});li.append(button);}list.append(li);});}
+function applyComponents(blocks){projectComponents=Array.isArray(blocks)?structuredClone(blocks):[];componentEditIndex=-1;renderProjectComponents();}
+async function renderProjectPreview(){const generation=++previewGeneration;const result=await api("/preview",brief());if(generation===previewGeneration&&token)el("preview").srcdoc=result.html;}
+function queuePreview(){clearTimeout(previewTimer);if(!el("live-preview").checked||!token)return;previewTimer=setTimeout(()=>{if(el("generator").checkValidity())renderProjectPreview().catch(err=>message(err.message));},350);}
+el("generator").addEventListener("input",queuePreview);
+el("generator").addEventListener("change",queuePreview);
+el("live-preview").addEventListener("change",queuePreview);
+for(const button of document.querySelectorAll("[data-viewport]"))button.addEventListener("click",()=>{const value=button.dataset.viewport;el("preview").style.width=value==="full"?"100%":value+"px";el("preview").style.maxWidth="100%";});
+el("logout").addEventListener("click",()=>{previewGeneration++;clearTimeout(previewTimer);el("live-preview").checked=false;el("component-editor").reset();el("component-frame").srcdoc="";});

@@ -26,6 +26,7 @@ from forge_scheduler import Scheduler
 from forge_industries import profiles
 from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
+from forge_components import catalog as component_catalog,preview as component_preview
 import time
 
 def unique_object(pairs):
@@ -67,6 +68,9 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/components":
+                    service.auth.identity(self.token())
+                    return component_catalog()
                 if path.path=="/motion":
                     service.auth.identity(self.token())
                     return motion_catalog()
@@ -139,6 +143,9 @@ def handler(service):
                 return inventory.scan(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/components/preview":
+                service.auth.identity(self.token())
+                return component_preview(data)
             if path.path=="/motion/preview":
                 service.auth.identity(self.token())
                 return motion_preview(data)
@@ -237,11 +244,12 @@ def main():
                         while True:
                             server.handle_request()
                             if time.monotonic()>=next_tick:
-                                # Authenticated session expires after one hour. Do not silently renew.
+                                # Explicit local scheduler opt-in authorizes renewing only its private process token.
                                 try:
+                                    service.auth.renew_scheduler_session(token)
                                     scheduler.tick(token)
                                 except PermissionError:
-                                    print("Scheduler session expired; restart with --scheduler-admin to resume.",flush=True)
+                                    print("Scheduler authorization expired or was revoked; restart to resume.",flush=True)
                                     server.serve_forever()
                                     break
                                 next_tick=time.monotonic()+60

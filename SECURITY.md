@@ -9,4 +9,4 @@ Optional FORGE_GITHUB_TOKEN is read from the process environment only, sent sole
 
 Static QA reports are deterministic source checks, not a security certification. Version activation requires an approved pin; revoking an active pin removes it from the current active view. Existing exports remain independent and immutable.
 
-Local scheduler uses an ordinary expiring admin session, never stores the admin password, and stops scheduling when the session expires. No automatic external scheduler or cloud service is provisioned.
+Local scheduler uses an explicitly authorized private process session, renews it internally only while still valid and administrator-owned, never stores the password, and stops scheduling if authorization expires or is revoked. No automatic external scheduler or cloud service is provisioned.

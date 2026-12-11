@@ -54,6 +54,13 @@ class Auth:
         if not row:
             raise PermissionError("Invalid session")
         return row
+    def renew_scheduler_session(self,token):
+        # Internal-only: invoked by the explicitly started local process; not an HTTP route.
+        _,role=self.identity(token)
+        if role!='admin':
+            raise PermissionError('Administrator required')
+        with self.db:
+            self.db.execute('UPDATE session SET expires=? WHERE digest=?',(int(time.time())+3600,self.key(token)))
     def logout(self, token):
         with self.db:
             self.db.execute("DELETE FROM session WHERE digest=?",(self.key(token),))
