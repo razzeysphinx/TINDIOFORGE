@@ -1,5 +1,7 @@
 """Loopback-only development API. Not a production server."""
 import argparse
+import base64
+from forge_generate import export, generate
 import getpass
 import json
 import sqlite3
@@ -57,6 +59,12 @@ def handler(service):
                 return {"ok":True}
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
+            if path.path=="/generate":
+                service.auth.identity(self.token())
+                return {"zip":base64.b64encode(export(**data)).decode("ascii")}
+            if path.path=="/preview":
+                service.auth.identity(self.token())
+                return {"html":generate(**data)["index.html"].replace('<link rel="stylesheet" href="style.css">',"<style>"+generate(**data)["style.css"]+"</style>")}
             if path.path=="/collections/add":
                 collections.add(self.token(),**data)
                 return {"ok":True}
@@ -73,7 +81,7 @@ def handler(service):
                 body = Path(__file__).with_name(name).read_bytes()
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8')
-                self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+                self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Content-Length', str(len(body)))
                 self.end_headers()
