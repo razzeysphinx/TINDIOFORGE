@@ -1,5 +1,7 @@
 """Loopback-only development API. Not a production server."""
 import argparse
+from forge_discover import discover
+from urllib.error import URLError
 import base64
 from forge_generate import export, generate
 import getpass
@@ -59,6 +61,8 @@ def handler(service):
                 return {"ok":True}
             if path.path=="/resources":
                 return {"id":service.register(self.token(),**data)}
+            if path.path=="/discover":
+                return discover(service,self.token(),**data)
             if path.path=="/generate":
                 service.auth.identity(self.token())
                 return {"zip":base64.b64encode(export(**data)).decode("ascii")}
@@ -91,6 +95,8 @@ def handler(service):
                 self.reply(200,self.dispatch())
             except PermissionError:
                 self.reply(403,{"error":"Access denied"})
+            except URLError:
+                self.reply(502,{"error":"GitHub metadata unavailable"})
             except LookupError:
                 self.reply(404,{"error":"Not found"})
             except (ValueError,TypeError,AttributeError,sqlite3.IntegrityError):
