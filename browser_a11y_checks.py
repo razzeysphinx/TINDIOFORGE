@@ -13,7 +13,7 @@ def audit(page,script,label):
     page.add_script_tag(path=str(script))
     report=page.evaluate("(tags)=>axe.run(document,{runOnly:{type:'tag',values:tags}})",TAGS)
     errors=[dict(id=v["id"],impact=v["impact"],nodes=[n["target"] for n in v["nodes"]]) for v in report["violations"]]
-    print(json.dumps({"case":label,"violations":errors,"incomplete":len(report["incomplete"]),"rules_passed":len(report["passes"])}),flush=True)
+    print(json.dumps({"case":label,"violations":errors,"incomplete":len(report["incomplete"]),"manual_review":[dict(id=v["id"],nodes=[n["target"] for n in v["nodes"]]) for v in report["incomplete"]],"rules_passed":len(report["passes"])}),flush=True)
     return errors
 
 def main():
@@ -25,7 +25,7 @@ def main():
         for industry,item in (("restaurant","Coffee"),("clinic","Consultation"),("retail","Shirt")):
             folder=root/industry
             folder.mkdir()
-            files=generate(name="Example "+industry,industry=industry,description="Local business",items=[item],sections=["catalog","information","request","faq"],content={"faq":[{"question":"How do I request?","answer":"Use the form."}]},component_blocks=[{"component":"feature-grid","title":"Details","rows":[{"label":"Service","value":"By request"}]}])
+            files=generate(name="Example "+industry,industry=industry,description="Local business",items=[item],pages=[{"slug":"about-team","title":"Team","body":"Meet our local team."}],sections=["catalog","information","request","faq"],content={"faq":[{"question":"How do I request?","answer":"Use the form."}]},component_blocks=[{"component":"feature-grid","title":"Details","rows":[{"label":"Service","value":"By request"}]}])
             for name,value in files.items():
                 (folder/name).write_text(value,encoding="utf-8")
             size=sum(len(files[n].encode()) for n in ("index.html","style.css"))
@@ -35,6 +35,11 @@ def main():
                 page.goto((folder/"index.html").as_uri())
                 errors.extend(audit(page,script,industry+"-"+str(width)))
                 print(json.dumps({"case":industry+"-"+str(width),"html_css_bytes":size,"scroll_width":page.evaluate("document.documentElement.scrollWidth"),"viewport":width}),flush=True)
+                page.get_by_role("link",name="Team",exact=True).click()
+                expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
+                errors.extend(audit(page,script,industry+"-page-"+str(width)))
+                page.get_by_role("link",name="Home",exact=True).click()
+                expect(page.get_by_role("heading",name="Example "+industry)).to_be_visible()
                 page.close()
         db=root/"forge.db"
         registry=Registry(db)

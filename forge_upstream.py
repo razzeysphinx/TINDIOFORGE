@@ -113,7 +113,7 @@ class Upstream:
         return {"id":id_,"digest":digest}
     def list(self,token):
         self.service.auth.identity(token)
-        return [dict(id=i,resource_id=r,sha=s,path=p,digest=d) for i,r,s,p,d in self.db.execute("SELECT id,resource_id,sha,path,digest FROM upstream_fragment ORDER BY id") if self.service.governance.status(r,s)=="approved"]
+        return [dict(id=i,resource_id=r,sha=s,path=p,digest=d,license_id=l,exportable=l in {"MIT","CC0-1.0"}) for i,r,s,p,d,l in self.db.execute("SELECT f.id,f.resource_id,f.sha,f.path,f.digest,v.license FROM upstream_fragment f JOIN version v ON f.resource_id=v.resource_id AND f.sha=v.sha ORDER BY f.id") if self.service.governance.status(r,s)=="approved"]
     def get(self,token,fragment_id):
         self.service.auth.identity(token)
         row=self.db.execute("SELECT f.resource_id,f.sha,f.path,f.rendered,f.digest,f.license_text,r.name,v.license FROM upstream_fragment f JOIN resource r ON r.id=f.resource_id JOIN version v ON v.resource_id=f.resource_id AND v.sha=f.sha WHERE f.id=?",(fragment_id,)).fetchone()

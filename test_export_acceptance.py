@@ -10,7 +10,7 @@ class ExportAcceptance(unittest.TestCase):
     def test_three_independent_sites(self):
         for industry,item in [("restaurant","Coffee"),("clinic","Consultation"),("retail","Shirt")]:
             with self.subTest(industry=industry), tempfile.TemporaryDirectory() as tmp:
-                with zipfile.ZipFile(io.BytesIO(export(name="Demo",industry=industry,description="Example",items=[item]))) as z:
+                with zipfile.ZipFile(io.BytesIO(export(name="Demo",industry=industry,description="Example",items=[item],pages=[{"slug":"about-team","title":"Team","body":"Independent navigation"}]))) as z:
                     z.extractall(tmp)
                 with socket.socket() as s:
                     s.bind(("127.0.0.1",0))
@@ -27,6 +27,16 @@ class ExportAcceptance(unittest.TestCase):
                             time.sleep(.1)
                     else:
                         self.fail("Export server did not start")
+                    with urlopen(base+"/about-team.html",timeout=3) as response:
+                        body=response.read().decode()
+                        self.assertIn("Independent navigation",body)
+                        self.assertIn('href="index.html"',body)
+                    with urlopen(base+"/index.html",timeout=3) as response:
+                        self.assertIn('href="about-team.html"',response.read().decode())
+                    for forbidden in ("/project.json","/requests.db","/server.py","/missing.html"):
+                        with self.assertRaises(HTTPError) as error:
+                            urlopen(base+forbidden,timeout=3)
+                        self.assertEqual(error.exception.code,404)
                     details={"quantity":"2"} if industry=="retail" else {"date":(dt.date.today()+dt.timedelta(days=1)).isoformat(),"time":"10:30"}
                     if industry=="restaurant":
                         details["party"]="3"

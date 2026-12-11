@@ -119,6 +119,26 @@ def main():
                         assert "motion.json" in archive.namelist()
                         assert "about-team.html" in archive.namelist()
                         assert '"slot_capacity": 8' in archive.read("project.json").decode()
+                    # Revoke the selected version, verify it is preserved until explicitly removed, then re-approve for the next viewport.
+                    review=page.locator("#review")
+                    review.locator("[name=resource_id]").fill(str(rid))
+                    review.locator("[name=sha]").fill(sha)
+                    for field in ("license_evidence","security_evidence","test_evidence"):
+                        review.locator("[name="+field+"]").fill("Browser revocation regression")
+                    review.locator("[name=approve]").select_option("false")
+                    review.get_by_role("button",name="Record decision").click()
+                    expect(page.locator("#fragment-warning")).to_contain_text("1 unavailable")
+                    assert page.locator("#project-fragments").evaluate("s=>Array.from(s.selectedOptions,o=>Number(o.value))")==[fragment["id"]]
+                    page.get_by_role("button",name="Remove unavailable components").click()
+                    expect(page.locator("#fragment-warning")).to_have_text("")
+                    assert page.locator("#project-fragments").evaluate("s=>s.selectedOptions.length")==0
+                    review.locator("[name=resource_id]").fill(str(rid))
+                    review.locator("[name=sha]").fill(sha)
+                    for field in ("license_evidence","security_evidence","test_evidence"):
+                        review.locator("[name="+field+"]").fill("Browser fixture approval")
+                    review.locator("[name=approve]").select_option("true")
+                    review.get_by_role("button",name="Record decision").click()
+                    expect(page.locator("#upstream-list option")).to_have_count(2)
                     page.get_by_role("button",name="Sign out").click()
                     expect(page.locator("#signin")).to_be_visible()
                     assert not errors,errors
