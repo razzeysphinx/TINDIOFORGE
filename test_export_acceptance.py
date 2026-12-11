@@ -59,6 +59,10 @@ class ExportAcceptance(unittest.TestCase):
                     subprocess.check_call([sys.executable,"server.py","--set-status","1","accepted"],cwd=tmp)
                     with sqlite3.connect(Path(tmp)/"requests.db") as db:
                         self.assertEqual(db.execute("SELECT status FROM requests").fetchone(),("accepted",))
+                    if industry=="clinic":
+                        subprocess.check_call([sys.executable,"server.py","--reschedule","1",details["date"],"11:30"],cwd=tmp)
+                        changes=json.loads(subprocess.check_output([sys.executable,"server.py","--booking-history","1"],cwd=tmp))
+                        self.assertEqual(changes[0]["current"]["time"],"11:30")
                     subprocess.check_call([sys.executable,"server.py","--set-status","1","fulfilled"],cwd=tmp)
                     events=json.loads(subprocess.check_output([sys.executable,"server.py","--history","1"],cwd=tmp))
                     self.assertEqual([e["status"] for e in events],["accepted","fulfilled"])

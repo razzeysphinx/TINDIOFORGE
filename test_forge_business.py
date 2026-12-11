@@ -95,3 +95,25 @@ class BusinessTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 details_for("clinic",dict(fields,provider="A"),settings,"Treatment")
             self.assertIn('name="provider"',generate("Clinic","clinic","",["Consultation","Treatment"],business_settings=settings)["index.html"])
+
+    def test_hours_and_atomic_reschedule(self):
+        from export_request_server import details_for,reschedule,booking_history
+        from forge_hours import DAYS
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            day=(dt.date.today()+dt.timedelta(days=2))
+            later=day+dt.timedelta(days=1)
+            settings=normalize("clinic",["Consultation"],{"slot_capacity":1,"slot_minutes":60,"hours":{"weekly":{d:[["09:00","17:00"]] for d in DAYS},"exceptions":{later.isoformat():[]},"step":15}})
+            for when in ("10:00","12:00"):
+                details=details_for("clinic",{"date":day.isoformat(),"time":when},settings,"Consultation")
+                save_request(db,"Client","Consultation","clinic",details)
+            for i in (1,2):
+                set_status(db,i,"accepted",settings)
+            for date,when in ((day.isoformat(),"12:30"),(day.isoformat(),"16:30"),(day.isoformat(),"10:07"),(later.isoformat(),"10:00")):
+                with self.assertRaises(ValueError):
+                    reschedule(db,1,date,when,settings)
+            self.assertEqual(list_requests(db)[0]["details"]["time"],"10:00")
+            self.assertEqual(booking_history(db,1),[])
+            reschedule(db,1,day.isoformat(),"11:00",settings)
+            self.assertEqual(list_requests(db)[0]["details"]["time"],"11:00")
+            self.assertEqual(len(booking_history(db,1)),1)

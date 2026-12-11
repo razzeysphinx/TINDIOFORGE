@@ -2,11 +2,12 @@
 from forge_industries import profile
 import json
 import datetime as dt
+from forge_hours import normalize_hours,check_hours
 
 def normalize(industry,items,settings=None):
     if settings is None:
         settings={}
-    if not isinstance(settings,dict) or set(settings)-{"slot_capacity","stock","slot_minutes","service_minutes","providers"}:
+    if not isinstance(settings,dict) or set(settings)-{"slot_capacity","stock","slot_minutes","service_minutes","providers","hours"}:
         raise ValueError("Invalid business settings")
     module=profile(industry)["module"]
     capacity=settings.get("slot_capacity")
@@ -36,7 +37,8 @@ def normalize(industry,items,settings=None):
             raise ValueError("Invalid provider capacity or services")
     if providers and set(items)!=set(item for p in providers.values() for item in p["services"]):
         raise ValueError("Each catalog item must have an assigned provider")
-    return {"slot_capacity":capacity,"stock":stock,"slot_minutes":minutes,"service_minutes":durations,"providers":providers}
+    hours=normalize_hours(settings.get("hours"),providers,module)
+    return {"slot_capacity":capacity,"stock":stock,"slot_minutes":minutes,"service_minutes":durations,"providers":providers,"hours":hours}
 
 def validate_provider(item,details,settings):
     providers=settings.get("providers",{})
@@ -65,8 +67,15 @@ def interval(item,details,settings):
     duration=settings.get("service_minutes",{}).get(item,settings.get("slot_minutes") or 1)
     return start,start+dt.timedelta(minutes=duration)
 
-def check_acceptance(conn,item,industry,details,settings):
+def check_schedule(item,details,settings):
     selected=validate_provider(item,details,settings)
+    if "date" in details and "time" in details:
+        start,end=interval(item,details,settings)
+        check_hours(start,end,settings.get("hours"),selected)
+    return selected
+
+def check_acceptance(conn,item,industry,details,settings,exclude_id=None):
+    selected=check_schedule(item,details,settings)
     allocation={"stock":0,"start":None,"end":None,"provider":selected}
     capacity=settings.get("slot_capacity")
     if capacity is not None:
@@ -75,7 +84,7 @@ def check_acceptance(conn,item,industry,details,settings):
         start,end=interval(item,details,settings)
         events={start:details.get("party",1),end:-details.get("party",1)}
         provider_events=dict(events)
-        for other_item,payload,stored in conn.execute("SELECT item,details,allocation FROM requests WHERE industry=? AND status IN ('accepted','fulfilled')",(industry,)):
+        for other_item,payload,stored in conn.execute("SELECT item,details,allocation FROM requests WHERE industry=? AND status IN ('accepted','fulfilled') AND (? IS NULL OR id<>?)",(industry,exclude_id,exclude_id)):
             other=json.loads(payload)
             if "date" not in other or "time" not in other:
                 continue

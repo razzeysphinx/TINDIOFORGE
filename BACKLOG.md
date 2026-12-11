@@ -90,3 +90,5 @@ Added deterministic natural-language brief planner with explicit structured fiel
 
 ## Latest remaining scope (supersedes earlier pending notes)
 See PROGRESS.md for observed successful runs and the unified-layout browser regression/fix. Prioritize additional audited components and framework isolation, lockfile ecosystems/dependency graph, operating hours and richer commerce/customer workflows, full Canvas Lab effect embedding, professional freeform canvas, manual accessibility/cross-browser/security/load reviews. Existing local functionality must remain intact. No paid or production integration.
+
+Booking operating hours, date exceptions, provider weekly availability and booking interval grid now validate intake and acceptance. Operator rescheduling is transactional with prior allocation excluded and immutable change history; rejected changes preserve the old booking. Configuration uses local wall-clock times and explicit JSON. CI pending.

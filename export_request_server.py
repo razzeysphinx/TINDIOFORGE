@@ -8,7 +8,7 @@ from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
-from forge_business import normalize,initialize_stock,check_acceptance,release_stock,validate_provider
+from forge_business import normalize,initialize_stock,check_acceptance,release_stock,check_schedule
 
 ROOT=Path(__file__).resolve().parent
 
@@ -32,7 +32,7 @@ def details_for(industry,data,settings=None,item=None):
     details=validate_details(industry,fields)
     if provider is not None:
         details["provider"]=provider
-    validate_provider(item,details,settings or {})
+    check_schedule(item,details,settings or {})
     return details
 
 def list_requests(db):
@@ -64,6 +64,38 @@ def set_status(db,id_,status,settings=None):
         conn.execute("UPDATE requests SET status=?,allocation=? WHERE id=?",(status,json.dumps(allocation),id_))
         conn.execute("CREATE TABLE IF NOT EXISTS request_event(id INTEGER PRIMARY KEY,request_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
         conn.execute("INSERT INTO request_event(request_id,previous,status) VALUES (?,?,?)",(id_,previous,status))
+
+def reschedule(db,id_,date,time,settings,provider=None):
+    with sqlite3.connect(db) as conn:
+        schema(conn)
+        conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        row=conn.execute("SELECT item,industry,details,status,allocation FROM requests WHERE id=?",(id_,)).fetchone()
+        if not row or row[3] not in {"pending","accepted"}:
+            raise ValueError("Active booking required")
+        item,industry,raw,status,allocation=row
+        old=json.loads(raw)
+        if "date" not in old:
+            raise ValueError("Booking required")
+        fields={k:str(v) for k,v in old.items()}
+        fields.update(date=date,time=time)
+        if provider is not None:
+            fields["provider"]=provider
+        new=details_for(industry,fields,settings,item)
+        if new==old:
+            raise ValueError("Booking unchanged")
+        if status=="accepted":
+            allocation=json.dumps(check_acceptance(conn,item,industry,new,settings,exclude_id=id_))
+        conn.execute("UPDATE requests SET details=?,allocation=? WHERE id=?",(json.dumps(new),allocation,id_))
+        conn.execute("CREATE TABLE IF NOT EXISTS booking_change(id INTEGER PRIMARY KEY,request_id INTEGER NOT NULL,previous TEXT NOT NULL,current TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+        conn.execute("INSERT INTO booking_change(request_id,previous,current) VALUES (?,?,?)",(id_,raw,json.dumps(new)))
+        return new
+
+def booking_history(db,id_):
+    with sqlite3.connect(db) as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='booking_change'").fetchone():
+            return []
+        return [dict(previous=json.loads(a),current=json.loads(b),created_at=c) for a,b,c in conn.execute("SELECT previous,current,created_at FROM booking_change WHERE request_id=? ORDER BY id",(id_,))]
 
 def project_settings():
     brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
@@ -162,6 +194,9 @@ if __name__=="__main__":
     group.add_argument("--set-stock",nargs=2,metavar=("ITEM","QUANTITY"))
     group.add_argument("--calendar",action="store_true")
     group.add_argument("--history",type=int)
+    group.add_argument("--reschedule",nargs=3,metavar=("ID","DATE","TIME"))
+    group.add_argument("--booking-history",type=int)
+    parser.add_argument("--provider",default=None)
     args=parser.parse_args()
     if args.list_requests:
         print(json.dumps(list_requests(ROOT/"requests.db"),ensure_ascii=False,indent=2))
@@ -174,6 +209,11 @@ if __name__=="__main__":
         print(json.dumps(inventory(ROOT/"requests.db",project_settings(),args.set_stock[0],int(args.set_stock[1])),ensure_ascii=False,indent=2))
     elif args.history is not None:
         print(json.dumps(history(ROOT/"requests.db",args.history),indent=2))
+    elif args.reschedule:
+        id_,date,time=args.reschedule
+        print(json.dumps(reschedule(ROOT/"requests.db",int(id_),date,time,project_settings(),args.provider),indent=2))
+    elif args.booking_history is not None:
+        print(json.dumps(booking_history(ROOT/"requests.db",args.booking_history),indent=2))
     elif args.calendar:
         print(json.dumps(calendar(ROOT/"requests.db"),ensure_ascii=False,indent=2))
     else:
