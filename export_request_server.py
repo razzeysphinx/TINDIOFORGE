@@ -9,9 +9,11 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
 import forge_commerce as commerce
+from forge_customer import Portal
 from forge_business import normalize,initialize_stock,check_acceptance,release_stock,check_schedule
 
 ROOT=Path(__file__).resolve().parent
+portal=Portal(ROOT/"requests.db")
 
 def schema(conn):
     conn.execute("CREATE TABLE IF NOT EXISTS requests(id INTEGER PRIMARY KEY, name TEXT NOT NULL, item TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -139,6 +141,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
+        if self.path=="/account":
+            brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+            if brief.get("commerce") is None:
+                return self.reply(404,b"Not found")
+            return portal.get(self)
         paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
         if (ROOT/"forge-site-motion.js").is_file():
             paths["/forge-site-motion.js"]=("forge-site-motion.js","text/javascript")
@@ -159,6 +166,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not self.valid_host():
                 return self.reply(403,b"Forbidden")
+            if self.path in ("/account/register","/account/login","/account/logout"):
+                brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+                if brief.get("commerce") is None:
+                    return self.reply(404,b"Not found")
+                return portal.post(self)
             if self.path not in ("/request","/cart") or self.headers.get_content_type()!="application/x-www-form-urlencoded":
                 raise ValueError()
             if self.headers.get("Origin") not in ("http://127.0.0.1:"+str(self.server.server_port),"http://localhost:"+str(self.server.server_port),None):
@@ -180,7 +192,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=="/cart":
                 if config is None or "request" not in brief.get("sections",[]):
                     raise ValueError()
-                result=commerce.submit(ROOT/"requests.db",config,data)
+                account=portal.identity(self)
+                if account is not None and not portal.origin(self):
+                    return self.reply(403,b"Forbidden")
+                result=commerce.submit(ROOT/"requests.db",config,data,account_id=account)
                 return self.reply(201,("Cart request recorded: "+str(result["id"])+". Estimated items total: "+commerce.money(result["total_minor"],result["currency"])+". Not a confirmed order or payment.").encode())
             if config is not None:
                 raise ValueError()

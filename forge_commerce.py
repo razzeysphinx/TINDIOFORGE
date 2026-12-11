@@ -30,15 +30,18 @@ def render(config):
     for v in config["variants"]:
         label=escape(v["item"]+" — "+v["label"]+" — "+money(v["price_minor"],config["currency"]))
         rows.append('<label>'+label+' <input name="qty-'+v["sku"]+'" type="number" min="0" max="100" value="0" required></label>')
-    return '<section><h2>Request a cart order</h2><form action="/cart" method="post"><label>Name <input name="name" maxlength="100" required></label><label>Contact email <input name="email" type="email" maxlength="254" required></label><p>Contact details are stored locally for order administration. No marketing opt-in or payment is collected.</p>'+"".join(rows)+'<button>Submit cart request</button></form><p>Prices are estimates for the requested items. No payment, shipping, tax or confirmed order. Stock is allocated only after operator acceptance.</p></section>'
+    return '<section><h2>Request a cart order</h2><p><a href="/account">Sign in or create a local account</a> to track new orders, or continue as a guest.</p><form action="/cart" method="post"><label>Name <input name="name" maxlength="100" required></label><label>Contact email <input name="email" type="email" maxlength="254" required></label><p>Contact details are stored locally for order administration. No marketing opt-in or payment is collected.</p>'+"".join(rows)+'<button>Submit cart request</button></form><p>Prices are estimates for the requested items. No payment, shipping, tax or confirmed order. Stock is allocated only after operator acceptance.</p></section>'
 def schema(conn,config):
     conn.execute("CREATE TABLE IF NOT EXISTS cart_stock(sku TEXT PRIMARY KEY,quantity INTEGER NOT NULL CHECK(quantity>=0))")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    columns={r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}
+    if "account_id" not in columns:
+        conn.execute("ALTER TABLE cart_order ADD COLUMN account_id INTEGER")
     for v in config["variants"]:
         conn.execute("INSERT OR IGNORE INTO cart_stock VALUES (?,?)",(v["sku"],v["stock"]))
-def submit(db,config,fields):
+def submit(db,config,fields,account_id=None):
     fields=dict(fields)
     name=fields.pop("name","").strip()
     email=fields.pop("email","").strip().lower()
@@ -63,7 +66,9 @@ def submit(db,config,fields):
         schema(conn,config)
         conn.execute("INSERT OR IGNORE INTO cart_customer(email,name) VALUES (?,?)",(email,name))
         customer=conn.execute("SELECT id FROM cart_customer WHERE email=?",(email,)).fetchone()[0]
-        rid=conn.execute("INSERT INTO cart_order(customer_id,name,email,currency,lines,total_minor,status) VALUES (?,?,?,?,?,?,'pending')",(customer,name,email,config["currency"],json.dumps(lines,ensure_ascii=False),total)).lastrowid
+        if account_id is not None and not conn.execute("SELECT 1 FROM customer_account WHERE id=?",(account_id,)).fetchone():
+            raise ValueError("Account unavailable")
+        rid=conn.execute("INSERT INTO cart_order(customer_id,name,email,currency,lines,total_minor,status,account_id) VALUES (?,?,?,?,?,?,'pending',?)",(customer,name,email,config["currency"],json.dumps(lines,ensure_ascii=False),total,account_id)).lastrowid
         return {"id":rid,"total_minor":total,"currency":config["currency"]}
 def orders(db,config):
     with sqlite3.connect(db) as conn:

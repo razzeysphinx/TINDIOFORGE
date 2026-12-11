@@ -7,7 +7,7 @@ import zlib
 class Inspect(HTMLParser):
     def __init__(self,allowed=None):
         super().__init__()
-        self.allowed={"style.css","/request","/cart"}|set(allowed or [])
+        self.allowed={"style.css","/request","/cart","/account"}|set(allowed or [])
         self.tags=[]
         self.script_count=0
         self.ids=[]
