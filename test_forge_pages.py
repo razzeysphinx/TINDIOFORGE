@@ -19,3 +19,18 @@ class PagesTests(unittest.TestCase):
         for slug in ("../secret","index","UPPER","a/b","request"):
             with self.assertRaises(ValueError):
                 generate("Business","retail","",["Item"],pages=[dict(pages[0],slug=slug)])
+
+    def test_page_specific_components_metadata_and_navigation(self):
+        page={"slug":"services","title":"Services","body":"Actual information","nav_label":"Our services","description":'Description "<script>"',"show_in_nav":True,"component_blocks":[{"component":"feature-grid","title":"Features","rows":[{"label":"Feature","value":"Actual detail"}]}],"canvas":[{"key":"body","span":"half"},{"key":"component:0","span":"half"}]}
+        hidden={"slug":"terms","title":"Terms","body":"Local terms","show_in_nav":False}
+        files=generate("Business","retail","",["Item"],pages=[page,hidden])
+        self.assertIn("Our services",files["index.html"])
+        self.assertNotIn('href="terms.html"',files["index.html"])
+        self.assertIn("Features",files["services.html"])
+        self.assertIn('data-forge-block="component:0"',files["services.html"])
+        self.assertIn('&quot;&lt;script&gt;&quot;',files["services.html"])
+        self.assertIn(".forge-canvas-item",files["style.css"])
+        self.assertIn("terms.html",files)
+        for bad in (dict(page,show_in_nav="false"),dict(page,canvas=[{"key":"body","span":"full"}])):
+            with self.assertRaises(ValueError):
+                generate("Business","retail","",["Item"],pages=[bad])

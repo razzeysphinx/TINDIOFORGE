@@ -13,7 +13,7 @@ from forge_templates import template,section_content,extra_sections,SECTIONS,DEF
 from forge_motion import render as motion_render
 from forge_components import assemble as component_assembly
 from forge_business import normalize as business_normalize
-from forge_pages import normalize as normalize_pages,nav,render_pages,CSS as page_css
+from forge_pages import normalize as normalize_pages,nav,render_pages,page_styles
 from forge_manifest import finalize
 from forge_canvas import arrange
 from forge_commerce import normalize as commerce_normalize,render as commerce_render
@@ -78,7 +78,7 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
     main_attr=' class="forge-canvas"' if canvas is not None else ""
     page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header>{nav(pages)}<h1>{title}</h1><p>{html.escape(description)}</p></header><main{main_attr}>{body}</main></body></html>"""
     css=css_tokens(accent,design)+f"body{{margin:0;font:var(--forge-body_size,1rem)/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:var(--forge-content_width,70rem);margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
-    css+=component_css+motion_css+chosen['css']+(page_css if pages else '')+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
+    css+=component_css+motion_css+chosen['css']+(page_styles(pages) if pages else '')+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
     css+=external_css+canvas_css
     if design["heading_size"]!="standard":
         css+="header h1{font-size:var(--forge-heading_size)}"

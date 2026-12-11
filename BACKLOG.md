@@ -132,3 +132,5 @@ Project duplication now copies the selected saved revision into a new owner-scop
 Added two-level responsive grouping with validated outer/inner widths and full-width request ancestors. Existing flat and one-level layouts remain compatible. Browser tests exercise nested groups, saved project copies and source preservation. CI pending.
 
 Optional Tailwind 4.1.18 export adds a real isolated compiled utility layer to original CSS, with explicit static class selection and MIT notice. Existing Python runtime retained; not a full utility conversion. Browser build verification pending.
+
+Secondary pages now support independently validated original components and responsive block layouts, custom navigation labels/visibility/order and escaped metadata. Old three-field pages remain valid. Page component/layout configuration uses structured JSON rather than full visual page editing. CI pending.
