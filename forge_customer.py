@@ -50,6 +50,33 @@ def change_password(db,account,current,new):
         salt=secrets.token_bytes(16)
         conn.execute("UPDATE customer_account SET salt=?,password_hash=? WHERE id=?",(salt,derive(new,salt),account))
 
+def account_data(db,account):
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN")
+        schema(conn)
+        row=conn.execute("SELECT username,created_at FROM customer_account WHERE id=?",(account,)).fetchone()
+        if not row:
+            raise PermissionError("Account unavailable")
+        orders=[]
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cart_order'").fetchone() and "account_id" in {r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}:
+            for i,n,e,c,t,s,d,raw in conn.execute("SELECT id,name,email,currency,total_minor,status,created_at,lines FROM cart_order WHERE account_id=? ORDER BY id",(account,)):
+                orders.append(dict(id=i,name=n,email=e,currency=c,total_minor=t,status=s,created_at=d,lines=json.loads(raw),history=[dict(previous=p,status=st,created_at=dt) for p,st,dt in conn.execute("SELECT previous,status,created_at FROM cart_event WHERE order_id=? ORDER BY id",(i,))]))
+        return {"username":row[0],"created_at":row[1],"orders":orders,"scope":"Account-owned submitted requests only; operator notes and other accounts excluded."}
+def close_account(db,account,password):
+    if not isinstance(password,str) or not 12<=len(password)<=256:
+        raise ValueError("Invalid credentials")
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn)
+        row=conn.execute("SELECT salt,password_hash FROM customer_account WHERE id=?",(account,)).fetchone()
+        if not row or not hmac.compare_digest(derive(password,row[0]),row[1]):
+            raise PermissionError("Invalid credentials")
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cart_order'").fetchone() and "account_id" in {r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}:
+            if conn.execute("SELECT 1 FROM cart_order WHERE account_id=? AND status IN ('pending','accepted')",(account,)).fetchone():
+                raise ValueError("Close or complete active requests before closing account")
+            conn.execute("UPDATE cart_order SET account_id=NULL WHERE account_id=?",(account,))
+        conn.execute("DELETE FROM customer_account WHERE id=?",(account,))
+
 def page(title,body):
     return ('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escape(title)+'</title><link rel="stylesheet" href="/style.css"></head><body><header><h1>'+escape(title)+'</h1><a href="/">Return to website</a></header><main>'+body+'</main></body></html>').encode()
 class Portal:
@@ -95,6 +122,22 @@ class Portal:
         handler.wfile.write(body)
     def redirect(self,handler,cookie=None):
         self.respond(handler,303,cookie=cookie,location="/account")
+    def export(self,handler):
+        account=self.identity(handler)
+        if account is None:
+            return self.respond(handler,403)
+        try:
+            data=json.dumps(account_data(self.db,account),ensure_ascii=False,indent=2).encode("utf-8")
+        except PermissionError:
+            return self.respond(handler,403)
+        handler.send_response(200)
+        handler.send_header("Content-Type","application/json; charset=utf-8")
+        handler.send_header("Content-Disposition",'attachment; filename="forge-account-data.json"')
+        handler.send_header("Content-Length",str(len(data)))
+        handler.send_header("Cache-Control","no-store")
+        handler.send_header("X-Content-Type-Options","nosniff")
+        handler.end_headers()
+        handler.wfile.write(data)
     def get(self,handler):
         key,session=self.current(handler)
         if not session:
@@ -124,6 +167,7 @@ class Portal:
                 body+='<form action="/account/cancel-order" method="post">'+csrf+'<input type="hidden" name="order" value="'+str(i)+'"><button>Cancel pending cart '+str(i)+'</button></form>'
             body+='</article>'
         body+='<h2>Change password</h2><form action="/account/password" method="post">'+csrf+'<label>Current password <input type="password" name="current" autocomplete="current-password" minlength="12" maxlength="256" required></label><label>New password <input type="password" name="new" autocomplete="new-password" minlength="12" maxlength="256" required></label><button>Change password and sign out everywhere</button></form>'
+        body+='<h2>Account data</h2><p><a href="/account/data">Download my account data</a></p><p>Closing your account deletes the sign-in credential and detaches completed or cancelled order records. Business records and contact details remain with the operator; this is not full data erasure. Active requests must first be resolved.</p><form action="/account/close" method="post">'+csrf+'<label>Password to close account <input type="password" name="password" autocomplete="current-password" minlength="12" maxlength="256" required></label><label><input type="checkbox" name="confirm" value="yes" required> I understand that I will lose access to this account and its history</label><button>Close local account</button></form>'
         self.respond(handler,200,page("Customer account",body))
     def post(self,handler):
         try:
@@ -147,7 +191,7 @@ class Portal:
                     return self.respond(handler,403)
                 self.sessions.pop(key,None)
                 return self.redirect(handler,self.cookie_name+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
-            if handler.path in ("/account/password","/account/cancel-order"):
+            if handler.path in ("/account/password","/account/cancel-order","/account/close"):
                 if not session or not hmac.compare_digest(data.get("csrf",""),session[2]):
                     return self.respond(handler,403)
                 if handler.path=="/account/cancel-order":
@@ -156,7 +200,11 @@ class Portal:
                     from forge_commerce import cancel_pending_owned
                     cancel_pending_owned(self.db,session[1],int(data["order"]))
                     return self.redirect(handler)
-                if set(data)!={"csrf","current","new"}:
+                closing=handler.path=="/account/close"
+                if closing:
+                    if set(data)!={"csrf","password","confirm"} or data["confirm"]!="yes":
+                        raise ValueError()
+                elif set(data)!={"csrf","current","new"}:
                     raise ValueError()
                 now=time.monotonic()
                 while self.attempts and self.attempts[0]<=now-60:
@@ -164,7 +212,10 @@ class Portal:
                 if len(self.attempts)>=8:
                     return self.respond(handler,429)
                 self.attempts.append(now)
-                change_password(self.db,session[1],data["current"],data["new"])
+                if closing:
+                    close_account(self.db,session[1],data["password"])
+                else:
+                    change_password(self.db,session[1],data["current"],data["new"])
                 self.revoke_account_sessions(session[1])
                 return self.redirect(handler,self.cookie_name+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
             if handler.path not in ("/account/register","/account/login") or set(data)!={"username","password"}:

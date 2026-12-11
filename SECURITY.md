@@ -40,3 +40,5 @@ Optional React/Vue adapters build only from validated structured generated conte
 Operator contact notes are local and order-administration-only, versioned with an audit record, escaped on rendering and inaccessible through customer routes. Cookie names are namespaced by local project path; sessions remain process-local. Manual privacy review and retention/deletion controls remain open.
 
 Customer and operator HTML responses use Referrer-Policy: same-origin so legitimate same-origin browser form POSTs retain Origin; cross-origin referrers are not sent. Exact origin and CSRF enforcement are unchanged. No relaxation for opaque/null Origin.
+
+Customer account data downloads require authenticated account identity and no-store responses; only account-owned requests and their status history are included. Account closure requires password, CSRF, same-origin and explicit confirmation; rejects pending/accepted orders, revokes sessions and detaches terminal requests. Operator contact/order records and backups remain subject to separate retention review; closure is not full data deletion.

@@ -149,3 +149,5 @@ Tailwind and Next.js static build adapters implemented (no hydration/full client
 Secondary pages now have component CRUD, responsive visual block map, per-breakpoint widths, nested groups and layout undo/redo, with advanced JSON preserved for compatibility. Browser regression tests use visual controls. CI pending.
 
 Expanded first-party catalog to 32 configurable components (five new semantic render patterns) and 14 original layouts. No upstream content copied or invented business claims. Automated generator/QA tests added; CI pending.
+
+Fixed mobile disclosure touch target flagged by axe, guarded concurrent visual component additions. Added authenticated owner-only JSON account data export and password-confirmed account closure, blocked while active orders remain. Closure removes credentials and detaches terminal orders but preserves business/contact records; not full data erasure. Tests pending.

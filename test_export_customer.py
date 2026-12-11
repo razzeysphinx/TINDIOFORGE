@@ -79,6 +79,21 @@ class CustomerTests(unittest.TestCase):
                     post(a,"/account/login",{"username":"customer-a","password":"fixture-password-123"})
                 with post(a,"/account/login",{"username":"customer-a","password":"new-fixture-password-789"}) as response:
                     self.assertIn("Cart #2",response.read().decode())
+                import json
+                with a.open(base+"/account/data") as response:
+                    self.assertEqual(response.headers["Cache-Control"],"no-store")
+                    data=json.load(response)
+                self.assertEqual([row["id"] for row in data["orders"]],[2])
+                with self.assertRaises(HTTPError) as error:
+                    guest.open(base+"/account/data")
+                self.assertEqual(error.exception.code,403)
+                with a.open(base+"/account") as response:
+                    csrf=re.search(r'name="csrf" value="([^"]+)"',response.read().decode())[1]
+                with post(a,"/account/close",{"csrf":csrf,"password":"new-fixture-password-789","confirm":"yes"}) as response:
+                    self.assertNotIn("Cart #2",response.read().decode())
+                with self.assertRaises(HTTPError) as error:
+                    a.open(base+"/account/data")
+                self.assertEqual(error.exception.code,403)
                 with self.assertRaises(HTTPError) as error:
                     a.open(base+"/requests.db")
                 self.assertEqual(error.exception.code,404)

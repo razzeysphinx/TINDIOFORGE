@@ -141,11 +141,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
-        if self.path=="/account":
+        if self.path in ("/account","/account/data"):
             brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
             if brief.get("commerce") is None:
                 return self.reply(404,b"Not found")
-            return portal.get(self)
+            return portal.export(self) if self.path=="/account/data" else portal.get(self)
         paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
         if (ROOT/"forge-site-motion.js").is_file():
             paths["/forge-site-motion.js"]=("forge-site-motion.js","text/javascript")
@@ -166,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not self.valid_host():
                 return self.reply(403,b"Forbidden")
-            if self.path in ("/account/register","/account/login","/account/logout","/account/password","/account/cancel-order"):
+            if self.path in ("/account/register","/account/login","/account/logout","/account/password","/account/cancel-order","/account/close"):
                 brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
                 if brief.get("commerce") is None:
                     return self.reply(404,b"Not found")
