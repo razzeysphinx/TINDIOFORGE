@@ -10,3 +10,5 @@ Optional FORGE_GITHUB_TOKEN is read from the process environment only, sent sole
 Static QA reports are deterministic source checks, not a security certification. Version activation requires an approved pin; revoking an active pin removes it from the current active view. Existing exports remain independent and immutable.
 
 Local scheduler uses an explicitly authorized private process session, renews it internally only while still valid and administrator-owned, never stores the password, and stops scheduling if authorization expires or is revoked. No automatic external scheduler or cloud service is provisioned.
+
+OSV direct exact-version scanning is explicit and admin-only. It sends only public package names and versions to api.osv.dev, not repository identities or credentials; caps 100 queries and 1 MiB response; refuses partial paginated results. Non-exact declarations are reported unresolved. No transitive scan, exploitability determination or security certification. API contract: https://google.github.io/osv.dev/post-v1-querybatch/.

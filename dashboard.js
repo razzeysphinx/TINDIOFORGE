@@ -155,3 +155,8 @@ el("generator").addEventListener("change",queuePreview);
 el("live-preview").addEventListener("change",queuePreview);
 for(const button of document.querySelectorAll("[data-viewport]"))button.addEventListener("click",()=>{const value=button.dataset.viewport;el("preview").style.width=value==="full"?"100%":value+"px";el("preview").style.maxWidth="100%";});
 el("logout").addEventListener("click",()=>{previewGeneration++;clearTimeout(previewTimer);el("live-preview").checked=false;el("component-editor").reset();el("component-frame").srcdoc="";});
+
+async function vulnerabilityAction(path){try{const form=el("inventory");if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form));data.resource_id=Number(data.resource_id);el("vulnerability-results").textContent=JSON.stringify(await api(path,data),null,2);}catch(err){message(err.message);}}
+el("vulnerability-scan").addEventListener("click",()=>vulnerabilityAction("/vulnerabilities/scan"));
+el("vulnerability-read").addEventListener("click",()=>vulnerabilityAction("/vulnerabilities/get"));
+el("logout").addEventListener("click",()=>{el("vulnerability-results").textContent="";});

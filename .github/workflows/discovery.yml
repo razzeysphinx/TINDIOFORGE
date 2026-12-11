@@ -8,6 +8,8 @@ on:
       - 'forge_upstream.py'
       - 'forge_assembly.py'
       - 'live_upstream_check.py'
+      - 'forge_vulnerabilities.py'
+      - 'live_osv_check.py'
       - '.github/workflows/discovery.yml'
 permissions:
   contents: read
@@ -21,3 +23,4 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
       - run: python3 live_discovery_check.py
       - run: python3 live_upstream_check.py
+      - run: python3 live_osv_check.py

@@ -15,3 +15,5 @@ SQLite with foreign keys enabled. Tables are initialized additively by the ownin
 Back up with forge_backup.py. Recovery uses a separate database file, not an overwrite. Backups exclude live sessions but contain sensitive hashes and project data.
 
 - discovery_schedule: resource-scoped interval, admin owner, enabled flag and next due time.
+
+- vulnerability_report: pinned resource version, exact-declaration OSV report and checked timestamp.

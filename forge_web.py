@@ -19,6 +19,7 @@ from forge_upstream import Upstream
 from forge_blueprints import recommend
 from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
+from forge_vulnerabilities import Vulnerabilities
 from forge_design import Designs
 from forge_versions import Versions
 from forge_quality import audit
@@ -43,6 +44,7 @@ def handler(service):
     upstream=Upstream(service)
     jobs=DiscoveryJobs(service)
     inventory=Inventory(service)
+    vulnerabilities=Vulnerabilities(service)
     designs=Designs(service)
     versions=Versions(service)
     scheduler=Scheduler(service)
@@ -141,6 +143,10 @@ def handler(service):
                 return jobs.cancel(self.token(),data["job_id"])
             if path.path=="/inventory/scan":
                 return inventory.scan(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/vulnerabilities/scan":
+                return vulnerabilities.scan(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/vulnerabilities/get":
+                return vulnerabilities.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/components/preview":
@@ -211,7 +217,7 @@ def handler(service):
             except RateLimited as error:
                 self.reply(429,{"error":"GitHub rate limit","retry_at":error.retry_at})
             except URLError:
-                self.reply(502,{"error":"GitHub metadata unavailable"})
+                self.reply(502,{"error":"External metadata or advisory service unavailable"})
             except LookupError:
                 self.reply(404,{"error":"Not found"})
             except (ValueError,TypeError,AttributeError,KeyError,sqlite3.IntegrityError,TimeoutError):
