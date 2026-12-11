@@ -1,13 +1,13 @@
 # TINDIO FORGE
 Build Anything. Start Ahead.
 
-Local registry prototype. Python 3.10+; no external dependencies.
+Local-first MVP candidate. Python 3.10+; no third-party runtime dependencies.
 Run `python -m unittest discover -v`.
 
-Current capabilities: persistent repository/version registration, search, review evidence and per-version quarantine/approval/rejection history.
+Current capabilities: pinned repository discovery, registry and metadata, review/activation history, safe upstream HTML preview, update queue and dependency declaration inventory, account-owned collections/projects/revisions/design presets, rule-based blueprints, original motion/tokens, website assembly and independent request-inbox exports, static QA and backup.
 The local HTTP API enforces authenticated identities and admin-only review. Evidence is reviewer-supplied, not independently validated.
 No external code execution, paid integrations or deployment. Admins can import approved, pinned static HTML fragments with reviewed license evidence; active content and external styling are excluded.
-F01 and F02 remain incomplete; F03–F05 are not complete. This is not a production application.
+Full F01–F05 commercial specification is not complete. This is a local MVP candidate, not a production application. See MASTER_SPEC.md, ROADMAP.md, ACCEPTANCE.md, SECURITY.md and PROJECT_HANDOFF.md.
 
 ## Local workflow
 Create an administrator with `python forge_web.py --create-admin admin`, then run `python forge_web.py` and open http://127.0.0.1:8765. Save projects, preview and export ZIP files. Extract an export and run `python server.py` for local customer request intake. Requests are not confirmed bookings or paid orders.

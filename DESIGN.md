@@ -1,0 +1,2 @@
+# Forge interface design
+Original local workspace direction: dark obsidian surfaces, restrained emerald accent, readable system typography, visible focus indicators, semantic headings and labels, responsive preview panes. No copied brand assets. Website outputs use validated original tokens for accent, font, spacing, radius and optional reduced-motion-safe CSS. Reusable presets are account-owned; each export includes its own DESIGN.md. Current dashboard remains a functional local editor rather than a full professional canvas studio.

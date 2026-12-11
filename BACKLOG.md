@@ -40,3 +40,5 @@ Added reusable account-owned design systems, validated tokens, tokens.json and D
 Live c4e8d43 discovery failed with public GitHub HTTP 403 rate limit; registry/browser/Docker passed. CI now uses the existing read-only workflow token and jobs persist rate-limit retry times. Reverify actual live requests. No personal token required.
 
 Added static generated-site quality reports (explicit unrun checks), dashboard QA, version manifests and explicit approved-version activation/rollback with history. Activation is advisory selection metadata; individual exports remain pinned by fragment ID. Latest CI pending.
+
+Consolidated exact 2477-line master specification, architecture and schema, pinned source audit, license policy, roadmap, deployment/operating costs and testing/handoff documentation. Deep exhaustive research and advanced commercial scope remain open; do not declare full phase completion.

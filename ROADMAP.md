@@ -1,0 +1,7 @@
+# F01–F05 roadmap
+F01: six mandatory references pinned, initial license audit, selected source/manifests inspected, architecture decisions and proof of concept. Remaining full source/security/release audit and exhaustive library research deferred under MVP-first policy.
+F02: local auth, SQLite, dashboard, registry, manifests, collections, static approved previews and design storage. Remaining curated library expansion, richer manifests and production identity.
+F03: public metadata discovery, dedup, update preservation, approval, explicit version activation, bounded resumable jobs, rate-limit handling and root dependency inventory. Remaining automated recurring worker and lease/retry architecture, full dependency resolution/CVE checks, broader discovery, objective compatibility/performance scoring.
+F04: three industries, recommendations, design tokens, original DESIGN.md, safe component assembly, functional request inbox, independent exports and original motion presets. Remaining extensible taxonomy for all requested industries, advanced layouts, complete business modules, broader framework/media adapters.
+F05: section editor, presets, revisions, browser/mobile/static QA, local backup and security hardening, Docker smoke. Remaining professional visual canvas, ten mandatory advanced effects and playground, full accessibility/security/load audits, media and deployment readiness.
+No phase is marked fully complete relative to MASTER_SPEC.md. Initial local MVP acceptance is tracked separately.
