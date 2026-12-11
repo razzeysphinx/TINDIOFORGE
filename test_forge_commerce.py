@@ -32,3 +32,16 @@ class CommerceTests(unittest.TestCase):
                 submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"1","price":"1"})
         with self.assertRaises(ValueError):
             generate("Store","retail","",["Shirt"],commerce=config,business_settings={"stock":{"Shirt":5}})
+
+    def test_contact_notes_optimistic_revision(self):
+        from forge_commerce import update_contact
+        config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":2}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            submit(db,config,{"name":"Buyer","email":"buyer@example.invalid","qty-a":"1"})
+            contact=customers(db,config)[0]
+            self.assertEqual(contact["revision"],0)
+            self.assertEqual(update_contact(db,config,contact["id"],0,"follow-up","Confirm pickup"),1)
+            with self.assertRaises(ValueError):
+                update_contact(db,config,contact["id"],0,"closed","Stale note")
+            self.assertEqual(customers(db,config)[0]["note"],"Confirm pickup")

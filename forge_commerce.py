@@ -36,6 +36,8 @@ def schema(conn,config):
     conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_profile(customer_id INTEGER PRIMARY KEY REFERENCES cart_customer(id),label TEXT NOT NULL DEFAULT 'new',note TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 1)")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_event(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL,previous TEXT NOT NULL,current TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     columns={r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}
     if "account_id" not in columns:
         conn.execute("ALTER TABLE cart_order ADD COLUMN account_id INTEGER")
@@ -72,12 +74,30 @@ def submit(db,config,fields,account_id=None):
         return {"id":rid,"total_minor":total,"currency":config["currency"]}
 def orders(db,config):
     with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(id=i,customer_id=c,name=n,email=e,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,c,n,e,u,l,t,s,d in conn.execute("SELECT id,customer_id,name,email,currency,lines,total_minor,status,created_at FROM cart_order ORDER BY id DESC")]
+CONTACT_LABELS=("new","active","follow-up","closed")
 def customers(db,config):
     with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
-        return [dict(id=i,email=e,name=n,requests=count) for i,e,n,count in conn.execute("SELECT c.id,c.email,c.name,count(o.id) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
+        return [dict(id=i,email=e,name=n,requests=count,label=label,note=note,revision=revision) for i,e,n,count,label,note,revision in conn.execute("SELECT c.id,c.email,c.name,count(o.id),COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id LEFT JOIN cart_contact_profile p ON p.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
+def update_contact(db,config,customer_id,revision,label,note):
+    if type(customer_id) is not int or type(revision) is not int or label not in CONTACT_LABELS or not isinstance(note,str) or len(note)>1000:
+        raise ValueError("Invalid contact update")
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        if not conn.execute("SELECT 1 FROM cart_customer WHERE id=?",(customer_id,)).fetchone():
+            raise ValueError("Unknown contact")
+        previous=conn.execute("SELECT label,note,revision FROM cart_contact_profile WHERE customer_id=?",(customer_id,)).fetchone() or ("new","",0)
+        if previous[2]!=revision:
+            raise ValueError("Contact changed; reload before editing")
+        conn.execute("INSERT INTO cart_contact_profile VALUES (?,?,?,?) ON CONFLICT(customer_id) DO UPDATE SET label=excluded.label,note=excluded.note,revision=excluded.revision",(customer_id,label,note,revision+1))
+        conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer_id,json.dumps(dict(label=previous[0],note=previous[1])),json.dumps(dict(label=label,note=note))))
+        return revision+1
+
 def stock(db,config,sku=None,quantity=None):
     with sqlite3.connect(db) as conn:
         conn.execute("BEGIN IMMEDIATE")
@@ -110,5 +130,6 @@ def transition(db,config,order,status):
         conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,?,?)",(order,previous,status))
 def history(db,config,order):
     with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(previous=p,status=s,created_at=t) for p,s,t in conn.execute("SELECT previous,status,created_at FROM cart_event WHERE order_id=? ORDER BY id",(order,))]

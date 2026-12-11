@@ -21,6 +21,7 @@ def handler(root,api,password):
     sessions={}
     attempts=deque()
     db=root/"requests.db"
+    cookie_name=COOKIE+"_"+hashlib.sha256(str(root.resolve()).encode()).hexdigest()[:16]
     class Operator(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -48,7 +49,7 @@ def handler(root,api,password):
                     sessions.pop(key,None)
             try:
                 cookies=SimpleCookie(self.headers.get("Cookie",""))
-                value=cookies[COOKIE].value if COOKIE in cookies else ""
+                value=cookies[cookie_name].value if cookie_name in cookies else ""
             except CookieError:
                 return "",None
             return value,sessions.get(value)
@@ -112,7 +113,10 @@ def handler(root,api,password):
                 body+='</section><section><h2>Variant inventory</h2>'
                 for sku,qty in commerce.stock(db,config).items():
                     body+='<form action="/cart-stock" method="post">'+csrf+hidden("sku",sku)+'<label>'+escape(sku)+' available quantity <input name="quantity" type="number" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust variant '+escape(sku)+'</button></form>'
-                body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities.</p><ul>'+"".join('<li>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</li>' for c in commerce.customers(db,config))+'</ul></section>'
+                body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities. Keep notes relevant to order administration; do not include sensitive information.</p>'
+                for c in commerce.customers(db,config):
+                    body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form></article>'
+                body+='</section>'
             self.reply(200,page("Business operator",body))
         def do_POST(self):
             try:
@@ -150,12 +154,12 @@ def handler(root,api,password):
                     key=secrets.token_urlsafe(32)
                     sessions[key]=(now+3600,secrets.token_urlsafe(32))
                     attempts.clear()
-                    return self.redirect(COOKIE+"="+key+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600")
+                    return self.redirect(cookie_name+"="+key+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600")
                 if not session or not hmac.compare_digest(fields.pop("csrf",""),session[1]):
                     return self.reply(403)
                 if self.path=="/logout" and not fields:
                     sessions.pop(key,None)
-                    return self.redirect(COOKIE+"=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+                    return self.redirect(cookie_name+"=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
                 settings=api.project_settings()
                 if self.path=="/status" and set(fields)=={"id","status"}:
                     api.set_status(db,int(fields["id"]),fields["status"],settings)
@@ -163,7 +167,7 @@ def handler(root,api,password):
                     api.reschedule(db,int(fields["id"]),fields["date"],fields["time"],settings,fields.get("provider"))
                 elif self.path=="/stock" and set(fields)=={"item","quantity"}:
                     api.inventory(db,settings,fields["item"],int(fields["quantity"]))
-                elif self.path in ("/cart-status","/cart-stock"):
+                elif self.path in ("/cart-status","/cart-stock","/contact"):
                     brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
                     config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
                     if not config:
@@ -172,6 +176,8 @@ def handler(root,api,password):
                         commerce.transition(db,config,int(fields["id"]),fields["status"])
                     elif self.path=="/cart-stock" and set(fields)=={"sku","quantity"}:
                         commerce.stock(db,config,fields["sku"],int(fields["quantity"]))
+                    elif self.path=="/contact" and set(fields)=={"id","revision","label","note"}:
+                        commerce.update_contact(db,config,int(fields["id"]),int(fields["revision"]),fields["label"],fields["note"])
                     else:
                         raise ValueError()
                 else:

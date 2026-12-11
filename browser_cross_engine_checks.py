@@ -1,0 +1,50 @@
+
+"""Focused real Firefox/WebKit rendering and form behavior for independent sites."""
+import tempfile,subprocess,sys,socket,time,zipfile,io
+from pathlib import Path
+from urllib.request import urlopen
+from playwright.sync_api import sync_playwright,expect
+from forge_generate import export
+
+def main():
+    with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
+        for engine in (p.firefox,p.webkit):
+            folder=Path(tmp)/engine.name
+            folder.mkdir()
+            plan=[{"key":"section:catalog","span":"quarter","tablet":"half","mobile":"half","group":"start"},{"key":"section:information","span":"half","group":"continue"},{"key":"section:request","span":"full"},{"key":"effect","span":"full"}]
+            with zipfile.ZipFile(io.BytesIO(export(name="Cross browser store",industry="retail",description="Local fixture",items=["Item"],canvas=plan,effect={"effect":"exploded-view","duration":700,"intensity":50,"color":"#16a34a","reduced":True}))) as z:
+                z.extractall(folder)
+            with socket.socket() as s:
+                s.bind(("127.0.0.1",0))
+                port=s.getsockname()[1]
+            proc=subprocess.Popen([sys.executable,"server.py","--port",str(port)],cwd=folder,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            try:
+                base="http://127.0.0.1:"+str(port)
+                for _ in range(50):
+                    try:
+                        with urlopen(base,timeout=1):break
+                    except OSError:time.sleep(.1)
+                else:raise RuntimeError("Server unavailable")
+                browser=engine.launch()
+                for width,low,high in ((390,.38,.55),(768,.42,.55),(1280,.19,.28)):
+                    page=browser.new_page(viewport={"width":width,"height":844},reduced_motion="reduce")
+                    page.goto(base)
+                    block=page.locator('[data-forge-block="section:catalog"]')
+                    expect(block).to_be_visible()
+                    ratio=block.evaluate("""e=>e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width""")
+                    assert low<=ratio<=high,(engine.name,width,ratio)
+                    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(engine.name,width)
+                    toggle=page.get_by_role("checkbox",name="Activate effect")
+                    toggle.check()
+                    expect(toggle).to_be_checked()
+                    page.get_by_label("Name",exact=True).fill("Fixture")
+                    page.get_by_role("button",name="Submit request").click()
+                    expect(page.get_by_text("Request recorded:",exact=False)).to_be_visible()
+                    page.close()
+                browser.close()
+                print(engine.name+" passed three viewport geometries, motion toggle and actual request submission",flush=True)
+            finally:
+                proc.terminate()
+                proc.wait(timeout=5)
+if __name__=="__main__":
+    main()

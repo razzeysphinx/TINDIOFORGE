@@ -42,6 +42,7 @@ def page(title,body):
 class Portal:
     def __init__(self,db):
         self.db=db
+        self.cookie_name=COOKIE+"_"+hashlib.sha256(str(db.resolve()).encode()).hexdigest()[:16]
         self.sessions={}
         self.attempts=deque()
     def current(self,handler):
@@ -51,7 +52,7 @@ class Portal:
                 self.sessions.pop(k,None)
         try:
             cookies=SimpleCookie(handler.headers.get("Cookie",""))
-            token=cookies[COOKIE].value if COOKIE in cookies else ""
+            token=cookies[self.cookie_name].value if self.cookie_name in cookies else ""
         except CookieError:
             return "",None
         key=hashlib.sha256(token.encode()).hexdigest()
@@ -89,7 +90,7 @@ class Portal:
             row=conn.execute("SELECT username FROM customer_account WHERE id=?",(account,)).fetchone()
             if not row:
                 self.sessions.pop(key,None)
-                return self.redirect(handler,COOKIE+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+                return self.redirect(handler,self.cookie_name+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
             orders=[]
             if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cart_order'").fetchone() and "account_id" in {r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}:
                 orders=conn.execute("SELECT id,currency,total_minor,status,created_at FROM cart_order WHERE account_id=? ORDER BY id DESC",(account,)).fetchall()
@@ -117,7 +118,7 @@ class Portal:
                 if not session or set(data)!={"csrf"} or not hmac.compare_digest(data["csrf"],session[2]):
                     return self.respond(handler,403)
                 self.sessions.pop(key,None)
-                return self.redirect(handler,COOKIE+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+                return self.redirect(handler,self.cookie_name+"=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
             if handler.path not in ("/account/register","/account/login") or set(data)!={"username","password"}:
                 raise ValueError()
             now=time.monotonic()
@@ -130,6 +131,6 @@ class Portal:
             self.sessions.pop(key,None)
             token=secrets.token_urlsafe(32)
             self.sessions[hashlib.sha256(token.encode()).hexdigest()]=(now+3600,account,secrets.token_urlsafe(32))
-            return self.redirect(handler,COOKIE+"="+token+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600")
+            return self.redirect(handler,self.cookie_name+"="+token+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600")
         except (ValueError,PermissionError,UnicodeError,TimeoutError):
             self.respond(handler,400,page("Account request not applied",'<p>Invalid or unavailable account details.</p><a href="/account">Return to account</a>'))

@@ -21,3 +21,5 @@ jobs:
       - run: .venv/bin/python browser_site_motion_checks.py
       - run: .venv/bin/python browser_framework_checks.py
       - run: .venv/bin/python browser_commerce_checks.py
+      - run: .venv/bin/python -m playwright install --with-deps firefox webkit
+      - run: .venv/bin/python browser_cross_engine_checks.py
