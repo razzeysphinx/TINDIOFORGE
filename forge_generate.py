@@ -16,12 +16,13 @@ from forge_business import normalize as business_normalize
 from forge_pages import normalize as normalize_pages,nav,render_pages,CSS as page_css
 from forge_manifest import finalize
 from forge_canvas import arrange
+from forge_commerce import normalize as commerce_normalize,render as commerce_render
 from forge_components import render as component_render
 from inspect import signature
 
 BLUEPRINTS={key:(profile(key)["catalog_label"],profile(key)["information_label"],profile(key)["accent"]) for key in PROFILES}
 
-def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None):
+def generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None, commerce=None):
     return _generate(**locals())
 
 def build_with_extras(brief,blocks,css):
@@ -30,7 +31,7 @@ def build_with_extras(brief,blocks,css):
     bound.apply_defaults()
     return _generate(**bound.arguments,external_blocks=blocks,external_css=css)
 
-def _generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None, external_blocks=None, external_css=""):
+def _generate(name, industry, description, items, accent=None, sections=None, design=None, layout="grid", content=None, effect=None, component_blocks=None, business_settings=None, pages=None, canvas=None, commerce=None, external_blocks=None, external_css=""):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
@@ -49,6 +50,7 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
             raise ValueError("Invalid item")
         cards.append("<li>"+html.escape(item)+"</li>")
     business_settings=business_normalize(industry,items,business_settings)
+    commerce=commerce_normalize(industry,items,commerce,business_settings)
     pages=normalize_pages(pages)
     title=html.escape(name)
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
@@ -56,6 +58,8 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
     if business_settings["providers"]:
         details+='<label>Provider <select name="provider" required><option value="">Choose provider</option>'+"".join('<option value="'+html.escape(p,quote=True)+'">'+html.escape(p)+'</option>' for p in business_settings["providers"])+'</select></label><p>Provider must offer the selected service. Requests are manually reviewed.</p>'
     form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" aria-label="Item" required>'+options+'</select></label>'+details+'<button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
+    if commerce is not None:
+        form=commerce_render(commerce)
     allowed=SECTIONS
     sections=DEFAULT_SECTIONS if sections is None else sections
     if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
@@ -76,7 +80,9 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
     css=css_tokens(accent,design)+f"body{{margin:0;font:1rem/1.6 var(--forge-font);color:var(--forge-foreground);background:var(--forge-background)}}header,main{{overflow-wrap:anywhere;padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid var(--forge-accent)}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing);padding:0;list-style:none}}li{{border:1px solid #bbb;padding:var(--forge-spacing);border-radius:var(--forge-radius);overflow-wrap:anywhere}}label{{display:block;margin:1rem 0}}input,select,button{{font:inherit;max-width:100%;padding:.65rem;box-sizing:border-box}}button{{background:#17212b;color:white;border:1px solid #17212b;min-height:44px}}:focus-visible{{outline:3px solid #115e59;outline-offset:3px}}"
     css+=component_css+motion_css+chosen['css']+(page_css if pages else '')+"details{padding:1rem 0;border-bottom:1px solid #bbb}summary{cursor:pointer;font-weight:600}"
     css+=external_css+canvas_css
-    files={"forge_operator.py":Path(__file__).with_name("forge_operator.py").read_text(encoding="utf-8"),"forge_hours.py":Path(__file__).with_name("forge_hours.py").read_text(encoding="utf-8"),"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings,pages=pages,canvas=canvas),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Run python server.py --operator --port 8001 in a separate terminal, choose an operator password, and open http://127.0.0.1:8001 for an authenticated local inbox. Use python server.py --list-requests to view the local inbox via CLI; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional duration-aware shared and provider capacity and stock are enforced during operator acceptance. Accepted requests can be cancelled or fulfilled with --set-status ID cancelled or fulfilled; cancellation restores only recorded stock allocations. Use --history ID for status history. Configure operating hours, date exceptions, provider schedules and booking grid in Forge. Use --reschedule ID YYYY-MM-DD HH:MM (optional --provider NAME) and --booking-history ID. No automatic waitlist or notifications. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
+    files={"forge_commerce.py":Path(__file__).with_name("forge_commerce.py").read_text(encoding="utf-8"),"forge_operator.py":Path(__file__).with_name("forge_operator.py").read_text(encoding="utf-8"),"forge_hours.py":Path(__file__).with_name("forge_hours.py").read_text(encoding="utf-8"),"forge_business.py":Path(__file__).with_name("forge_business.py").read_text(encoding="utf-8"),"forge_industries.py":Path(__file__).with_name("forge_industries.py").read_text(encoding="utf-8"),"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"tokens.json":json.dumps(design_tokens,indent=2),"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nTypography: {design_tokens['font']}\nSpacing: {design_tokens['spacing']}\nRadius: {design_tokens['radius']}\nMotion: {design_tokens['motion']} (honors reduced-motion preference)\nLayout: {layout}; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections,design=design,layout=layout,content=content,effect=effect,component_blocks=component_blocks,business_settings=business_settings,pages=pages,canvas=canvas,commerce=commerce),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings. Run python server.py --operator --port 8001 in a separate terminal, choose an operator password, and open http://127.0.0.1:8001 for an authenticated local inbox. Use python server.py --list-requests to view the local inbox via CLI; python server.py --set-status ID accepted (or declined) records a manual decision. Date/time requests are interpreted in the business server local timezone. Optional duration-aware shared and provider capacity and stock are enforced during operator acceptance. Accepted requests can be cancelled or fulfilled with --set-status ID cancelled or fulfilled; cancellation restores only recorded stock allocations. Use --history ID for status history. Configure operating hours, date exceptions, provider schedules and booking grid in Forge. Use --reschedule ID YYYY-MM-DD HH:MM (optional --provider NAME) and --booking-history ID. No automatic waitlist or notifications. Use python server.py --inventory, --set-stock ITEM QUANTITY, or --calendar for local operator views. No automatic customer notification, payments or inventory reservations on pending requests.\n"}
+    if commerce is not None:
+        files["README.md"]+="\nCart requests support multiple configured variants, server-calculated prices and operator acceptance. Contact email is local order-administration data. No payment, tax or shipping calculation.\n"
     if effect is not None:
         files["motion.json"]=json.dumps(effect,indent=2)
         files["DESIGN.md"]+="Optional first-party motion study: "+effect["effect"]+"; reduced-motion fallback.\n"

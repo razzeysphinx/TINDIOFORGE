@@ -30,3 +30,5 @@ New approvals are also blocked while the latest staged scan is queued or an inco
 Canvas-enabled exports include only the original Forge runtime, served by explicit local path. Static QA checks exact runtime bytes and script tag; the dashboard sandbox removes the script and retains source-image fallback. No uploaded JavaScript or upstream executable code accepted. Export CSP allows local scripts, forbids external scripts/network by default.
 
 Separate exported operator process binds loopback and uses a startup-only password, scrypt, HttpOnly SameSite=Strict expiring in-memory sessions, CSRF token and exact origin/host checks. No public operator routes, no external scripts. Local HTTP is not production TLS, and any process with filesystem access can read the SQLite data; protect the local account and backups.
+
+Cart prices are server-calculated from exported configuration; client cannot set prices. Variant stock transactions are atomic; contacts are unverified, stored locally for operator administration only. No payment details or marketing consent collected. Customer self-service authentication remains unimplemented; local database access must be protected.

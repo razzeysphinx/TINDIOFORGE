@@ -8,6 +8,7 @@ from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
+import forge_commerce as commerce
 from forge_business import normalize,initialize_stock,check_acceptance,release_stock,check_schedule
 
 ROOT=Path(__file__).resolve().parent
@@ -158,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if not self.valid_host():
                 return self.reply(403,b"Forbidden")
-            if self.path!="/request" or self.headers.get_content_type()!="application/x-www-form-urlencoded":
+            if self.path not in ("/request","/cart") or self.headers.get_content_type()!="application/x-www-form-urlencoded":
                 raise ValueError()
             if self.headers.get("Origin") not in ("http://127.0.0.1:"+str(self.server.server_port),"http://localhost:"+str(self.server.server_port),None):
                 return self.reply(403,b"Forbidden")
@@ -170,13 +171,21 @@ class Handler(BaseHTTPRequestHandler):
             raw=self.rfile.read(size)
             if len(raw)!=size:
                 raise ValueError()
-            values=parse_qs(raw.decode(),max_num_fields=6,strict_parsing=True)
+            values=parse_qs(raw.decode(),max_num_fields=22 if self.path=="/cart" else 6,strict_parsing=True)
             if any(len(v)!=1 for v in values.values()):
                 raise ValueError()
             data={k:v[0] for k,v in values.items()}
+            brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+            config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),project_settings())
+            if self.path=="/cart":
+                if config is None or "request" not in brief.get("sections",[]):
+                    raise ValueError()
+                result=commerce.submit(ROOT/"requests.db",config,data)
+                return self.reply(201,("Cart request recorded: "+str(result["id"])+". Estimated items total: "+commerce.money(result["total_minor"],result["currency"])+". Not a confirmed order or payment.").encode())
+            if config is not None:
+                raise ValueError()
             item=data.pop("item")
             name=data.pop("name")
-            brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
             if item not in brief["items"] or "request" not in brief.get("sections",["request"]):
                 raise ValueError()
             industry=brief["industry"]

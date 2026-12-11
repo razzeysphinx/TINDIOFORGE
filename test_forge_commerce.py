@@ -1,0 +1,34 @@
+
+import json,tempfile,unittest
+from pathlib import Path
+from forge_commerce import normalize,submit,orders,customers,stock,transition,history
+from forge_generate import generate
+class CommerceTests(unittest.TestCase):
+    def test_multi_item_atomic_allocation(self):
+        config={"currency":"PHP","variants":[{"sku":"red","item":"Shirt","label":"Red","price_minor":49900,"stock":3},{"sku":"blue","item":"Shirt","label":"Blue","price_minor":59900,"stock":1}]}
+        files=generate("Store","retail","",["Shirt"],commerce=config)
+        self.assertIn('action="/cart"',files["index.html"])
+        self.assertNotIn('action="/request"',files["index.html"])
+        self.assertEqual(json.loads(files["QUALITY.json"])["passed"],json.loads(files["QUALITY.json"])["total"])
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            first=submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"2","qty-blue":"1"})
+            second=submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"1","qty-blue":"1"})
+            self.assertEqual(first["total_minor"],159700)
+            self.assertEqual(len(customers(db,config)),1)
+            transition(db,config,first["id"],"accepted")
+            self.assertEqual(stock(db,config),{"blue":0,"red":1})
+            with self.assertRaises(ValueError):
+                transition(db,config,second["id"],"accepted")
+            self.assertEqual(stock(db,config),{"blue":0,"red":1})
+            transition(db,config,first["id"],"cancelled")
+            self.assertEqual(stock(db,config),{"blue":1,"red":3})
+            with self.assertRaises(ValueError):
+                transition(db,config,first["id"],"cancelled")
+            transition(db,config,second["id"],"accepted")
+            transition(db,config,second["id"],"fulfilled")
+            self.assertEqual([e["status"] for e in history(db,config,second["id"])],["accepted","fulfilled"])
+            with self.assertRaises(ValueError):
+                submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"1","price":"1"})
+        with self.assertRaises(ValueError):
+            generate("Store","retail","",["Shirt"],commerce=config,business_settings={"stock":{"Shirt":5}})

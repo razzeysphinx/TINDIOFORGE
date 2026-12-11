@@ -1,0 +1,109 @@
+"""Local multi-item order requests and variant inventory; no payments or automatic confirmations."""
+import json,re,sqlite3
+from html import escape
+SKU=re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
+EMAIL=re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
+TRANSITIONS={"pending":{"accepted","declined","cancelled"},"accepted":{"fulfilled","cancelled"}}
+def normalize(industry,items,config,settings):
+    if config is None:
+        return None
+    if industry!="retail" or settings.get("stock") or not isinstance(config,dict) or set(config)!={"currency","variants"}:
+        raise ValueError("Cart requires retail and separate variant stock; remove single-item stock")
+    currency,variants=config["currency"],config["variants"]
+    if currency not in ("PHP","USD","EUR","GBP","SGD","AUD","CAD") or not isinstance(variants,list) or not 1<=len(variants)<=20:
+        raise ValueError("Invalid cart configuration")
+    seen=set()
+    for v in variants:
+        if not isinstance(v,dict) or set(v)!={"sku","item","label","price_minor","stock"}:
+            raise ValueError("Invalid variant")
+        sku,item,label=v["sku"],v["item"],v["label"]
+        if not isinstance(sku,str) or not SKU.fullmatch(sku) or sku in seen or not isinstance(item,str) or item not in items or not isinstance(label,str) or not 1<=len(label.strip())<=100:
+            raise ValueError("Invalid SKU, product or label")
+        if type(v["price_minor"]) is not int or not 0<=v["price_minor"]<=100000000 or type(v["stock"]) is not int or not 0<=v["stock"]<=1000000:
+            raise ValueError("Invalid variant price or stock")
+        seen.add(sku)
+    return config
+def money(amount,currency):
+    return currency+" "+str(amount//100)+"."+str(amount%100).zfill(2)
+def render(config):
+    rows=[]
+    for v in config["variants"]:
+        label=escape(v["item"]+" — "+v["label"]+" — "+money(v["price_minor"],config["currency"]))
+        rows.append('<label>'+label+' <input name="qty-'+v["sku"]+'" type="number" min="0" max="100" value="0" required></label>')
+    return '<section><h2>Request a cart order</h2><form action="/cart" method="post"><label>Name <input name="name" maxlength="100" required></label><label>Contact email <input name="email" type="email" maxlength="254" required></label><p>Contact details are stored locally for order administration. No marketing opt-in or payment is collected.</p>'+"".join(rows)+'<button>Submit cart request</button></form><p>Prices are estimates for the requested items. No payment, shipping, tax or confirmed order. Stock is allocated only after operator acceptance.</p></section>'
+def schema(conn,config):
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_stock(sku TEXT PRIMARY KEY,quantity INTEGER NOT NULL CHECK(quantity>=0))")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    for v in config["variants"]:
+        conn.execute("INSERT OR IGNORE INTO cart_stock VALUES (?,?)",(v["sku"],v["stock"]))
+def submit(db,config,fields):
+    fields=dict(fields)
+    name=fields.pop("name","").strip()
+    email=fields.pop("email","").strip().lower()
+    if not 1<=len(name)<=100 or not 1<=len(email)<=254 or not EMAIL.fullmatch(email):
+        raise ValueError("Valid contact required")
+    by_key={"qty-"+v["sku"]:v for v in config["variants"]}
+    if set(fields)-set(by_key):
+        raise ValueError("Unknown variant")
+    lines=[]
+    for key,raw in fields.items():
+        if not isinstance(raw,str) or not re.fullmatch(r"[0-9]{1,3}",raw) or not 0<=int(raw)<=100:
+            raise ValueError("Invalid cart quantity")
+        qty=int(raw)
+        if qty:
+            v=by_key[key]
+            lines.append({k:v[k] for k in ("sku","item","label","price_minor")}|{"quantity":qty})
+    if not lines:
+        raise ValueError("Choose at least one item")
+    total=sum(v["price_minor"]*v["quantity"] for v in lines)
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        conn.execute("INSERT OR IGNORE INTO cart_customer(email,name) VALUES (?,?)",(email,name))
+        customer=conn.execute("SELECT id FROM cart_customer WHERE email=?",(email,)).fetchone()[0]
+        rid=conn.execute("INSERT INTO cart_order(customer_id,name,email,currency,lines,total_minor,status) VALUES (?,?,?,?,?,?,'pending')",(customer,name,email,config["currency"],json.dumps(lines,ensure_ascii=False),total)).lastrowid
+        return {"id":rid,"total_minor":total,"currency":config["currency"]}
+def orders(db,config):
+    with sqlite3.connect(db) as conn:
+        schema(conn,config)
+        return [dict(id=i,customer_id=c,name=n,email=e,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,c,n,e,u,l,t,s,d in conn.execute("SELECT id,customer_id,name,email,currency,lines,total_minor,status,created_at FROM cart_order ORDER BY id DESC")]
+def customers(db,config):
+    with sqlite3.connect(db) as conn:
+        schema(conn,config)
+        return [dict(id=i,email=e,name=n,requests=count) for i,e,n,count in conn.execute("SELECT c.id,c.email,c.name,count(o.id) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
+def stock(db,config,sku=None,quantity=None):
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        allowed={v["sku"] for v in config["variants"]}
+        if sku is not None:
+            if sku not in allowed or type(quantity) is not int or not 0<=quantity<=1000000:
+                raise ValueError("Invalid variant inventory")
+            conn.execute("UPDATE cart_stock SET quantity=? WHERE sku=?",(quantity,sku))
+        return {k:v for k,v in conn.execute("SELECT sku,quantity FROM cart_stock ORDER BY sku") if k in allowed}
+def transition(db,config,order,status):
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        row=conn.execute("SELECT status,lines FROM cart_order WHERE id=?",(order,)).fetchone()
+        if not row or status not in TRANSITIONS.get(row[0],set()):
+            raise ValueError("Invalid order transition")
+        previous,raw=row
+        lines=json.loads(raw)
+        if status=="accepted":
+            allowed={v["sku"] for v in config["variants"]}
+            for line in lines:
+                if line["sku"] not in allowed or conn.execute("UPDATE cart_stock SET quantity=quantity-? WHERE sku=? AND quantity>=?",(line["quantity"],line["sku"],line["quantity"])).rowcount!=1:
+                    raise ValueError("Insufficient variant stock; no allocation applied")
+        elif status=="cancelled" and previous=="accepted":
+            for line in lines:
+                if conn.execute("UPDATE cart_stock SET quantity=quantity+? WHERE sku=?",(line["quantity"],line["sku"])).rowcount!=1:
+                    raise ValueError("Missing original stock allocation")
+        conn.execute("UPDATE cart_order SET status=? WHERE id=?",(status,order))
+        conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,?,?)",(order,previous,status))
+def history(db,config,order):
+    with sqlite3.connect(db) as conn:
+        schema(conn,config)
+        return [dict(previous=p,status=s,created_at=t) for p,s,t in conn.execute("SELECT previous,status,created_at FROM cart_event WHERE order_id=? ORDER BY id",(order,))]

@@ -1,5 +1,6 @@
 """Separate local operator server for a generated website; no public customer admin routes."""
-import hashlib,hmac,secrets,time
+import hashlib,hmac,secrets,time,json
+import forge_commerce as commerce
 from collections import deque
 from html import escape
 from http.cookies import SimpleCookie,CookieError
@@ -95,6 +96,23 @@ def handler(root,api,password):
                         continue
                     body+='<form action="/stock" method="post">'+csrf+hidden("item",item)+'<label>'+escape(item)+' available quantity <input type="number" name="quantity" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust '+escape(item)+'</button></form>'
                 body+="</section>"
+            brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
+            config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
+            if config:
+                body+='<section><h2>Cart orders</h2>'
+                for order in commerce.orders(db,config):
+                    body+='<article><h3>Cart #'+str(order["id"])+'</h3><p>'+escape(order["name"]+" — "+order["email"]+" — "+order["status"])+'</p><ul>'
+                    for line in order["lines"]:
+                        body+='<li>'+escape(line["item"]+" — "+line["label"]+" × "+str(line["quantity"])+" — "+commerce.money(line["price_minor"]*line["quantity"],order["currency"]))+'</li>'
+                    body+='</ul><p>Estimated items total: '+escape(commerce.money(order["total_minor"],order["currency"]))+'</p>'
+                    choices=sorted(commerce.TRANSITIONS.get(order["status"],set()))
+                    if choices:
+                        body+='<form action="/cart-status" method="post">'+csrf+hidden("id",order["id"])+'<label>Cart status <select name="status">'+"".join('<option>'+v+'</option>' for v in choices)+'</select></label><button>Update cart '+str(order["id"])+'</button></form>'
+                    body+='<ul>'+"".join('<li>'+escape(e["previous"]+" → "+e["status"]+" · "+e["created_at"])+'</li>' for e in commerce.history(db,config,order["id"]))+'</ul></article>'
+                body+='</section><section><h2>Variant inventory</h2>'
+                for sku,qty in commerce.stock(db,config).items():
+                    body+='<form action="/cart-stock" method="post">'+csrf+hidden("sku",sku)+'<label>'+escape(sku)+' available quantity <input name="quantity" type="number" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust variant '+escape(sku)+'</button></form>'
+                body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities.</p><ul>'+"".join('<li>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</li>' for c in commerce.customers(db,config))+'</ul></section>'
             self.reply(200,page("Business operator",body))
         def do_POST(self):
             try:
@@ -145,6 +163,17 @@ def handler(root,api,password):
                     api.reschedule(db,int(fields["id"]),fields["date"],fields["time"],settings,fields.get("provider"))
                 elif self.path=="/stock" and set(fields)=={"item","quantity"}:
                     api.inventory(db,settings,fields["item"],int(fields["quantity"]))
+                elif self.path in ("/cart-status","/cart-stock"):
+                    brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
+                    config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
+                    if not config:
+                        raise ValueError()
+                    if self.path=="/cart-status" and set(fields)=={"id","status"}:
+                        commerce.transition(db,config,int(fields["id"]),fields["status"])
+                    elif self.path=="/cart-stock" and set(fields)=={"sku","quantity"}:
+                        commerce.stock(db,config,fields["sku"],int(fields["quantity"]))
+                    else:
+                        raise ValueError()
                 else:
                     raise ValueError()
                 self.redirect()
