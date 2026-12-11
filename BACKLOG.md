@@ -140,3 +140,5 @@ Added empty default-section selection for blank-start projects (preserves custom
 Customer portal: itemized order history, owner-only pending cart cancellation with atomic status audit, password change requiring current credential and CSRF with all account sessions revoked. Accepted orders remain operator-controlled. No password recovery or email verification. CI pending.
 
 Blank-start changed an old test contract: empty section lists are intentionally valid, unknown and duplicate values still fail. Added source inspector HTTP authorization/path boundary regression checks and scoped pending-status browser assertion. Reverify CI.
+
+Optional Next.js 16.5.1 static export builds original validated structured page trees using official Next/React packages, then extracts marked server-rendered page markup into the independent Python business site. Retains Next/React MIT notices and actual build lockfile. No Next bootstrap scripts, server runtime or hydration are shipped; client-side Next editing remains deferred. CI pending.

@@ -5,7 +5,7 @@ from forge_framework import adapt,source
 class FrameworkTests(unittest.TestCase):
     def test_source_tree_and_manifest(self):
         files=generate("Cafe <script>","restaurant","Description",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Real team"}])
-        for target in ("react","vue","tailwind"):
+        for target in ("react","vue","tailwind","next"):
             result=adapt(files,target)
             data=json.loads(result["framework/pages.json"])
             self.assertEqual(set(data["pages"]),{"index.html","team.html"})

@@ -9,7 +9,7 @@ from forge_framework import adapt
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
-        for target in ("react","vue","tailwind"):
+        for target in ("react","vue","tailwind","next"):
             folder=Path(tmp)/target
             folder.mkdir()
             is_cart=target=="vue"
@@ -20,13 +20,18 @@ def main():
                 path.parent.mkdir(parents=True,exist_ok=True)
                 path.write_text(content,encoding="utf-8")
             subprocess.check_call(["npm","install","--ignore-scripts","--no-audit","--no-fund"],cwd=folder/"framework",timeout=120)
-            subprocess.check_call(["npm","run","build"],cwd=folder/"framework",timeout=30)
+            subprocess.check_call(["npm","run","build"],cwd=folder/"framework",timeout=180)
             output=folder/"framework-site"
             manifest=json.loads((output/"DEPENDENCIES.json").read_text())
             for entry in manifest["files"]:
                 self_bytes=(output/entry["path"]).read_bytes()
                 assert hashlib.sha256(self_bytes).hexdigest()==entry["sha256"]
             assert (output/"FRAMEWORK_LOCK.json").is_file() and (output/"FRAMEWORK_LICENSE.txt").is_file()
+            if target=="next":
+                assert (folder/"framework/out/index.html").is_file()
+                assert (output/"FRAMEWORK_REACT_LICENSE.txt").is_file()
+                assert "data-forge-next-root" not in (output/"index.html").read_text()
+                assert "/_next/" not in (output/"index.html").read_text()
             if target=="tailwind":
                 assert ".min-w-0" in (output/"style.css").read_text()
                 assert 'class="min-w-0"' in (output/"index.html").read_text()

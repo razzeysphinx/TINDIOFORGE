@@ -7,7 +7,7 @@ from forge_quality import audit
 from forge_site_motion import TAG
 from pathlib import Path
 
-TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"},"tailwind":{"tailwindcss":"4.1.18","@tailwindcss/cli":"4.1.18"}}
+TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"},"tailwind":{"tailwindcss":"4.1.18","@tailwindcss/cli":"4.1.18"},"next":{"next":"16.5.1","react":"19.3.1","react-dom":"19.3.1"}}
 VOID={"img","input","br","hr"}
 TAGS=set("header main nav a h1 h2 h3 h4 h5 h6 p section article aside div span ul ol li strong em small blockquote code pre hr br button footer figure figcaption dl dt dd details summary table caption tbody tr th td form label input select option textarea img canvas".split())
 ATTR=set("class id title role type name value required maxlength minlength min max step autocomplete action method href src alt width height scope hidden checked selected disabled open multiple size for".split())
@@ -67,7 +67,16 @@ const target=input.target;
 const bool=new Set(['required','hidden','checked','selected','disabled','open','multiple']);
 const aliases={class:'className',for:'htmlFor',maxlength:'maxLength',minlength:'minLength',autocomplete:'autoComplete'};
 let render;
-if(target==='react'){
+if(target==='next'){
+ execFileSync(process.execPath,[path.join(here,'node_modules/next/dist/bin/next'),'build','--webpack'],{cwd:here,stdio:'inherit',env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'}});
+ render=async(nodes,name)=>{
+  const slug=name.slice(0,-5),built=fs.readFileSync(path.join(here,'out',name),'utf8');
+  const start='<div data-forge-next-root="'+slug+'">',end='<span data-forge-next-end="'+slug+'"></span>';
+  const a=built.indexOf(start),b=built.indexOf(end,a+start.length);
+  if(a<0||b<0||built.indexOf(start,a+1)>=0)throw Error('Next export marker missing or ambiguous: '+name);
+  return built.slice(a+start.length,b);
+ };
+}else if(target==='react'){
  const {createElement:h}=await import('react');
  const {renderToStaticMarkup}=await import('react-dom/server');
  const node=(n,i=0)=>{
@@ -109,7 +118,7 @@ try{
  }
  for(const [name,page] of Object.entries(input.pages)){
   if(!/^[a-z0-9-]+\.html$/.test(name))throw Error('Invalid page');
-  fs.writeFileSync(path.join(out,name),page.head+await render(page.nodes)+page.tail);
+  fs.writeFileSync(path.join(out,name),page.head+await render(page.nodes,name)+page.tail);
  }
  if(target==='tailwind'){
   // Explicit static utilities only. No source scanning of arbitrary project/user files.
@@ -120,18 +129,36 @@ try{
   fs.appendFileSync(path.join(out,'style.css'),'\n'+generated);
   fs.unlinkSync(compiled);
  }
- fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:target==='tailwind'?'compiled Tailwind utility layer plus original CSS; Python business server retained':'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
+ fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:target==='tailwind'?'compiled Tailwind utility layer plus original CSS; Python business server retained':target==='next'?'Next static export markup; no Next runtime or hydration; Python business server retained':'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
  fs.copyFileSync(path.join(here,'package-lock.json'),path.join(out,'FRAMEWORK_LOCK.json'));
  fs.copyFileSync(path.join(here,'LICENSE-'+target+'.txt'),path.join(out,'FRAMEWORK_LICENSE.txt'));
+ if(target==='next')fs.copyFileSync(path.join(here,'LICENSE-react.txt'),path.join(out,'FRAMEWORK_REACT_LICENSE.txt'));
  // Recompute export hashes because HTML was rebuilt. Never retain stale hashes.
  const crypto=await import('node:crypto');
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'DEPENDENCIES.json'),'utf8'));
- manifest.files=[...input.files,'FRAMEWORK_BUILD.json','FRAMEWORK_LOCK.json','FRAMEWORK_LICENSE.txt'].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
+ manifest.files=[...input.files,'FRAMEWORK_BUILD.json','FRAMEWORK_LOCK.json','FRAMEWORK_LICENSE.txt',...(target==='next'?['FRAMEWORK_REACT_LICENSE.txt']:[])].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
  fs.writeFileSync(path.join(out,'DEPENDENCIES.json'),JSON.stringify(manifest,null,2));
 }catch(e){fs.rmSync(out,{recursive:true,force:true});throw e;}
 console.log('Built independent '+target+' static site: '+out);
 '''
 
+NEXT_PAGE=r'''import React from "react";
+import data from "../pages.json";
+const bool=new Set(["required","hidden","checked","selected","disabled","open","multiple"]);
+const aliases={class:"className",for:"htmlFor",maxlength:"maxLength",minlength:"minLength",autocomplete:"autoComplete"};
+function node(n,i=0){
+ if(typeof n==="string")return n;
+ const props={key:i};
+ for(const [k,v] of Object.entries(n.attrs)){
+  const key=k==="value"&&n.tag==="input"?"defaultValue":k==="checked"&&n.tag==="input"?"defaultChecked":aliases[k]||k;
+  props[key]=bool.has(k)?true:v??"";
+ }
+ return React.createElement(n.tag,props,...n.children.map(node));
+}
+export function ForgePage({slug}){
+ return React.createElement("div",{"data-forge-next-root":slug},...data.pages[slug+".html"].nodes.map(node),React.createElement("span",{"data-forge-next-end":slug,key:"forge-end"}));
+}
+'''
 def adapt(files,target):
     if not isinstance(target,str) or target not in TARGETS:
         raise ValueError("Unsupported framework target")
@@ -144,10 +171,17 @@ def adapt(files,target):
     original["framework/pages.json"]=json.dumps({"target":target,"files":sorted(files),"pages":pages},ensure_ascii=False)
     original["framework/build.mjs"]=BUILD
     original["framework/LICENSE-"+target+".txt"]=Path(__file__).with_name("framework_"+target+"_LICENSE.txt").read_text(encoding="utf-8")
+    if target=="next":
+        original["framework/LICENSE-react.txt"]=Path(__file__).with_name("framework_react_LICENSE.txt").read_text(encoding="utf-8")
+        original["framework/next.config.mjs"]="export default {output:'export',images:{unoptimized:true},experimental:{cpus:1}};\n"
+        original["framework/lib/forge-page.js"]=NEXT_PAGE
+        for name in pages:
+            slug=name[:-5]
+            original["framework/pages/"+slug+".js"]="import {ForgePage} from '../lib/forge-page';\nexport default function Page(){return <ForgePage slug="+json.dumps(slug)+" />;}\n"
     if target=="tailwind":
         original["framework/tailwind.input.css"]='@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities) source(none);\n@source inline("min-w-0 max-w-full wrap-break-word text-balance");\n'
-    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. No framework hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. No Next.js support. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
-    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"compiled Tailwind utility layer" if target=="tailwind" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18"}[target]},indent=2)
+    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. No framework hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. Next target performs a Next.js static export, then retains the server-rendered page markup and original business runtime, without Next bootstrap scripts or hydration. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
+    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"compiled Tailwind utility layer" if target=="tailwind" else "Next static-export markup" if target=="next" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18","next":"https://github.com/vercel/next.js/tree/v16.5.1"}[target]},indent=2)
     return finalize(original,json.loads(files["THIRD_PARTY.json"]))
 
 def export_framework(service,token,brief,target):

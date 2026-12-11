@@ -1,0 +1,2 @@
+# Next.js static export research
+Official release v16.5.1, published 2026-12-10; inspected packages/next/package.json (React 19 peer support, Node >=20.9) and MIT license.md blob 5948ee9bd0de5064423688a2967ab3111c2658ed. Build-only adapter, no upstream project source imported. Install official pinned direct dependencies with scripts disabled in isolated user/CI folder; preserve resulting lockfile and notices. No automatic install in Forge. This is not a full source/dependency security certification. Source: https://github.com/vercel/next.js/tree/v16.5.1
