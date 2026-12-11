@@ -1,0 +1,99 @@
+"""Deterministic brief planner. No external inference, fabricated copy or implicit application."""
+import re
+from forge_industries import PROFILES,profile
+from forge_blueprints import recommend
+from forge_design import DEFAULT
+
+ALIASES={
+    "restaurant":("restaurant","coffee shop","cafe","café","bakery","food menu"),
+    "clinic":("aesthetic clinic","medical clinic","clinic","dental","physiotherapy","wellness center"),
+    "retail":("retail","e-commerce","ecommerce","online store","shop products","boutique"),
+    "salon":("salon","barber","hair studio","nail studio"),
+    "fitness":("fitness","gym","personal training","yoga","pilates"),
+    "hotel":("hotel","resort","guesthouse","accommodation"),
+    "rental":("rental","equipment hire","vehicle hire"),
+    "professional":("professional services","consultancy","law firm","accounting firm","consulting"),
+    "education":("education","school","training center","courses","tutoring"),
+    "agency":("agency","design studio","software company","marketing agency"),
+    "property":("real estate","property listings","property agency"),
+    "nonprofit":("nonprofit","non-profit","charity","community organization"),
+}
+FEATURES={
+ "booking":(("booking","appointment","reservation"),"Manual request intake with configurable availability; no automatic confirmations"),
+ "commerce":(("shopping cart","checkout","e-commerce","ecommerce","online store","order"),"Local quantity request and stock acceptance for retail; no checkout or fulfillment integrations"),
+ "payment":(("payment","payments","stripe","paypal"),"Not enabled; payments require separate authorization"),
+ "reminders":(("reminder","reminders","sms","email notification","notifications"),"Not implemented; no messaging service"),
+ "accounts":(("customer account","customer registration","member login"),"Not implemented in independent customer sites"),
+ "media":(("image","images","photo","photos","gallery","animation","motion"),"Original CSS effects and four local image modes; image rights required"),
+ "faq":(("faq","frequently asked questions"),"Editable native disclosure section"),
+ "about":(("about us","team","about page"),"Editable authored content or additional page"),
+ "testimonials":(("testimonials","reviews"),"Optional first-party component; actual authorized quotes required"),
+ "contact":(("contact","address","opening hours"),"Editable contact details and business information"),
+}
+
+def has(text,phrase):
+    return bool(re.search(r"(?<![\w-])"+re.escape(phrase)+r"(?![\w-])",text,re.I))
+
+def plan(service,token,text):
+    service.auth.identity(token)
+    if not isinstance(text,str) or not 1<=len(text.strip())<=5000:
+        raise ValueError("Brief must contain 1–5000 characters")
+    fields={}
+    body=[]
+    for line in text.splitlines():
+        m=re.fullmatch(r"\s*(name|industry|items|description|style)\s*:\s*(.*?)\s*",line,re.I)
+        if m:
+            key=m[1].lower()
+            if key in fields:
+                raise ValueError("Duplicate structured brief field")
+            fields[key]=m[2]
+        else:
+            body.append(line)
+    prose="\n".join(body)+"\n"+fields.get("description","")+"\n"+fields.get("style","")
+    candidates=[]
+    for industry,aliases in ALIASES.items():
+        matched=[a for a in aliases if has(prose,a)]
+        if matched:
+            candidates.append({"industry":industry,"matches":matched,"score":max(len(a.split()) for a in matched)*2+len(matched)})
+    candidates.sort(key=lambda x:(-x["score"],x["industry"]))
+    chosen=None
+    if "industry" in fields:
+        chosen=fields["industry"].strip().lower()
+        if chosen not in PROFILES:
+            raise ValueError("Structured industry must use a supported profile ID")
+    elif candidates and (len(candidates)==1 or candidates[0]["score"]>candidates[1]["score"]):
+        chosen=candidates[0]["industry"]
+    questions=[]
+    if not chosen:
+        questions.append("Select the industry explicitly; the brief is ambiguous or unclassified.")
+    name=fields.get("name","")
+    description=fields.get("description","")
+    items=[v.strip() for v in fields.get("items","").split("|") if v.strip()]
+    if len(name)>100 or len(description)>2000 or len(items)>100 or any(len(v)>200 for v in items):
+        raise ValueError("Structured brief field exceeds limit")
+    if not name:
+        questions.append("Enter the actual business name.")
+    if not items:
+        questions.append("Enter real products or services; do not invent them.")
+    requested=[{"id":key,"status":status} for key,(terms,status) in FEATURES.items() if any(has(prose,term) for term in terms)]
+    design=dict(DEFAULT)
+    if any(has(prose,t) for t in ("premium","luxury","elegant","editorial")):
+        design.update(font="editorial",density="spacious",radius="soft")
+        layout="showcase"
+    elif any(has(prose,t) for t in ("minimal","minimalist","clean")):
+        layout="minimal"
+    elif any(has(prose,t) for t in ("compact","dense")):
+        design["density"]="compact"
+        layout="compact"
+    else:
+        layout=None
+    if any(has(prose,t) for t in ("animation","motion")):
+        design["motion"]="fade"
+    blueprint=recommend(service,token,chosen) if chosen else None
+    if blueprint:
+        blueprint["layout"]=layout or blueprint["layout"]
+        features={r["id"] for r in requested}
+        for key in ("faq","about"):
+            if key in features:
+                blueprint["sections"].append(key)
+    return {"method":"Deterministic keyword and explicit-field planner; review before applying","industry":chosen,"candidates":candidates,"fields":{"name":name,"description":description,"items":items},"blueprint":blueprint,"design":design,"requested_features":requested,"questions":questions,"warnings":["No business facts, testimonials, clinical claims or prices generated.","No spending, deployment, payments or notifications enabled."]}

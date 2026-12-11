@@ -17,6 +17,7 @@ from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
 from forge_upstream import Upstream
 from forge_blueprints import recommend
+from forge_intelligence import plan as plan_brief
 from forge_compatibility import check as compatibility
 from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
@@ -185,6 +186,8 @@ def handler(service):
                 return motion_preview(data)
             if path.path=="/compatibility":
                 return compatibility(service,self.token(),data["fragment_ids"],data["component_blocks"],data["layout"])
+            if path.path=="/intelligence/plan":
+                return plan_brief(service,self.token(),data["text"])
             if path.path=="/recommend":
                 return recommend(service,self.token(),data["industry"])
             if path.path=="/upstream/import":
