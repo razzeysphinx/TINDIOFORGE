@@ -1,0 +1,20 @@
+name: Docker local smoke
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: docker build -t forge-local .
+      - run: |
+          docker run --rm forge-local python -m unittest discover -v
+          docker run -d --name forge-smoke forge-local
+          trap 'docker rm -f forge-smoke' EXIT
+          for i in $(seq 1 20); do
+            if docker exec forge-smoke python -c "import urllib.request; assert urllib.request.urlopen('http://127.0.0.1:8765/health').status == 200"; then exit 0; fi
+            sleep 1
+          done
+          exit 1

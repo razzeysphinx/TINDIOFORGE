@@ -6,3 +6,5 @@ Next: authenticated generator UI, persistent project editing, booking/order pers
 
 ## Integration checkpoint
 Implemented: authenticated project persistence, revision conflict checks, GitHub discovery adapter, dashboard collections, standalone SQLite request intake. Previous project CI passed. Latest batch adds HTTP lifecycle coverage and local login throttling. Remaining: browser execution, approved component previews, live discovery, full license evidence, accessibility, stronger production-grade security. Local-only architecture remains intentional.
+
+Browser CI initially failed before executing tests because ubuntu-latest moved to Ubuntu 26.04, unsupported by the pinned Playwright version. Pin Ubuntu 24.04 and isolate Python dependencies. Docker smoke workflow added; both require verification. No production deployment.
