@@ -14,6 +14,7 @@ from urllib.parse import urlsplit, parse_qs
 from forge_registry import Registry
 from forge_service import ForgeService
 from forge_projects import Projects
+from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
 
 def handler(service):
@@ -74,6 +75,8 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/resource-preview":
+                return resource_preview(service,self.token(),**data)
             if path.path=="/projects/history":
                 return projects.history(self.token(),**data)
             if path.path=="/projects/restore":

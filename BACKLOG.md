@@ -10,3 +10,5 @@ Implemented: authenticated project persistence, revision conflict checks, GitHub
 Browser CI initially failed before executing tests because ubuntu-latest moved to Ubuntu 26.04, unsupported by the pinned Playwright version. Pin Ubuntu 24.04 and isolate Python dependencies. Docker smoke workflow added; both require verification. No production deployment.
 
 Verified all three CI workflows on e72b440: registry 48721988139, browser 48721988124, Docker 48721988208. Project history and restoration API added; UI and CI verification pending. Preexisting projects retain their current revision as the earliest available snapshot.
+
+Approval-gated original static component samples added. Actual upstream component rendering remains outstanding; no third-party code execution is enabled. Revision dashboard registry and Docker CI passed; browser verification pending at time of change.
