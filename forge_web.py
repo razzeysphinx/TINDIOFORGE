@@ -1,0 +1,85 @@
+"""Loopback-only development API. Not a production server."""
+import argparse
+import getpass
+import json
+import sqlite3
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlsplit, parse_qs
+from forge_registry import Registry
+from forge_service import ForgeService
+
+def handler(service):
+    class Handler(BaseHTTPRequestHandler):
+        def reply(self, status, data):
+            body=json.dumps(data).encode()
+            self.send_response(status)
+            self.send_header("Content-Type","application/json")
+            self.send_header("Content-Length",str(len(body)))
+            self.send_header("Cache-Control","no-store")
+            self.send_header("X-Content-Type-Options","nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+        def token(self):
+            value=self.headers.get("Authorization","")
+            if not value.startswith("Bearer "):
+                raise PermissionError("Authentication required")
+            return value[7:]
+        def dispatch(self):
+            path=urlsplit(self.path)
+            if self.command=="GET":
+                if path.path=="/health":
+                    return {"status":"ok"}
+                if path.path=="/resources":
+                    return service.search(self.token(),parse_qs(path.query).get("q",[""])[0])
+                raise LookupError()
+            size=int(self.headers.get("Content-Length","0"))
+            if not 0<size<=16384:
+                raise ValueError("Invalid body size")
+            if self.headers.get_content_type()!="application/json":
+                raise ValueError("JSON required")
+            data=json.loads(self.rfile.read(size))
+            if not isinstance(data,dict):
+                raise ValueError("Object required")
+            if path.path=="/login":
+                return {"token":service.auth.login(**data)}
+            if path.path=="/logout":
+                service.auth.logout(self.token())
+                return {"ok":True}
+            if path.path=="/resources":
+                return {"id":service.register(self.token(),**data)}
+            if path.path=="/review":
+                service.review(self.token(),**data)
+                return {"ok":True}
+            raise LookupError()
+        def run_request(self):
+            try:
+                self.reply(200,self.dispatch())
+            except PermissionError:
+                self.reply(403,{"error":"Access denied"})
+            except LookupError:
+                self.reply(404,{"error":"Not found"})
+            except (ValueError,TypeError,AttributeError,sqlite3.IntegrityError):
+                self.reply(400,{"error":"Invalid request"})
+        do_GET=run_request
+        do_POST=run_request
+    return Handler
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--db",default="forge.db")
+    parser.add_argument("--port",type=int,default=8765)
+    parser.add_argument("--create-admin")
+    args=parser.parse_args()
+    registry=Registry(args.db)
+    try:
+        service=ForgeService(registry)
+        if args.create_admin:
+            service.auth.create_account(args.create_admin,getpass.getpass("Password: "),"admin")
+        else:
+            with HTTPServer(("127.0.0.1",args.port),handler(service)) as server:
+                server.serve_forever()
+    finally:
+        registry.close()
+
+if __name__=="__main__":
+    main()
