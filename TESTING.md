@@ -6,3 +6,5 @@
 - Live checks: live discovery/import and integrated acceptance (see current .github/workflows definitions), public GitHub and OSV. Optional read-only FORGE_GITHUB_TOKEN; CI uses existing scoped workflow token. Never commit secrets.
 
 PROGRESS.md lists exact observed run IDs. ACCEPTANCE.md maps all twenty local MVP requirements to verified scope. Browser checks use actual Chromium and two viewport widths, not cross-browser/device certification. Static QA and automated axe are not full WCAG conformance; review incomplete nodes manually. Browser fixtures and local payload checks are not production load/performance guarantees.
+
+Live fixture now covers pinned npm lockfile inventory/SBOM and staged OSV queries (195 exact versions in the observed MDN fixture). Browser smoke also covers persisted brief planning, media in independently served extracted ZIPs, responsive block geometry, revisions, and revocation. Unit tests exercise overlapping capacity, provider eligibility, transactional stock restoration, recoverable leases and partial advisory results. These do not establish commercial readiness.
