@@ -197,12 +197,15 @@ def handler(service):
                 return self.reply(403,{"error":"Invalid host"})
             if self.headers.get("Origin") not in (None,"http://"+host):
                 return self.reply(403,{"error":"Invalid origin"})
-            if self.command == 'GET' and self.path in ('/', '/dashboard.js'):
-                name = 'dashboard.html' if self.path == '/' else 'dashboard.js'
+            if self.command == 'GET' and self.path in ('/', '/dashboard.js', '/motion-lab', '/motion-lab.js'):
+                name = {'/':'dashboard.html','/dashboard.js':'dashboard.js','/motion-lab':'motion_lab.html','/motion-lab.js':'motion_lab.js'}[self.path]
                 body = Path(__file__).with_name(name).read_bytes()
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/html; charset=utf-8' if name.endswith('.html') else 'text/javascript; charset=utf-8')
-                self.send_header('Content-Security-Policy', "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'")
+                policy="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'; frame-src 'self' about:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+                if name=='motion_lab.html':
+                    policy+="; img-src data: blob:"
+                self.send_header('Content-Security-Policy',policy)
                 self.send_header('X-Content-Type-Options', 'nosniff')
                 self.send_header('Cache-Control','no-store')
                 self.send_header('Referrer-Policy','no-referrer')
