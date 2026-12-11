@@ -12,3 +12,4 @@ jobs:
       - run: .venv/bin/python -m playwright install --with-deps chromium
       - run: .venv/bin/python browser_checks.py
       - run: .venv/bin/python browser_export_checks.py
+      - run: .venv/bin/python browser_motion_checks.py

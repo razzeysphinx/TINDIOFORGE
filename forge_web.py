@@ -25,6 +25,7 @@ from forge_quality import audit
 from forge_scheduler import Scheduler
 from forge_industries import profiles
 from forge_templates import catalog as templates
+from forge_motion import catalog as motion_catalog,preview as motion_preview
 import time
 
 def unique_object(pairs):
@@ -66,6 +67,9 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/motion":
+                    service.auth.identity(self.token())
+                    return motion_catalog()
                 if path.path=="/profiles":
                     service.auth.identity(self.token())
                     return profiles()
@@ -135,6 +139,9 @@ def handler(service):
                 return inventory.scan(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/motion/preview":
+                service.auth.identity(self.token())
+                return motion_preview(data)
             if path.path=="/recommend":
                 return recommend(service,self.token(),data["industry"])
             if path.path=="/upstream/import":
