@@ -42,3 +42,17 @@ Completed successful runs:
 Live public fixture: MDN express tutorial lockfile at 52c8a3d; 195 unique exact package versions, 10 packages matched advisories in run 48792674522. Findings apply to the test repository, not Forge's stdlib runtime. No upstream package installation occurred.
 
 5b1fb08: registry 48793284640, Docker 48793284692 and live 48793284802 passed; browser 48793284701 failed. 18b4960: registry 48793613858 and Docker 48793613801 passed; browser 48793613776 failed on the same assertion. The test incorrectly read gridColumnEnd rather than gridColumnStart. ba3ab59 corrects this and asserts actual rendered width ratios; also retains incomplete advisory findings across cancelled scans. Registry 48794054050 and Docker 48794054099 passed; browser 48794054110 must be checked for final result.
+
+## Subsequent verified batches
+ba3ab59 browser 48794054110 passed; all three functional workflows green.
+
+| Commit | Scope | Registry | Browser | Docker | Live |
+|---|---|---|---|---|---|
+| 99ef399 | Prior documentation | [48794323329](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48794323329) | [48794323325](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48794323325) | [48794323186](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48794323186) | — |
+| c0570a1 | Operating hours and rescheduling | [48795198222](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795198222) | [48795198197](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795198197) | [48795198440](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795198440) | — |
+| 2c64a91 | npm graph and Pipfile.lock | [48795437257](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795437257) | [48795437317](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795437317) | [48795437401](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795437401) | [48795437369](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795437369) |
+| 09860b4 | Atomic stale report gate | [48795620794](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795620794) | [48795620697](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795620697) | [48795620721](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795620721) | [48795620796](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48795620796) |
+| 3afc6e0 | Canvas runtime packaging and pixel checks | [48796211405](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48796211405) | [48796211483](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48796211483) | [48796211478](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48796211478) | [48796211339](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48796211339) |
+
+Initial Canvas commit da5b983: registry/browser/live passed, Docker failed because forge_site_motion.js was not copied. Corrected and reverified in 3afc6e0, including all ten independently served modes and pixel-state changes.
+Operator commit 436d4bb: registry 48796528302 and Docker 48796528307 passed; browser 48796528209 not yet verified.

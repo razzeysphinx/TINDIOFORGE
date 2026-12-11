@@ -100,3 +100,6 @@ Review gate now checks inventory fingerprint freshness atomically with approval.
 Added ten original Canvas Lab drawing modes as website-integrated first-party runtime with explicit account-owned image selection, persisted controls and responsive canvas block. Sandbox preview remains static; independently served exports execute only the local renderer. Full advanced WebGL/video remains deferred. CI pending.
 
 Independent exported sites now include a separate loopback operator dashboard with temporary password authentication, expiring sessions, CSRF/origin validation, request status history, rescheduling and stock adjustments. No customer administration routes on public intake server. Production identity/RBAC, TLS and remote deployment remain deferred. CI pending.
+
+## Current remaining scope
+All ten original Canvas modes now run in independent website exports; Docker packaging fixed and tested. Operating hours/rescheduling and npm/Pipfile inventory passed. Remaining deeper source audits, framework adapters, additional ecosystems and full graph, full commerce/customer identity, professional canvas, advanced WebGL/video, manual accessibility/cross-browser/security/load review. Local operator authentication is not production RBAC/TLS. No paid or deployment integrations.
