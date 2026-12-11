@@ -37,3 +37,13 @@ class CanvasTests(unittest.TestCase):
             bad=[dict(plan[0],**change),*plan[1:]]
             with self.assertRaises(ValueError):
                 generate("Store","retail","",["Item"],canvas=bad)
+
+    def test_two_level_groups_and_parent_width(self):
+        plan=[{"key":"section:catalog","span":"half","group":"start","group_span":"half","subgroup":"start","subgroup_span":"half"},{"key":"section:information","span":"full","group":"continue","subgroup":"continue"},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertIn('forge-canvas-group forge-group-span-half',files["index.html"])
+        self.assertIn('forge-canvas-group forge-canvas-subgroup forge-group-span-half',files["index.html"])
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        for bad in ([dict(plan[0],subgroup="continue"),*plan[1:]],[dict(plan[0],group="none"),*plan[1:]],[*plan[:2],dict(plan[2],group="continue")]):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=bad)

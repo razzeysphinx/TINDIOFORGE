@@ -1,14 +1,14 @@
 """Validated responsive block layout. No arbitrary CSS or HTML in briefs."""
 from html import escape
 SPANS={"full":12,"half":6,"third":4,"quarter":3}
-OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel"},"group":{"none","start","continue"}}
+OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel"},"group":{"none","start","continue"},"subgroup":{"none","start","continue"},"group_span":set(SPANS),"subgroup_span":set(SPANS)}
 CSS="main.forge-canvas{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item,.forge-canvas-group{min-width:0;overflow-wrap:anywhere;box-sizing:border-box}.forge-canvas-group{grid-column:span 12;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item>section{margin:0}.forge-pad-small{padding:.5rem}.forge-pad-medium{padding:1rem}.forge-pad-large{padding:2rem}.forge-align-center{text-align:center}.forge-align-end{text-align:end}.forge-surface-panel{border:1px solid #bbb;border-radius:var(--forge-radius,8px)}"
 for name,span in SPANS.items():
-    CSS+=f".forge-canvas-item.forge-span-{name}{{grid-column:span {span}}}"
+    CSS+=f".forge-canvas-item.forge-span-{name},.forge-canvas-group.forge-group-span-{name}{{grid-column:span {span}}}"
 CSS+="@media(max-width:900px){.forge-canvas-item.forge-span-third,.forge-canvas-item.forge-span-quarter{grid-column:span 6}"
 for name,span in SPANS.items():
     CSS+=f".forge-canvas-item.forge-tablet-{name}{{grid-column:span {span}}}"
-CSS+="}@media(max-width:640px){.forge-canvas-item.forge-span-full,.forge-canvas-item.forge-span-half,.forge-canvas-item.forge-span-third,.forge-canvas-item.forge-span-quarter{grid-column:span 12}.forge-canvas-item.forge-mobile-full{grid-column:span 12}.forge-canvas-item.forge-mobile-half{grid-column:span 6}}"
+CSS+="}@media(max-width:900px){.forge-canvas-group.forge-group-span-third,.forge-canvas-group.forge-group-span-quarter{grid-column:span 6}}@media(max-width:640px){.forge-canvas-group[class*=forge-group-span-]{grid-column:span 12}.forge-canvas-item.forge-span-full,.forge-canvas-item.forge-span-half,.forge-canvas-item.forge-span-third,.forge-canvas-item.forge-span-quarter{grid-column:span 12}.forge-canvas-item.forge-mobile-full{grid-column:span 12}.forge-canvas-item.forge-mobile-half{grid-column:span 6}}"
 
 def arrange(blocks,plan):
     if plan is None:
@@ -18,6 +18,9 @@ def arrange(blocks,plan):
     seen=set()
     validated=[]
     grouped=False
+    subgrouped=False
+    group_span="full"
+    subgroup_span="full"
     for entry in plan:
         if not isinstance(entry,dict) or not {"key","span"}<=set(entry) or set(entry)-({"key","span"}|set(OPTIONS)):
             raise ValueError("Invalid layout block")
@@ -32,25 +35,54 @@ def arrange(blocks,plan):
         group=entry.get("group","none")
         if group=="continue" and not grouped:
             raise ValueError("Group continuation requires a preceding group start")
+        if group!="continue":
+            subgrouped=False
+            group_span=entry.get("group_span","full") if group=="start" else "full"
+        if "group_span" in entry and group!="start":
+            raise ValueError("Group width belongs to group start")
         grouped=group in {"start","continue"}
+        sub=entry.get("subgroup","none")
+        if sub!="none" and not grouped:
+            raise ValueError("Subgroup requires an outer group")
+        if sub=="continue" and not subgrouped:
+            raise ValueError("Subgroup continuation requires a preceding subgroup start")
+        if "subgroup_span" in entry and sub!="start":
+            raise ValueError("Subgroup width belongs to subgroup start")
+        if sub!="continue":
+            subgroup_span=entry.get("subgroup_span","full") if sub=="start" else "full"
+        subgrouped=sub in {"start","continue"}
+        if key=="section:request" and (group_span!="full" or subgroup_span!="full"):
+            raise ValueError("Request form requires full-width parent groups")
         seen.add(key)
         validated.append(dict(entry))
     result=[]
     grouped=False
+    subgrouped=False
     for e in validated:
         group=e.get("group","none")
+        sub=e.get("subgroup","none")
+        if subgrouped and (group!="continue" or sub!="continue"):
+            result.append("</div>")
+            subgrouped=False
         if grouped and group!="continue":
             result.append("</div>")
             grouped=False
         if group=="start":
-            result.append('<div class="forge-canvas-group">')
+            width=e.get("group_span","full")
+            result.append('<div class="forge-canvas-group'+(' forge-group-span-'+width if width!="full" else '')+'">')
             grouped=True
+        if sub=="start":
+            width=e.get("subgroup_span","full")
+            result.append('<div class="forge-canvas-group forge-canvas-subgroup'+(' forge-group-span-'+width if width!="full" else '')+'">')
+            subgrouped=True
         if blocks[e["key"]]:
             classes=["forge-canvas-item","forge-span-"+e["span"]]
             for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface")):
                 if key in e:
                     classes.append("forge-"+prefix+"-"+e[key])
             result.append('<div class="'+" ".join(classes)+'" data-forge-block="'+escape(e["key"],quote=True)+'">'+blocks[e["key"]]+'</div>')
+    if subgrouped:
+        result.append("</div>")
     if grouped:
         result.append("</div>")
     return "".join(result),CSS,validated
