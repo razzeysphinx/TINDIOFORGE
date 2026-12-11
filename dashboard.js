@@ -22,7 +22,7 @@ el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}cat
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();await loadUpstream();el("upstream-frame").srcdoc="";});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
 bind("generator",async()=>{el("preview").srcdoc=(await api("/preview",brief())).html;message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
@@ -51,7 +51,7 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- setSections(saved.brief);el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);setFragments(saved.brief);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
@@ -72,9 +72,11 @@ function renderSections(){
 }
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...defaultSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
-el("saved-projects").addEventListener("change",()=>setSections(currentProject?.brief));
-el("logout").addEventListener("click",()=>{setSections(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
 
-async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list");select.replaceChildren(new Option("Choose fragment",""));for(const row of rows)select.add(new Option(row.path+" @ "+row.sha.slice(0,8),String(row.id)));}
+async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>o.value);select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label,String(row.id)));project.add(new Option(label,String(row.id),false,selected.includes(String(row.id))));}}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});
 bind("upstream-preview",async data=>{el("upstream-frame").srcdoc="";el("upstream-frame").srcdoc=(await api("/upstream/preview",{fragment_id:Number(data.fragment_id)})).html;});
+
+function setFragments(brief){const selected=brief?.fragment_ids||[];for(const option of el("project-fragments").options)option.selected=selected.includes(Number(option.value));}

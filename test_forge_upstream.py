@@ -2,6 +2,8 @@ import base64,hashlib,unittest
 from forge_registry import Registry
 from forge_service import ForgeService
 from forge_upstream import Upstream,sanitize
+from forge_assembly import assemble,export_assembled
+import io,zipfile
 
 def blob(text,path):
     raw=text.encode()
@@ -34,8 +36,15 @@ class UpstreamTests(unittest.TestCase):
         self.assertEqual(result,upstream.import_fragment(token,*args,reader=reader))
         self.assertIn("Real source fixture",upstream.preview(viewer,result["id"])["html"])
         self.assertEqual(len(upstream.list(viewer)),1)
+        brief=dict(name="Cafe",industry="restaurant",description="",items=["Coffee"],fragment_ids=[result["id"]])
+        self.assertIn("Real source fixture",assemble(service,viewer,brief)["index.html"])
+        with zipfile.ZipFile(io.BytesIO(export_assembled(service,viewer,brief))) as z:
+            self.assertIn("THIRD_PARTY.json",z.namelist())
+            self.assertIn("MIT license evidence",z.read("licenses/"+str(result["id"])+".txt").decode())
         service.review(token,rid,sha,"unknown","revoked","revoked","revoked",False)
         self.assertEqual(upstream.list(viewer),[])
+        with self.assertRaises(PermissionError):
+            assemble(service,viewer,brief)
         with self.assertRaises(PermissionError):
             upstream.preview(viewer,result["id"])
     def test_unsafe_markup(self):

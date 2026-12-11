@@ -1,6 +1,6 @@
 """Account-owned website projects with optimistic revision checks."""
 import json
-from forge_generate import generate
+from forge_assembly import assemble
 
 class Projects:
     def __init__(self, service):
@@ -25,7 +25,7 @@ class Projects:
         raise ValueError("Revision unavailable")
     def save(self, token, brief, project_id=None, revision=None):
         owner,_=self.service.auth.identity(token)
-        generate(**brief)
+        assemble(self.service,token,brief)
         payload=json.dumps(brief,ensure_ascii=False)
         with self.db:
             if project_id is None:

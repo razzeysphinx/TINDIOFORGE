@@ -1,0 +1,42 @@
+"""Assemble only reviewed, currently approved static fragments into independent exports."""
+import io
+import json
+import zipfile
+from html import escape
+from forge_generate import generate
+from forge_upstream import Upstream
+
+def assemble(service,token,brief):
+    service.auth.identity(token)
+    data=dict(brief)
+    ids=data.pop("fragment_ids",[])
+    if not isinstance(ids,list) or len(ids)>5 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):
+        raise ValueError("Invalid component selection")
+    result=generate(**data)
+    if not ids:
+        return result
+    upstream=Upstream(service)
+    attribution=[]
+    blocks=[]
+    for i in ids:
+        fragment=upstream.get(token,i)
+        if fragment["license_id"] not in {"MIT","CC0-1.0"}:
+            raise PermissionError("This license is preview-only pending export review")
+        source=fragment["resource"]+" / "+fragment["path"]+" @ "+fragment["sha"]
+        blocks.append('<section aria-label="Imported component">'+fragment["rendered"].replace("<h1>","<h2>").replace("</h1>","</h2>")+'<p><small>Source: '+escape(source)+'</small></p></section>')
+        result["licenses/"+str(i)+".txt"]=fragment["license_text"]
+        attribution.append({k:fragment[k] for k in ("resource","path","sha","digest","license_id")})
+    result["index.html"]=result["index.html"].replace("</main>","".join(blocks)+"</main>")
+    result["THIRD_PARTY.json"]=json.dumps(attribution,indent=2)
+    result["DESIGN.md"]+="Imported static fragments adapted to original styling; see THIRD_PARTY.json and licenses/.\n"
+    project=json.loads(result["project.json"])
+    project["imported_components"]=attribution
+    result["project.json"]=json.dumps(project,indent=2,ensure_ascii=False)
+    return result
+
+def export_assembled(service,token,brief):
+    out=io.BytesIO()
+    with zipfile.ZipFile(out,"w",zipfile.ZIP_DEFLATED) as archive:
+        for name,content in assemble(service,token,brief).items():
+            archive.writestr(name,content)
+    return out.getvalue()

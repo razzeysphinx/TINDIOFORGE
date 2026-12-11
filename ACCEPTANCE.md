@@ -1,0 +1,9 @@
+# MVP acceptance tracking
+Baseline 5a10785: registry CI 48727162530, browser 48727162478, Docker 48727162604 passed.
+Criteria 1–4, 19–20: metadata adapter and dedup/update fixtures implemented; live discovery pending verification.
+Criteria 5–7: authenticated review, pinned registry, searchable library verified by integration tests.
+Criterion 8: original sample preview verified at baseline; pinned upstream static import/preview added, live import not yet verified.
+Criteria 9–12: industry brief and configurable sections, original DESIGN.md; automated component recommendations not complete.
+Criterion 13: selection and assembly of reviewed MIT/CC0 fragments now implemented, tests pending.
+Criteria 14–18: independent request intake, ZIP export, desktop/mobile browser smoke, three standalone HTTP acceptance tests and semantic checks passed at baseline. Full accessibility audit remains incomplete.
+Do not declare MVP complete until live upstream import and assembly, live discovery and accessibility/security checks are verified. Advanced motion, media, billing and production infrastructure deferred in BACKLOG.md.

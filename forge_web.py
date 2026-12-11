@@ -4,7 +4,7 @@ import time
 from forge_discover import discover
 from urllib.error import URLError
 import base64
-from forge_generate import export, generate
+from forge_assembly import assemble, export_assembled
 import getpass
 import json
 import sqlite3
@@ -93,10 +93,10 @@ def handler(service):
                 return projects.save(self.token(),**data)
             if path.path=="/generate":
                 service.auth.identity(self.token())
-                return {"zip":base64.b64encode(export(**data)).decode("ascii")}
+                return {"zip":base64.b64encode(export_assembled(service,self.token(),data)).decode("ascii")}
             if path.path=="/preview":
                 service.auth.identity(self.token())
-                page=generate(**data)
+                page=assemble(service,self.token(),data)
                 return {"html":page["index.html"].replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
             if path.path=="/collections/add":
                 collections.add(self.token(),**data)

@@ -113,12 +113,12 @@ class Upstream:
         return [dict(id=i,resource_id=r,sha=s,path=p,digest=d) for i,r,s,p,d in self.db.execute("SELECT id,resource_id,sha,path,digest FROM upstream_fragment ORDER BY id") if self.service.governance.status(r,s)=="approved"]
     def get(self,token,fragment_id):
         self.service.auth.identity(token)
-        row=self.db.execute("SELECT f.resource_id,f.sha,f.path,f.rendered,f.digest,f.license_text,r.name FROM upstream_fragment f JOIN resource r ON r.id=f.resource_id WHERE f.id=?",(fragment_id,)).fetchone()
+        row=self.db.execute("SELECT f.resource_id,f.sha,f.path,f.rendered,f.digest,f.license_text,r.name,v.license FROM upstream_fragment f JOIN resource r ON r.id=f.resource_id JOIN version v ON v.resource_id=f.resource_id AND v.sha=f.sha WHERE f.id=?",(fragment_id,)).fetchone()
         if not row:
             raise LookupError("Unknown fragment")
-        rid,sha,path,rendered,digest,license_text,name=row
+        rid,sha,path,rendered,digest,license_text,name,license_id=row
         self.approved(rid,sha)
-        return dict(resource=name,sha=sha,path=path,rendered=rendered,digest=digest,license_text=license_text)
+        return dict(resource=name,sha=sha,path=path,rendered=rendered,digest=digest,license_text=license_text,license_id=license_id)
     def preview(self,token,fragment_id):
         data=self.get(token,fragment_id)
         return {"html":'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{font:16px system-ui;padding:20px}pre{white-space:pre-wrap}</style><main><p>Sanitized upstream HTML; styling and scripts excluded.</p><p>'+escape(data["resource"]+" / "+data["path"]+" @ "+data["sha"])+'</p>'+data["rendered"]+'<details><summary>Source license</summary><pre>'+escape(data["license_text"])+'</pre></details></main></html>'}
