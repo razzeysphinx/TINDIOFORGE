@@ -123,3 +123,6 @@ Added local operator contact labels and notes with revision conflicts and change
 Browser 48800985044 exposed a framework-built customer registration failure despite successful HTTP integration. Use same-origin referrer policy (not no-referrer, which can make browser form POST Origin opaque), retaining strict origin checks; correct HTML username pattern escaping. Added observed form POST status and Origin assertions for both customer and operator. Reverification pending.
 
 Live file-level audit smoke verifies all three pinned MDN source blobs and CC0 license, then explicitly reviews/imports the single eligible candidate in a disposable test database and assembles it with attribution. No real library approval or import. Existing live acceptance suite reruns on this change.
+
+## Current priorities (supersede prior historical pending notes)
+See PROGRESS.md for verified/pending results. Continue deeper licensed source/template research, full framework/client adapters (Next.js/Tailwind not implemented), freeform deeper-nested editor, customer privacy/retention/recovery and richer order workflows, additional lockfile ecosystems and complete graphs, advanced shaders/video/3D, comprehensive manual WCAG/security/load reviews. No payments, deployment or paid services authorized. Local identities are not production-grade.
