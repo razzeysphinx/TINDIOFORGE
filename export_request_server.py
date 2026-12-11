@@ -7,6 +7,7 @@ from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
+from forge_business import normalize,initialize_stock,check_acceptance
 
 ROOT=Path(__file__).resolve().parent
 
@@ -32,13 +33,38 @@ def list_requests(db):
         schema(conn)
         return [dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=status,created_at=created) for i,n,item,industry,details,status,created in conn.execute("SELECT id,name,item,industry,details,status,created_at FROM requests ORDER BY id")]
 
-def set_status(db,id_,status):
+def set_status(db,id_,status,settings=None):
     if status not in {"accepted","declined"}:
         raise ValueError("Invalid status")
     with sqlite3.connect(db) as conn:
         schema(conn)
-        if conn.execute("UPDATE requests SET status=? WHERE id=? AND status='pending'",(status,id_)).rowcount!=1:
+        conn.commit()
+        conn.execute("BEGIN IMMEDIATE")
+        row=conn.execute("SELECT item,industry,details FROM requests WHERE id=? AND status='pending'",(id_,)).fetchone()
+        if not row:
             raise ValueError("Pending request not found")
+        if status=="accepted" and settings:
+            check_acceptance(conn,row[0],row[1],json.loads(row[2]),settings)
+        conn.execute("UPDATE requests SET status=? WHERE id=?",(status,id_))
+
+def project_settings():
+    brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+    return normalize(brief["industry"],brief["items"],brief.get("business_settings"))
+
+def inventory(db,settings,item=None,quantity=None):
+    if not settings.get("stock"):
+        raise ValueError("Stock control not configured for this project")
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        initialize_stock(conn,settings)
+        if item is not None:
+            if item not in settings["stock"] or type(quantity) is not int or not 0<=quantity<=1000000:
+                raise ValueError("Invalid stock adjustment")
+            conn.execute("UPDATE inventory SET quantity=? WHERE item=?",(quantity,item))
+        return dict(conn.execute("SELECT item,quantity FROM inventory ORDER BY item"))
+
+def calendar(db):
+    return [r for r in list_requests(db) if r["status"]=="accepted" and "date" in r["details"]]
 
 class Handler(BaseHTTPRequestHandler):
     def reply(self,status,body,kind="text/plain; charset=utf-8"):
@@ -93,12 +119,21 @@ if __name__=="__main__":
     group=parser.add_mutually_exclusive_group()
     group.add_argument("--list-requests",action="store_true")
     group.add_argument("--set-status",nargs=2,metavar=("ID","STATUS"))
+    group.add_argument("--inventory",action="store_true")
+    group.add_argument("--set-stock",nargs=2,metavar=("ITEM","QUANTITY"))
+    group.add_argument("--calendar",action="store_true")
     args=parser.parse_args()
     if args.list_requests:
         print(json.dumps(list_requests(ROOT/"requests.db"),ensure_ascii=False,indent=2))
     elif args.set_status:
-        set_status(ROOT/"requests.db",int(args.set_status[0]),args.set_status[1])
+        set_status(ROOT/"requests.db",int(args.set_status[0]),args.set_status[1],project_settings())
         print("Request status updated")
+    elif args.inventory:
+        print(json.dumps(inventory(ROOT/"requests.db",project_settings()),ensure_ascii=False,indent=2))
+    elif args.set_stock:
+        print(json.dumps(inventory(ROOT/"requests.db",project_settings(),args.set_stock[0],int(args.set_stock[1])),ensure_ascii=False,indent=2))
+    elif args.calendar:
+        print(json.dumps(calendar(ROOT/"requests.db"),ensure_ascii=False,indent=2))
     else:
         with HTTPServer(("127.0.0.1",args.port),Handler) as server:
             server.serve_forever()

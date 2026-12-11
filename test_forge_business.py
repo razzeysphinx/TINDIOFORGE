@@ -1,0 +1,40 @@
+import datetime as dt,tempfile,unittest
+from pathlib import Path
+from export_request_server import save_request,set_status,inventory,calendar,list_requests
+from forge_business import normalize
+from forge_generate import generate
+
+class BusinessTests(unittest.TestCase):
+    def test_capacity_transaction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            settings=normalize("clinic",["Consultation"],{"slot_capacity":1})
+            details={"date":(dt.date.today()+dt.timedelta(days=1)).isoformat(),"time":"10:00"}
+            for _ in range(2):
+                save_request(db,"Client","Consultation","clinic",details)
+            set_status(db,1,"accepted",settings)
+            with self.assertRaises(ValueError):
+                set_status(db,2,"accepted",settings)
+            self.assertEqual(len(calendar(db)),1)
+            self.assertEqual(list_requests(db)[1]["status"],"pending")
+    def test_stock_transaction(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            settings=normalize("retail",["Shirt"],{"stock":{"Shirt":3}})
+            for _ in range(2):
+                save_request(db,"Client","Shirt","retail",{"quantity":2})
+            set_status(db,1,"accepted",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":1})
+            with self.assertRaises(ValueError):
+                set_status(db,2,"accepted",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":1})
+            inventory(db,settings,"Shirt",4)
+            set_status(db,2,"accepted",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":2})
+            with self.assertRaises(ValueError):
+                set_status(db,2,"accepted",settings)
+            self.assertEqual(inventory(db,settings),{"Shirt":2})
+    def test_config_validation(self):
+        for bad in ({"slot_capacity":1},{"stock":{"Unknown":3}},{"stock":{"Shirt":-1}}):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Shirt"],business_settings=bad)

@@ -22,7 +22,7 @@ el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}cat
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();await loadUpstream();el("upstream-frame").srcdoc="";});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.content=contentBrief();data.effect=projectEffect;data.component_blocks=projectComponents;data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.fragment_ids=Array.from(el("project-fragments").selectedOptions,o=>Number(o.value));data.design=designBrief();data.content=contentBrief();data.effect=projectEffect;data.component_blocks=projectComponents;data.business_settings=businessBrief();data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
 bind("generator",async()=>{await renderProjectPreview();message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
@@ -51,7 +51,7 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);applyContent(saved.brief.content);applyEffect(saved.brief.effect);applyComponents(saved.brief.component_blocks);el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);setFragments(saved.brief);applyDesign(saved.brief.design);applyContent(saved.brief.content);applyEffect(saved.brief.effect);applyComponents(saved.brief.component_blocks);applyBusiness(saved.brief.business_settings);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
@@ -74,8 +74,8 @@ function renderSections(){
 }
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...availableSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
-el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);applyEffect(currentProject?.brief?.effect);applyComponents(currentProject?.brief?.component_blocks);});
-el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);applyComponents(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);applyEffect(currentProject?.brief?.effect);applyComponents(currentProject?.brief?.component_blocks);applyBusiness(currentProject?.brief?.business_settings);});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);applyComponents(null);applyBusiness(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
 
 async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>o.value);select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label,String(row.id)));project.add(new Option(label,String(row.id),false,selected.includes(String(row.id))));}}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});
@@ -160,3 +160,6 @@ async function vulnerabilityAction(path){try{const form=el("inventory");if(!form
 el("vulnerability-scan").addEventListener("click",()=>vulnerabilityAction("/vulnerabilities/scan"));
 el("vulnerability-read").addEventListener("click",()=>vulnerabilityAction("/vulnerabilities/get"));
 el("logout").addEventListener("click",()=>{el("vulnerability-results").textContent="";});
+
+function businessBrief(){const capacity=el("slot-capacity").value;const stock={};for(const line of el("stock-config").value.split("\n").filter(s=>s.trim())){const i=line.lastIndexOf("|");if(i<0||!line.slice(i+1).trim())throw Error("Stock rows require item | quantity");const key=line.slice(0,i).trim();if(Object.hasOwn(stock,key))throw Error("Duplicate stock item");Object.defineProperty(stock,key,{value:Number(line.slice(i+1).trim()),enumerable:true});}return {slot_capacity:capacity===""?null:Number(capacity),stock};}
+function applyBusiness(settings){el("slot-capacity").value=settings?.slot_capacity??"";el("stock-config").value=Object.entries(settings?.stock||{}).map(([k,v])=>k+" | "+v).join("\n");}
