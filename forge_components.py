@@ -21,6 +21,18 @@ COMPONENTS={
  "class-schedule":("Class schedule","List real sessions and times","table"),
  "equipment-directory":("Equipment directory","Describe available equipment","ul"),
  "donation-information":("Donation information","Explain approved donation processes; no payment integration","dl"),
+ "hero-statement":("Hero statement","Introduce the actual offer and key message","hero"),
+ "numbered-guide":("Numbered guide","Present genuine sequential instructions","steps"),
+ "comparison-cards":("Comparison cards","Compare verified alternatives side by side","cards"),
+ "service-highlights":("Service highlights","Describe actual services and distinguishing features","cards"),
+ "credential-list":("Credential list","List verifiable qualifications or certifications","dl"),
+ "availability-board":("Availability board","Publish actual schedule information; not live capacity","table"),
+ "case-study":("Case study","Explain an authorized project and its real results","story"),
+ "announcement-banner":("Announcement banner","Publish actual notices and relevant dates","banner"),
+ "question-cards":("Question cards","Display common questions and actual answers","cards"),
+ "value-proposition":("Value proposition","Describe supported benefits without unsupported claims","hero"),
+ "deliverables-list":("Deliverables list","Describe agreed deliverables and scope","steps"),
+ "community-programs":("Community programs","Describe real programs and eligibility","cards"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -46,6 +58,16 @@ def render(block):
         body="".join("<figure><blockquote><p>"+escape(r["value"])+"</p></blockquote><figcaption>"+escape(r["label"])+"</figcaption></figure>" for r in block["rows"])
     elif kind=="table":
         body="<table><caption>"+escape(block["title"])+" details</caption><tbody>"+"".join("<tr><th scope=\"row\">"+escape(r["label"])+"</th><td>"+escape(r["value"])+"</td></tr>" for r in block["rows"])+"</tbody></table>"
+    elif kind=="hero":
+        body='<div class="forge-hero-points">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="cards":
+        body='<div class="forge-comparison-cards">'+"".join('<article><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></article>' for r in block["rows"])+'</div>'
+    elif kind=="steps":
+        body='<ol class="forge-numbered-guide">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
+    elif kind=="story":
+        body='<div class="forge-story">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="banner":
+        body='<div class="forge-announcement">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
     elif kind=="dl":
         body="<dl>"+"".join("<div><dt>"+escape(r["label"])+"</dt><dd>"+escape(r["value"])+"</dd></div>" for r in block["rows"])+"</dl>"
     else:
@@ -54,6 +76,7 @@ def render(block):
 
 CSS=".forge-component h3{margin:0 0 .5rem}.forge-component dl{margin:0}.forge-component dl div{border-bottom:1px solid #bbb;padding:var(--forge-spacing,1rem) 0}.forge-component dt{font-weight:700}.forge-component dd{margin:.35rem 0 0;overflow-wrap:anywhere}.forge-component ol{padding-left:1.6rem}.forge-component li{overflow-wrap:anywhere}.forge-component table{width:100%;border-collapse:collapse;table-layout:fixed}.forge-component th,.forge-component td{text-align:left;border-bottom:1px solid #bbb;padding:.65rem;overflow-wrap:anywhere}.forge-component figure{margin:1rem 0;padding:1rem;border-inline-start:4px solid var(--forge-accent,#555)}.forge-component blockquote{margin:0}.forge-component figcaption{font-weight:600;margin-top:.5rem}.forge-component details{margin:.5rem 0;padding:.75rem;border:1px solid #bbb}.forge-component summary{cursor:pointer;font-weight:600}.forge-component-milestone-timeline li{border-inline-start:3px solid var(--forge-accent,#555)}"
 
+CSS+=".forge-hero-points,.forge-comparison-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--forge-spacing,1rem)}.forge-hero-points>div{border-top:3px solid var(--forge-accent,#555);padding:1rem 0}.forge-comparison-cards article{border:1px solid #bbb;border-radius:var(--forge-radius,8px);padding:var(--forge-spacing,1rem);min-width:0}.forge-numbered-guide{counter-reset:guide;list-style:none;padding:0!important}.forge-numbered-guide li{counter-increment:guide;display:grid;grid-template-columns:2.5rem minmax(0,1fr);column-gap:1rem}.forge-numbered-guide li:before{content:counter(guide);grid-row:span 2;font-weight:700;font-size:1.25rem}.forge-numbered-guide li p{margin:0}.forge-story>div{max-width:65ch;border-inline-start:3px solid var(--forge-accent,#555);padding-inline-start:1rem;margin-block:1rem}.forge-announcement{border:2px solid var(--forge-accent,#555);padding:1rem;border-radius:var(--forge-radius,8px)}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]

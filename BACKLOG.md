@@ -147,3 +147,5 @@ Optional Next.js 16.5.1 static export builds original validated structured page 
 Tailwind and Next.js static build adapters implemented (no hydration/full client editing); deeper responsive group editor, secondary-page structured layout, source inspection and project duplication implemented. Customer password rotation/pending cancellation implemented. Continue full visual secondary-page editing, deeper/freeform layout, interactive client-side framework adapters, larger vetted template catalog, privacy lifecycle, additional dependency ecosystems, advanced motion and production-grade review. See PROGRESS.md for observed verification.
 
 Secondary pages now have component CRUD, responsive visual block map, per-breakpoint widths, nested groups and layout undo/redo, with advanced JSON preserved for compatibility. Browser regression tests use visual controls. CI pending.
+
+Expanded first-party catalog to 32 configurable components (five new semantic render patterns) and 14 original layouts. No upstream content copied or invented business claims. Automated generator/QA tests added; CI pending.

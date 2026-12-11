@@ -11,6 +11,10 @@ TEMPLATES={
  "portfolio":dict(name="Portfolio gallery",description="Large visual heading and spacious catalog",css="header h1{font-size:clamp(2rem,6vw,4.5rem)}main ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,18rem),1fr))}main li{padding:2rem}"),
  "directory":dict(name="Directory",description="Compact readable rows for listings",css="main ul{display:block}main li{border:0;border-bottom:1px solid #bbb;border-radius:0;margin:0}"),
  "landing":dict(name="Landing page",description="Centered introduction and bold full-width sections",css="header{text-align:center;padding-block:clamp(2rem,8vw,6rem)}header h1{font-size:clamp(2rem,5vw,4rem)}main>section{margin-bottom:3rem}"),
+ "broadsheet":dict(name="Broadsheet",description="Editorial typography and ruled content sections",css="header h1{font-family:Georgia,serif;font-size:clamp(2.4rem,6vw,4.8rem)}main>section{border-top:1px solid #aaa;padding-block:1.5rem}main ul{display:block}main li{border:0;border-bottom:1px solid #bbb}"),
+ "studio":dict(name="Studio",description="Large centered masthead and spacious feature panels",css="header{text-align:center;padding-block:clamp(2rem,7vw,5rem)}header h1{font-size:clamp(2rem,5vw,4rem)}main>section{border:1px solid #bbb;padding:clamp(1rem,3vw,2rem);margin-bottom:2rem}"),
+ "catalog-rail":dict(name="Catalog rail",description="Wide product grid and separated request area",css="header{max-width:90rem}main ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}main>section:has(form){border-top:2px solid var(--forge-accent);padding-top:2rem}"),
+ "service-focus":dict(name="Service focus",description="Focused reading column with prominent service headings",css="header,main{max-width:58rem}main>section{margin-block:2rem}main h2{border-bottom:2px solid var(--forge-accent);padding-bottom:.5rem}"),
 }
 SECTIONS=["catalog","information","request","faq","about"]
 DEFAULT_SECTIONS=SECTIONS[:3]
