@@ -42,4 +42,9 @@ class Versions:
             if report:
                 result=json.loads(report[0])
                 security={"status":"advisories-found" if result["matches"] else "no-matches-in-scanned-scope","checked_at":report[1],"coverage":result["coverage"],"matches":result["matches"]}
+        if exists("advisory_scan"):
+            scan=self.db.execute("SELECT id,status,exact,results FROM advisory_scan WHERE resource_id=? AND sha=? ORDER BY id DESC LIMIT 1",(resource_id,sha)).fetchone()
+            if scan:
+                results=json.loads(scan[3])
+                security["latest_scan"]={"id":scan[0],"status":scan[1],"processed":len(results),"total":len(json.loads(scan[2])),"matches_so_far":sum(bool(r["advisories"]) for r in results)}
         return {"security":security,"id":resource_id,"repository":name,"category":category,"sha":sha,"license_hint":license_id,"status":self.service.governance.status(resource_id,sha),"active_sha":self.active(resource_id),"metadata":metadata,"reviews":reviews,"fragments":fragments}

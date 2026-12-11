@@ -108,6 +108,7 @@ class Vulnerabilities:
         inv=current["result"]
         exact,unresolved=extract(inv,2000)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
             prior=self.db.execute("SELECT id FROM advisory_scan WHERE resource_id=? AND sha=? AND status='queued' ORDER BY id DESC LIMIT 1",(resource_id,sha)).fetchone()
             if prior:
                 return self.status(token,prior[0])
@@ -139,7 +140,12 @@ class Vulnerabilities:
         additions=lookup(batch,reader)
         # Network errors leave the cursor unchanged; explicit next step retries safely.
         with self.db:
-            # Compare cursor before publishing in case another local process stepped the same job.
+            self.db.execute("BEGIN IMMEDIATE")
+            latest=self.inventory.get(token,rid,sha)
+            if latest["status"]!="scanned" or fingerprint(latest["result"])!=fingerprint(inv):
+                self.db.execute("UPDATE advisory_scan SET status='stale' WHERE id=? AND status='queued'",(job,))
+                return self.status(token,job)
+            # Compare cursor inside a write transaction before publishing.
             row=self.db.execute("SELECT results,status FROM advisory_scan WHERE id=?",(job,)).fetchone()
             if row[1]!="queued" or len(json.loads(row[0]))!=len(results):
                 return self.status(token,job)

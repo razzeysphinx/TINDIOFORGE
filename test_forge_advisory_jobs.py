@@ -27,6 +27,8 @@ class AdvisoryJobTests(unittest.TestCase):
         scanner=Vulnerabilities(s)
         job=scanner.start(t,rid,"a"*40)["id"]
         self.assertEqual(scanner.start(t,rid,"a"*40)["id"],job)
+        with self.assertRaises(ValueError):
+            s.review(t,rid,"a"*40,"commercial-reuse","license","review","test",True)
         calls=[]
         def osv(queries):
             calls.append(len(queries))
@@ -46,6 +48,14 @@ class AdvisoryJobTests(unittest.TestCase):
         second=scanner.start(t,rid,"a"*40)["id"]
         scanner.step(t,second,osv)
         scanner.cancel(t,second)
+        self.assertEqual(scanner.get(t,rid,"a"*40)["result"],report)
+        third=scanner.start(t,rid,"a"*40)["id"]
+        # New inventory data invalidates the snapshot before a subsequent step.
+        with r.db:
+            current=inv.get(t,rid,"a"*40)["result"]
+            current["note"]="changed fixture"
+            r.db.execute("UPDATE dependency_inventory SET result=? WHERE resource_id=? AND sha=?",(json.dumps(current),rid,"a"*40))
+        self.assertEqual(scanner.step(t,third,lambda _:self.fail("stale scan must not call OSV"))["status"],"stale")
         self.assertEqual(scanner.get(t,rid,"a"*40)["result"],report)
     def test_public_verification(self):
         self.assertFalse(require_public("owner/repo",lambda path:{"full_name":"owner/repo","private":False})["private"])

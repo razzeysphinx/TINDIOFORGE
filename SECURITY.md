@@ -24,3 +24,5 @@ Local image upload requires authentication and explicit rights attestation, acce
 Live dependency inventory, static fragment import and advisory lookup now verify public repository identity. Larger OSV scans require explicit steps and preserve the prior completed report until all batches finish. Partial results do not certify safety. The approval gate uses the last completed report; manual review of partial findings is required.
 
 Discovery worker claims are atomic under SQLite BEGIN IMMEDIATE. Expired leases recover and stale task results are discarded. Cancellation does not guarantee interrupting a current network request, but prevents late task-result publication; discovery can still record a quarantined immutable pin. No distributed production worker is deployed.
+
+New approvals are also blocked while the latest staged scan is queued or an incomplete latest scan has advisory matches. Completed reports remain separate from partial findings; manifests surface both. Public source verification is performed before each live batch. Neither a clean result nor cancellation certifies safety.

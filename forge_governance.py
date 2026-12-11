@@ -25,6 +25,12 @@ class Governance:
             row=self.db.execute("SELECT result FROM vulnerability_report WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
             if row and json.loads(row[0]).get("matches",0)>0:
                 raise ValueError("Known advisory matches; use a remediated version or keep quarantined")
+        if approve and self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='advisory_scan'").fetchone():
+            scan=self.db.execute("SELECT status,results FROM advisory_scan WHERE resource_id=? AND sha=? ORDER BY id DESC LIMIT 1",(resource_id,sha)).fetchone()
+            if scan and scan[0]=="queued":
+                raise ValueError("Complete or cancel the advisory scan before approving")
+            if scan and scan[0] in {"cancelled","stale"} and any(r["advisories"] for r in json.loads(scan[1])):
+                raise ValueError("Incomplete scan contains advisory matches; complete a new scan")
         with self.db:
             self.db.execute("INSERT INTO review_event(resource_id,sha,decision,evidence,reviewer) VALUES (?,?,?,?,?)",
                 (resource_id,sha,"approved" if approve else "rejected",json.dumps(vars(review)),review.reviewer))
