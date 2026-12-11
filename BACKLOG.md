@@ -162,3 +162,5 @@ Visual secondary-page editor, expanded first-party catalog and local account dat
 Optional React-client export adds a real bundled React search and reactive cart estimate to the independently runnable site with native forms and server-authoritative totals. Official React and esbuild versions pinned; esbuild MIT notice inspected. No hydration/full SPA, no automatic installation inside Forge. Browser build and interaction tests pending.
 
 Cargo public package dependency edges now resolved against unique lockfile identities and included in SBOM; ambiguous/missing/non-public targets remain unresolved. Workspace root/feature activation still not modeled. React catalog search remains within main landmark, native no-JavaScript cart fallback now tested. CI pending.
+
+Added reversible owner-scoped project archive/restore with optimistic revision invalidation, retained data/history/assets and archived-project dashboard. Archived projects reject stale or current save/duplicate until restored. CI pending.

@@ -33,13 +33,14 @@ el("remove-collection").addEventListener("click",async()=>{try{if(!el("collectio
 
 let currentProject=null;
 let savedProjects=[];
-async function loadProjects(){savedProjects=await api("/projects");const select=el("saved-projects");select.replaceChildren(new Option("New project",""));for(const p of savedProjects)select.add(new Option(p.brief.name,String(p.id)));select.value=currentProject?String(currentProject.id):"";el("duplicate-project").disabled=!currentProject;await loadHistory();}
+async function loadProjects(){savedProjects=await api("/projects");const select=el("saved-projects");select.replaceChildren(new Option("New project",""));for(const p of savedProjects)select.add(new Option(p.brief.name,String(p.id)));select.value=currentProject?String(currentProject.id):"";el("duplicate-project").disabled=!currentProject;await loadHistory();await loadArchivedProjects();}
 el("saved-projects").addEventListener("change",async()=>{currentProject=savedProjects.find(p=>String(p.id)===el("saved-projects").value)||null;el("generator").reset();el("preview").srcdoc="";if(currentProject){for(const [k,v] of Object.entries(currentProject.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}}try{await loadHistory();}catch(err){message(err.message);}});
 el("save-project").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const data={brief:brief()};if(currentProject){data.project_id=currentProject.id;data.revision=currentProject.revision;}currentProject=await api("/projects/save",data);await loadProjects();message("Project saved");}catch(err){message(err.message);}});
 
 async function loadHistory(){
  const select=el("revision-history");select.replaceChildren();select.disabled=true;el("restore-revision").disabled=true;
  el("duplicate-project").disabled=!currentProject;
+ el("archive-project").disabled=!currentProject;
  if(!currentProject)return;
  const rows=await api("/projects/history",{project_id:currentProject.id});
  for(const row of rows)select.add(new Option("Revision "+row.revision+" · "+row.brief.name,String(row.revision)));
@@ -284,3 +285,9 @@ el("page-layout-redo").addEventListener("click",()=>{if(!pageVisualRedo.length)r
 el("page-json-apply").addEventListener("click",async()=>{try{const epoch=pageVisualEpoch,components=el("page-components-config").value.trim(),canvas=el("page-canvas-config").value.trim();const draft={slug:"visual-check",title:"Visual check",body:"Validation only",component_blocks:components?JSON.parse(components):[],canvas:canvas?JSON.parse(canvas):null};const checked=await api("/pages/validate",{page:draft});if(epoch!==pageVisualEpoch||!token)return;loadPageVisual(checked);message("Advanced page JSON applied");}catch(err){message(err.message);}});
 
 el("cargo-read").addEventListener("click",async()=>{try{const form=el("inventory");if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form));data.resource_id=Number(data.resource_id);data.kind="cargo";el("inventory-results").textContent=JSON.stringify(await api("/inventory/lockfile",data),null,2);}catch(err){message(err.message);}});
+
+let archivedProjects=[];
+async function loadArchivedProjects(){const session=token,rows=await api("/projects/archived");if(!token||session!==token)return;archivedProjects=rows;const select=el("archived-projects"),prior=select.value;select.replaceChildren(...rows.map(p=>new Option(p.brief.name,String(p.id))));if(rows.some(p=>String(p.id)===prior))select.value=prior;el("unarchive-project").disabled=!rows.length;el("archive-project").disabled=!currentProject;}
+el("archive-project").addEventListener("click",async()=>{if(!currentProject)return;const button=el("archive-project");button.disabled=true;try{await api("/projects/archive",{project_id:currentProject.id,revision:currentProject.revision,archived:true});currentProject=null;await loadProjects();el("saved-projects").dispatchEvent(new Event("change"));message("Saved project archived; revisions preserved");}catch(err){message(err.message);}finally{button.disabled=!currentProject;}});
+el("unarchive-project").addEventListener("click",async()=>{const row=archivedProjects.find(p=>String(p.id)===el("archived-projects").value);if(!row)return;const button=el("unarchive-project");button.disabled=true;try{await api("/projects/archive",{project_id:row.id,revision:row.revision,archived:false});await loadProjects();message("Archived project restored to saved projects");}catch(err){message(err.message);}finally{button.disabled=!archivedProjects.length;}});
+el("logout").addEventListener("click",()=>{archivedProjects=[];el("archived-projects").replaceChildren();el("archive-project").disabled=true;el("unarchive-project").disabled=true;});

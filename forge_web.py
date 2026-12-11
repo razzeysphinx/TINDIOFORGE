@@ -108,6 +108,8 @@ def handler(service):
                     return jobs.list(self.token())
                 if path.path=="/upstream":
                     return upstream.list(self.token())
+                if path.path=="/projects/archived":
+                    return projects.list(self.token(),archived=True)
                 if path.path=="/projects":
                     return projects.list(self.token())
                 if path.path=="/collections":
@@ -227,6 +229,8 @@ def handler(service):
                 return projects.history(self.token(),**data)
             if path.path=="/projects/restore":
                 return projects.restore(self.token(),**data)
+            if path.path=="/projects/archive":
+                return projects.set_archived(self.token(),**data)
             if path.path=="/projects/duplicate":
                 return projects.duplicate(self.token(),**data)
             if path.path=="/projects/save":

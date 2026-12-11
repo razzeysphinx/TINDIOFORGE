@@ -12,6 +12,7 @@ class Projects:
         self.db.execute("""CREATE TABLE IF NOT EXISTS project_history(
           project_id INTEGER NOT NULL REFERENCES project(id), revision INTEGER NOT NULL,
           brief TEXT NOT NULL, PRIMARY KEY(project_id,revision))""")
+        self.db.execute("CREATE TABLE IF NOT EXISTS project_archive(project_id INTEGER PRIMARY KEY REFERENCES project(id), archived_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)")
         with self.db:
             self.db.execute("INSERT OR IGNORE INTO project_history SELECT id,revision,brief FROM project")
     def history(self, token, project_id):
@@ -32,7 +33,7 @@ class Projects:
                 pid=self.db.execute("INSERT INTO project(owner,brief) VALUES (?,?)",(owner,payload)).lastrowid
                 self.db.execute("INSERT INTO project_history VALUES (?,?,?)",(pid,1,payload))
                 return {"id":pid,"revision":1}
-            result=self.db.execute("UPDATE project SET brief=?,revision=revision+1 WHERE id=? AND owner=? AND revision=?",(payload,project_id,owner,revision))
+            result=self.db.execute("UPDATE project SET brief=?,revision=revision+1 WHERE id=? AND owner=? AND revision=? AND NOT EXISTS (SELECT 1 FROM project_archive WHERE project_id=project.id)",(payload,project_id,owner,revision))
             if result.rowcount!=1:
                 raise ValueError("Project unavailable or revision conflict")
             self.db.execute("INSERT INTO project_history VALUES (?,?,?)",(project_id,revision+1,payload))
@@ -41,12 +42,33 @@ class Projects:
         owner,_=self.service.auth.identity(token)
         if not isinstance(name,str) or not 1<=len(name.strip())<=100:
             raise ValueError("Copy name required")
-        row=self.db.execute("SELECT brief FROM project WHERE id=? AND owner=? AND revision=?",(project_id,owner,revision)).fetchone()
+        row=self.db.execute("SELECT brief FROM project WHERE id=? AND owner=? AND revision=? AND NOT EXISTS (SELECT 1 FROM project_archive WHERE project_id=project.id)",(project_id,owner,revision)).fetchone()
         if not row:
             raise ValueError("Project unavailable or revision conflict")
         brief=json.loads(row[0])
         brief["name"]=name.strip()
         return self.save(token,brief)
-    def list(self, token):
+    def set_archived(self,token,project_id,revision,archived):
         owner,_=self.service.auth.identity(token)
-        return [dict(id=i,brief=json.loads(b),revision=r) for i,b,r in self.db.execute("SELECT id,brief,revision FROM project WHERE owner=? ORDER BY id",(owner,))]
+        if type(project_id) is not int or type(revision) is not int or type(archived) is not bool:
+            raise ValueError("Invalid archive operation")
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            row=self.db.execute("SELECT brief,revision FROM project WHERE id=? AND owner=?",(project_id,owner)).fetchone()
+            if not row or row[1]!=revision:
+                raise ValueError("Project unavailable or revision conflict")
+            exists=self.db.execute("SELECT 1 FROM project_archive WHERE project_id=?",(project_id,)).fetchone()
+            if bool(exists)==archived:
+                raise ValueError("Archive state already changed")
+            if archived:
+                self.db.execute("INSERT INTO project_archive(project_id) VALUES (?)",(project_id,))
+            else:
+                self.db.execute("DELETE FROM project_archive WHERE project_id=?",(project_id,))
+            self.db.execute("UPDATE project SET revision=revision+1 WHERE id=?",(project_id,))
+            self.db.execute("INSERT INTO project_history VALUES (?,?,?)",(project_id,revision+1,row[0]))
+        return {"id":project_id,"revision":revision+1,"archived":archived}
+    def list(self, token, archived=False):
+        owner,_=self.service.auth.identity(token)
+        if type(archived) is not bool:
+            raise ValueError("Invalid archive filter")
+        return [dict(id=i,brief=json.loads(b),revision=r) for i,b,r in self.db.execute("SELECT id,brief,revision FROM project WHERE owner=? AND EXISTS (SELECT 1 FROM project_archive WHERE project_id=project.id)=? ORDER BY id",(owner,int(archived)))]
