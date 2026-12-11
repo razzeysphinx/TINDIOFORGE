@@ -31,4 +31,12 @@ def discover(service, token, name, category, reader=fetch):
     license_id=(meta.get("license") or {}).get("spdx_id") or "UNKNOWN"
     previous=service.registry.db.execute("SELECT version.sha FROM version JOIN resource ON resource.id=version.resource_id WHERE name=?",(name.lower(),)).fetchall()
     rid=service.register(token,name,category,sha,license_id)
-    return {"id":rid,"sha":sha,"license":license_id,"new_version":(sha,) not in previous,"status":service.governance.status(rid,sha)}
+    manifest={"repository":name.lower(),"sha":sha,"default_branch":meta["default_branch"],"license_hint":license_id,"description":str(meta.get("description") or "")[:2000],"language":str(meta.get("language") or "")[:100],"archived":meta.get("archived") is True,"stars":meta.get("stargazers_count"),"updated_at":meta.get("updated_at")}
+    db=service.registry.db
+    db.execute("""CREATE TABLE IF NOT EXISTS discovery_manifest(
+      resource_id INTEGER NOT NULL,sha TEXT NOT NULL,metadata TEXT NOT NULL,
+      checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,PRIMARY KEY(resource_id,sha),
+      FOREIGN KEY(resource_id,sha) REFERENCES version(resource_id,sha))""")
+    with db:
+        db.execute("INSERT INTO discovery_manifest(resource_id,sha,metadata) VALUES (?,?,?) ON CONFLICT(resource_id,sha) DO UPDATE SET metadata=excluded.metadata,checked_at=CURRENT_TIMESTAMP",(rid,sha,json.dumps(manifest)))
+    return {"id":rid,"sha":sha,"license":license_id,"new_version":(sha,) not in previous,"status":service.governance.status(rid,sha),"metadata":manifest}

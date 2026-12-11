@@ -91,3 +91,11 @@ el("recommend").addEventListener("click",async()=>{
  el("blueprint-reason").textContent=result.catalog_label+" · "+result.information_label+" · "+result.components.length+" compatible approved fragments. "+result.method;
  }catch(err){message(err.message);}
 });
+
+async function loadJobs(){el("job-results").textContent=JSON.stringify(await api("/jobs"),null,2);}
+bind("job-create",async data=>{await api("/jobs/create",{resource_ids:data.ids.split(",").map(s=>Number(s.trim()))});await loadJobs();});
+bind("job-step",async data=>{await api("/jobs/step",{job_id:Number(data.job_id)});await loadJobs();await search();});
+el("job-cancel").addEventListener("click",async()=>{try{await api("/jobs/cancel",{job_id:Number(el("job-step").elements.namedItem("job_id").value)});await loadJobs();}catch(err){message(err.message);}});
+el("job-refresh").addEventListener("click",async()=>{try{await loadJobs();}catch(err){message(err.message);}});
+bind("inventory",async data=>{data.resource_id=Number(data.resource_id);el("inventory-results").textContent=JSON.stringify(await api("/inventory/scan",data),null,2);});
+el("logout").addEventListener("click",()=>{el("job-results").textContent="";el("inventory-results").textContent="";});

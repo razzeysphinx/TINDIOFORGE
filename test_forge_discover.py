@@ -17,6 +17,8 @@ class DiscoveryTests(unittest.TestCase):
             return {"full_name":"owner/repo","default_branch":"main","license":{"spdx_id":"MIT"}}
         first=discover(service,token,"owner/repo","ui",reader)
         self.assertTrue(first["new_version"])
+        self.assertEqual(first["metadata"]["default_branch"],"main")
+        self.assertEqual(registry.db.execute("SELECT count(*) FROM discovery_manifest").fetchone()[0],1)
         self.assertFalse(discover(service,token,"owner/repo","ui",reader)["new_version"])
         service.review(token,first["id"],sha[0],"commercial-reuse","license","security","tests",True)
         sha[0]="b"*40

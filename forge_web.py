@@ -17,6 +17,8 @@ from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
 from forge_upstream import Upstream
 from forge_blueprints import recommend
+from forge_jobs import DiscoveryJobs
+from forge_inventory import Inventory
 
 def unique_object(pairs):
     result={}
@@ -30,6 +32,8 @@ def handler(service):
     collections=Collections(service)
     projects=Projects(service)
     upstream=Upstream(service)
+    jobs=DiscoveryJobs(service)
+    inventory=Inventory(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
             body=json.dumps(data).encode()
@@ -52,6 +56,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/jobs":
+                    return jobs.list(self.token())
                 if path.path=="/upstream":
                     return upstream.list(self.token())
                 if path.path=="/projects":
@@ -89,6 +95,16 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/jobs/create":
+                return jobs.create(self.token(),data["resource_ids"])
+            if path.path=="/jobs/step":
+                return jobs.step(self.token(),data["job_id"])
+            if path.path=="/jobs/cancel":
+                return jobs.cancel(self.token(),data["job_id"])
+            if path.path=="/inventory/scan":
+                return inventory.scan(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/inventory/get":
+                return inventory.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/recommend":
                 return recommend(service,self.token(),data["industry"])
             if path.path=="/upstream/import":

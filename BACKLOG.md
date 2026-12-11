@@ -32,3 +32,5 @@ Domain-specific request fields and operator inbox added: restaurant date/time/pa
 7b04808 registry and Docker passed; browser standalone check failed because the wrapping select label included option text. Added an explicit accessible name and native date/time keyboard-stop handling. Reverification required.
 
 Added persistent local login throttling, expired-session cleanup, strict loopback Host/Origin validation, duplicate JSON/framing checks and browser lifecycle of a synthetic approved component through preview, recommended assembly and downloadable ZIP. Latest CI pending.
+
+Added persisted discovery metadata, category/license search, bounded resumable admin refresh jobs, cancellation, and pinned package.json/requirements.txt dependency declaration inventory. No automatic scheduler or vulnerability scanner; those remain open. CI pending.
