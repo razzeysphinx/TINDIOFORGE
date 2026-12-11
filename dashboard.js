@@ -22,7 +22,7 @@ el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}cat
 
 bind("review",async data=>{data.resource_id=Number(data.resource_id);data.approve=data.approve==="true";await api("/review",data);el("review").reset();await search();});
 
-function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);return data;}
+function brief(){const data=Object.fromEntries(new FormData(el("generator")));data.items=data.items.split("\n").map(s=>s.trim()).filter(Boolean);data.sections=sectionOrder.filter(s=>enabledSections.has(s));return data;}
 bind("generator",async()=>{el("preview").srcdoc=(await api("/preview",brief())).html;message("Preview generated");});
 el("export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const result=await api("/generate",brief());const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Export generated");}catch(err){message(err.message);}});
 
@@ -51,8 +51,26 @@ el("restore-revision").addEventListener("click",async()=>{
  await loadProjects();
  const saved=savedProjects.find(p=>p.id===currentProject.id);
  for(const [k,v] of Object.entries(saved.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}
- el("preview").srcdoc="";message("Revision restored");
+ setSections(saved.brief);el("preview").srcdoc="";message("Revision restored");
  }catch(err){message(err.message);}
 });
 
 bind("resource-preview",async data=>{data.resource_id=Number(data.resource_id);el("resource-frame").srcdoc="";el("resource-frame").srcdoc=(await api("/resource-preview",data)).html;});
+
+const defaultSections=["catalog","information","request"];
+let sectionOrder=[...defaultSections];
+let enabledSections=new Set(defaultSections);
+function renderSections(){
+ const list=el("section-order");list.replaceChildren();
+ sectionOrder.forEach((s,i)=>{
+ const li=document.createElement("li"),label=document.createElement("label"),check=document.createElement("input");
+ check.type="checkbox";check.checked=enabledSections.has(s);check.addEventListener("change",()=>{if(check.checked)enabledSections.add(s);else enabledSections.delete(s);});
+ label.append(check,document.createTextNode(" "+s));li.append(label);
+ for(const delta of [-1,1]){const b=document.createElement("button");b.type="button";b.textContent=delta===-1?"Move up":"Move down";b.setAttribute("aria-label",b.textContent+" "+s);b.disabled=i+delta<0||i+delta>=sectionOrder.length;b.addEventListener("click",()=>{[sectionOrder[i],sectionOrder[i+delta]]=[sectionOrder[i+delta],sectionOrder[i]];renderSections();});li.append(b);}
+ list.append(li);
+ });
+}
+function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...defaultSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
+renderSections();
+el("saved-projects").addEventListener("change",()=>setSections(currentProject?.brief));
+el("logout").addEventListener("click",()=>setSections(null));

@@ -13,7 +13,7 @@ BLUEPRINTS = {
     "retail": ("Products", "Shopping information", "#3730a3"),
 }
 
-def generate(name, industry, description, items, accent=None):
+def generate(name, industry, description, items, accent=None, sections=None):
     if industry not in BLUEPRINTS or not isinstance(name,str) or not 1<=len(name.strip())<=100:
         raise ValueError("Invalid business")
     if not isinstance(description,str) or len(description)>2000 or not isinstance(items,list) or len(items)>100:
@@ -30,9 +30,15 @@ def generate(name, industry, description, items, accent=None):
     title=html.escape(name)
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
     form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" required>'+options+'</select></label><button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
-    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header><h1>{title}</h1><p>{html.escape(description)}</p></header><main><section><h2>{section}</h2><ul>{"".join(cards)}</ul></section><section><h2>{info}</h2><p>Contact the business directly for current availability.</p></section>{form}</main></body></html>"""
+    allowed=["catalog","information","request"]
+    sections=allowed if sections is None else sections
+    if not isinstance(sections,list) or not sections or any(not isinstance(s,str) or s not in allowed for s in sections) or len(set(sections))!=len(sections):
+        raise ValueError("Invalid sections")
+    blocks={"catalog":f'<section><h2>{section}</h2><ul>{"".join(cards)}</ul></section>',"information":f'<section><h2>{info}</h2><p>Contact the business directly for current availability.</p></section>',"request":form}
+    body="".join(blocks[s] for s in sections)
+    page=f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{title}</title><link rel="stylesheet" href="style.css"></head><body><header><h1>{title}</h1><p>{html.escape(description)}</p></header><main>{body}</main></body></html>"""
     css=f"body{{margin:0;font:1rem/1.6 system-ui;color:#17212b;background:#fff}}header,main{{padding:clamp(1rem,5vw,4rem);max-width:70rem;margin:auto}}header{{border-top:8px solid {accent}}}ul{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:1rem;padding:0;list-style:none}}li{{border:1px solid #bbb;padding:1rem;overflow-wrap:anywhere}}"
-    return {"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nSystem typography; responsive grid; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings.\n"}
+    return {"index.html":page,"server.py":Path(__file__).with_name("export_request_server.py").read_text(encoding="utf-8"),"style.css":css,"DESIGN.md":f"# Original design\nIndustry: {industry}\nAccent: {accent}\nSystem typography; responsive grid; semantic headings.\n","project.json":json.dumps(dict(name=name,industry=industry,description=description,items=items,accent=accent,sections=sections),ensure_ascii=False,indent=2),"README.md":"# Local website\nRun python server.py in this directory.\nLocal request intake persists in requests.db; manual confirmation required. No payments or confirmed bookings.\n"}
 
 def export(**brief):
     out=io.BytesIO()

@@ -12,3 +12,5 @@ Browser CI initially failed before executing tests because ubuntu-latest moved t
 Verified all three CI workflows on e72b440: registry 48721988139, browser 48721988124, Docker 48721988208. Project history and restoration API added; UI and CI verification pending. Preexisting projects retain their current revision as the earliest available snapshot.
 
 Approval-gated original static component samples added. Actual upstream component rendering remains outstanding; no third-party code execution is enabled. Revision dashboard registry and Docker CI passed; browser verification pending at time of change.
+
+All three CI pipelines passed on 78f0132. Basic section ordering and visibility controls implemented; browser regression coverage for these controls pending. Actual upstream rendering, live discovery, comprehensive accessibility and acceptance audit remain outstanding.
