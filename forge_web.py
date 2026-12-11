@@ -16,10 +16,12 @@ from forge_service import ForgeService
 from forge_projects import Projects
 from forge_resource_preview import preview as resource_preview
 from forge_collections import Collections
+from forge_upstream import Upstream
 
 def handler(service):
     collections=Collections(service)
     projects=Projects(service)
+    upstream=Upstream(service)
     login_attempts=[]
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
@@ -41,6 +43,8 @@ def handler(service):
             if self.command=="GET":
                 if path.path=="/health":
                     return {"status":"ok"}
+                if path.path=="/upstream":
+                    return upstream.list(self.token())
                 if path.path=="/projects":
                     return projects.list(self.token())
                 if path.path=="/collections":
@@ -75,6 +79,10 @@ def handler(service):
                 return {"id":service.register(self.token(),**data)}
             if path.path=="/discover":
                 return discover(service,self.token(),data["name"],data["category"])
+            if path.path=="/upstream/import":
+                return upstream.import_fragment(self.token(),data["resource_id"],data["sha"],data["path"],data["evidence"])
+            if path.path=="/upstream/preview":
+                return upstream.preview(self.token(),data["fragment_id"])
             if path.path=="/resource-preview":
                 return resource_preview(service,self.token(),**data)
             if path.path=="/projects/history":

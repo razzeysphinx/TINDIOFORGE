@@ -18,3 +18,5 @@ All three CI pipelines passed on 78f0132. Basic section ordering and visibility 
 Added independent exported-site HTTP acceptance tests for restaurant, clinic and retail, configurable local export port, browser section visibility/reorder regression, and logout history clearing. Tests await CI. These exercise request intake, not full booking or commerce.
 
 Commit 2e68867 passed registry, browser and Docker CI. Added opt-in live GitHub discovery workflow and semantic accessibility checks. Full accessibility conformance and actual upstream rendering remain unverified.
+
+5a10785: registry, browser and Docker CI passed. Added approved pinned static HTML import, Git blob integrity checks, pinned license fetch, file review evidence, revocation-gated preview, dashboard and adversarial tests. Live discovery workflow now runs on relevant pushes. Actual live HTML import and richer CSS/framework rendering still require verification. No third-party code execution.

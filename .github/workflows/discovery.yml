@@ -1,5 +1,11 @@
 name: Live public discovery
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'forge_discover.py'
+      - 'live_discovery_check.py'
+      - '.github/workflows/discovery.yml'
 permissions:
   contents: read
 jobs:
