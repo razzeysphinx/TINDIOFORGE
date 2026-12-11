@@ -138,3 +138,5 @@ Secondary pages now support independently validated original components and resp
 Added empty default-section selection for blank-start projects (preserves custom components/pages), and read-only authenticated generated source listing/inspection with 1 MiB per-file cap, exact generated path allowlist and text-only DOM rendering. CI pending.
 
 Customer portal: itemized order history, owner-only pending cart cancellation with atomic status audit, password change requiring current credential and CSRF with all account sessions revoked. Accepted orders remain operator-controlled. No password recovery or email verification. CI pending.
+
+Blank-start changed an old test contract: empty section lists are intentionally valid, unknown and duplicate values still fail. Added source inspector HTTP authorization/path boundary regression checks and scoped pending-status browser assertion. Reverify CI.

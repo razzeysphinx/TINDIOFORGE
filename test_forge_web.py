@@ -52,6 +52,15 @@ class WebTests(unittest.TestCase):
         saved=request("/projects/save",{"brief":brief},token)
         self.assertEqual(request("/projects",token=token)[0]["id"],saved["id"])
         self.assertIn("Coffee",request("/preview",brief,token)["html"])
+        self.assertIn("index.html",[row["path"] for row in request("/source/list",brief,token)])
+        self.assertIn("Coffee",request("/source/read",{"brief":brief,"path":"index.html"},token)["content"])
+        for path in ("../forge_web.py","requests.db"):
+            with self.assertRaises(HTTPError) as error:
+                request("/source/read",{"brief":brief,"path":path},token)
+            self.assertEqual(error.exception.code,404)
+        with self.assertRaises(HTTPError) as error:
+            request("/source/list",brief)
+        self.assertEqual(error.exception.code,403)
         import base64,io,zipfile
         with zipfile.ZipFile(io.BytesIO(base64.b64decode(request("/generate",brief,token)["zip"]))) as archive:
             self.assertIn("server.py",archive.namelist())

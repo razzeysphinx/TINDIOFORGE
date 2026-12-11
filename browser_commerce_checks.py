@@ -51,7 +51,7 @@ def main():
             customer.get_by_role("button",name="Submit cart request").click()
             expect(customer.get_by_text("PHP 1597.00",exact=False)).to_be_visible()
             customer.goto(customer_base+"/account")
-            expect(customer.locator("article p").get_by_text("pending",exact=False)).to_be_visible()
+            expect(customer.locator("article p")).to_contain_text("pending")
             operator.goto(operator_base)
             operator.get_by_label("Operator password").fill("fixture-operator-123")
             with operator.expect_response(lambda r:r.url==operator_base+"/login") as signed_in:
