@@ -164,3 +164,5 @@ Optional React-client export adds a real bundled React search and reactive cart 
 Cargo public package dependency edges now resolved against unique lockfile identities and included in SBOM; ambiguous/missing/non-public targets remain unresolved. Workspace root/feature activation still not modeled. React catalog search remains within main landmark, native no-JavaScript cart fallback now tested. CI pending.
 
 Added reversible owner-scoped project archive/restore with optimistic revision invalidation, retained data/history/assets and archived-project dashboard. Archived projects reject stale or current save/duplicate until restored. CI pending.
+
+Operator inbox now shows actual status counts, filters requests/carts by status, and limits each rendered inbox list to 50 entries per page. Contacts and inventory still load in full; this is not production-scale query pagination. Variant stock change audit captures successful allocations, releases and manual adjustments in the same transaction, with recent history in operator UI; no retroactive history fabricated. Added browser archive/restore, status filter and stock audit checks. CI pending.

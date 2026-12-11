@@ -16,18 +16,25 @@ class CommerceTests(unittest.TestCase):
             second=submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"1","qty-blue":"1"})
             self.assertEqual(first["total_minor"],159700)
             self.assertEqual(len(customers(db,config)),1)
+            from forge_commerce import stock_history
             transition(db,config,first["id"],"accepted")
+            self.assertEqual(stock_history(db,config,"red")[0]["reason"],"allocated")
             self.assertEqual(stock(db,config),{"blue":0,"red":1})
             with self.assertRaises(ValueError):
                 transition(db,config,second["id"],"accepted")
             self.assertEqual(stock(db,config),{"blue":0,"red":1})
+            self.assertEqual(len(stock_history(db,config,"red")),1)
             transition(db,config,first["id"],"cancelled")
+            self.assertEqual(stock_history(db,config,"red")[0]["reason"],"released")
             self.assertEqual(stock(db,config),{"blue":1,"red":3})
             with self.assertRaises(ValueError):
                 transition(db,config,first["id"],"cancelled")
             transition(db,config,second["id"],"accepted")
             transition(db,config,second["id"],"fulfilled")
             self.assertEqual([e["status"] for e in history(db,config,second["id"])],["accepted","fulfilled"])
+            stock(db,config,"red",7)
+            self.assertEqual([e["reason"] for e in stock_history(db,config,"red")],["manual","allocated","released","allocated"])
+            self.assertEqual(stock_history(db,config,"red")[0]["current"],7)
             with self.assertRaises(ValueError):
                 submit(db,config,{"name":"Customer","email":"test@example.invalid","qty-red":"1","price":"1"})
         with self.assertRaises(ValueError):

@@ -43,6 +43,13 @@ class OperatorTests(unittest.TestCase):
                 self.assertIn("Request #1",body)
                 self.assertIn("&lt;script&gt;",body)
                 self.assertNotIn("<script>",body)
+                with client.open(base+"/?status=accepted") as response:
+                    self.assertNotIn("Request #1",response.read().decode())
+                with client.open(base+"/?status=pending") as response:
+                    self.assertIn("Request #1",response.read().decode())
+                with self.assertRaises(HTTPError) as e:
+                    client.open(base+"/?status=bad")
+                self.assertEqual(e.exception.code,400)
                 csrf=re.search(r'name="csrf" value="([^"]+)"',body)[1]
                 with self.assertRaises(HTTPError) as e:
                     post("/status",{"id":1,"status":"accepted","csrf":"bad"})

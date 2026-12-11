@@ -5,7 +5,8 @@ from collections import deque
 from html import escape
 from http.cookies import SimpleCookie,CookieError
 from http.server import HTTPServer,BaseHTTPRequestHandler
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs,urlsplit
+from collections import Counter
 
 COOKIE="forge_operator"
 def page(title,body):
@@ -61,16 +62,36 @@ def handler(root,api,password):
         def do_GET(self):
             if not self.valid_host():
                 return self.reply(403)
-            if self.path!="/":
+            path=urlsplit(self.path)
+            if path.path!="/":
                 return self.reply(404)
             _,session=self.session()
             if not session:
                 return self.login_page()
+            try:
+                query=parse_qs(path.query,max_num_fields=2,strict_parsing=True)
+                if set(query)-{"status","page"} or any(len(v)!=1 for v in query.values()):
+                    raise ValueError()
+                state_filter=query.get("status",["all"])[0]
+                page_index=int(query.get("page",["1"])[0])
+                if state_filter not in ("all","pending","accepted","declined","cancelled","fulfilled") or not 1<=page_index<=100000:
+                    raise ValueError()
+            except ValueError:
+                return self.reply(400,page("Invalid filter",'<a href="/">Return to inbox</a>'))
             csrf=hidden("csrf",session[1])
             body='<form action="/logout" method="post">'+csrf+'<button>Sign out</button></form><p>Requests require manual review. No payment or customer notification is sent.</p>'
             settings=api.project_settings()
-            body+='<section><h2>Request inbox</h2>'
-            for r in reversed(api.list_requests(db)):
+            requests=list(reversed(api.list_requests(db)))
+            brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
+            config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
+            carts=commerce.orders(db,config) if config else []
+            counts=Counter(r["status"] for r in requests+carts)
+            body+='<section><h2>Order and request overview</h2><p>Recorded requests, not revenue or confirmed payments.</p><ul>'+"".join('<li>'+state+': '+str(counts[state])+'</li>' for state in ("pending","accepted","declined","cancelled","fulfilled"))+'</ul><form method="get" action="/"><label>Filter request and cart status <select name="status">'+"".join('<option'+(" selected" if state==state_filter else "")+'>'+state+'</option>' for state in ("all","pending","accepted","declined","cancelled","fulfilled"))+'</select></label><button>Apply status filter</button></form></section>'
+            filtered_requests=[r for r in requests if state_filter=="all" or r["status"]==state_filter]
+            filtered_carts=[r for r in carts if state_filter=="all" or r["status"]==state_filter]
+            offset=(page_index-1)*50
+            body+='<section><h2>Request inbox</h2><p>'+str(len(filtered_requests))+' matching requests</p>'
+            for r in filtered_requests[offset:offset+50]:
                 item=escape(r["item"]);name=escape(r["name"]);state=r["status"]
                 body+='<article><h3>Request #'+str(r["id"])+' — '+item+'</h3><p>'+name+' · '+escape(state)+'</p><dl>'
                 for k,v in r["details"].items():
@@ -97,11 +118,9 @@ def handler(root,api,password):
                         continue
                     body+='<form action="/stock" method="post">'+csrf+hidden("item",item)+'<label>'+escape(item)+' available quantity <input type="number" name="quantity" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust '+escape(item)+'</button></form>'
                 body+="</section>"
-            brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
-            config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
             if config:
-                body+='<section><h2>Cart orders</h2>'
-                for order in commerce.orders(db,config):
+                body+='<section><h2>Cart orders</h2><p>'+str(len(filtered_carts))+' matching carts</p>'
+                for order in filtered_carts[offset:offset+50]:
                     body+='<article><h3>Cart #'+str(order["id"])+'</h3><p>'+escape(order["name"]+" — "+order["email"]+" — "+order["status"])+'</p><ul>'
                     for line in order["lines"]:
                         body+='<li>'+escape(line["item"]+" — "+line["label"]+" × "+str(line["quantity"])+" — "+commerce.money(line["price_minor"]*line["quantity"],order["currency"]))+'</li>'
@@ -113,10 +132,19 @@ def handler(root,api,password):
                 body+='</section><section><h2>Variant inventory</h2>'
                 for sku,qty in commerce.stock(db,config).items():
                     body+='<form action="/cart-stock" method="post">'+csrf+hidden("sku",sku)+'<label>'+escape(sku)+' available quantity <input name="quantity" type="number" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust variant '+escape(sku)+'</button></form>'
+                    events=commerce.stock_history(db,config,sku)
+                    if events:
+                        body+='<details><summary>Stock history — '+escape(sku)+'</summary><ul>'+"".join('<li>'+escape(str(e["previous"])+" → "+str(e["current"])+" · "+e["reason"]+(" · Cart #"+str(e["order_id"]) if e["order_id"] is not None else "")+" · "+e["created_at"])+'</li>' for e in events)+'</ul></details>'
                 body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities. Keep notes relevant to order administration; do not include sensitive information.</p>'
                 for c in commerce.customers(db,config):
                     body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form></article>'
                 body+='</section>'
+            body+='<nav aria-label="Order pages"><p>Page '+str(page_index)+'</p>'
+            if page_index>1:
+                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index-1)+'">Previous page</a> '
+            if max(len(filtered_requests),len(filtered_carts))>offset+50 and page_index<100000:
+                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index+1)+'">Next page</a>'
+            body+='</nav>'
             self.reply(200,page("Business operator",body))
         def do_POST(self):
             try:

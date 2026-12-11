@@ -33,6 +33,7 @@ def render(config):
     return '<section><h2>Request a cart order</h2><p><a href="/account">Sign in or create a local account</a> to track new orders, or continue as a guest.</p><form action="/cart" method="post"><label>Name <input name="name" maxlength="100" required></label><label>Contact email <input name="email" type="email" maxlength="254" required></label><p>Contact details are stored locally for order administration. No marketing opt-in or payment is collected.</p>'+"".join(rows)+'<button>Submit cart request</button></form><p>Prices are estimates for the requested items. No payment, shipping, tax or confirmed order. Stock is allocated only after operator acceptance.</p></section>'
 def schema(conn,config):
     conn.execute("CREATE TABLE IF NOT EXISTS cart_stock(sku TEXT PRIMARY KEY,quantity INTEGER NOT NULL CHECK(quantity>=0))")
+    conn.execute("CREATE TABLE IF NOT EXISTS cart_stock_event(id INTEGER PRIMARY KEY,sku TEXT NOT NULL,previous INTEGER NOT NULL,current INTEGER NOT NULL,reason TEXT NOT NULL,order_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -106,7 +107,10 @@ def stock(db,config,sku=None,quantity=None):
         if sku is not None:
             if sku not in allowed or type(quantity) is not int or not 0<=quantity<=1000000:
                 raise ValueError("Invalid variant inventory")
-            conn.execute("UPDATE cart_stock SET quantity=? WHERE sku=?",(quantity,sku))
+            previous=conn.execute("SELECT quantity FROM cart_stock WHERE sku=?",(sku,)).fetchone()[0]
+            if previous!=quantity:
+                conn.execute("UPDATE cart_stock SET quantity=? WHERE sku=?",(quantity,sku))
+                conn.execute("INSERT INTO cart_stock_event(sku,previous,current,reason) VALUES (?,?,?,'manual')",(sku,previous,quantity))
         return {k:v for k,v in conn.execute("SELECT sku,quantity FROM cart_stock ORDER BY sku") if k in allowed}
 def transition(db,config,order,status):
     with sqlite3.connect(db) as conn:
@@ -122,10 +126,14 @@ def transition(db,config,order,status):
             for line in lines:
                 if line["sku"] not in allowed or conn.execute("UPDATE cart_stock SET quantity=quantity-? WHERE sku=? AND quantity>=?",(line["quantity"],line["sku"],line["quantity"])).rowcount!=1:
                     raise ValueError("Insufficient variant stock; no allocation applied")
+                current=conn.execute("SELECT quantity FROM cart_stock WHERE sku=?",(line["sku"],)).fetchone()[0]
+                conn.execute("INSERT INTO cart_stock_event(sku,previous,current,reason,order_id) VALUES (?,?,?,'allocated',?)",(line["sku"],current+line["quantity"],current,order))
         elif status=="cancelled" and previous=="accepted":
             for line in lines:
                 if conn.execute("UPDATE cart_stock SET quantity=quantity+? WHERE sku=?",(line["quantity"],line["sku"])).rowcount!=1:
                     raise ValueError("Missing original stock allocation")
+                current=conn.execute("SELECT quantity FROM cart_stock WHERE sku=?",(line["sku"],)).fetchone()[0]
+                conn.execute("INSERT INTO cart_stock_event(sku,previous,current,reason,order_id) VALUES (?,?,?,'released',?)",(line["sku"],current-line["quantity"],current,order))
         conn.execute("UPDATE cart_order SET status=? WHERE id=?",(status,order))
         conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,?,?)",(order,previous,status))
 def history(db,config,order):
@@ -145,3 +153,11 @@ def cancel_pending_owned(db,account_id,order_id):
         if conn.execute("UPDATE cart_order SET status='cancelled' WHERE id=? AND account_id=? AND status='pending'",(order_id,account_id)).rowcount!=1:
             raise ValueError("Order unavailable")
         conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,'pending','cancelled')",(order_id,))
+
+def stock_history(db,config,sku,limit=20):
+    if sku not in {v["sku"] for v in config["variants"]} or type(limit) is not int or not 1<=limit<=100:
+        raise ValueError("Invalid stock history request")
+    with sqlite3.connect(db) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        return [dict(previous=p,current=c,reason=r,order_id=o,created_at=t) for p,c,r,o,t in conn.execute("SELECT previous,current,reason,order_id,created_at FROM cart_stock_event WHERE sku=? ORDER BY id DESC LIMIT ?",(sku,limit))]
