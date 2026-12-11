@@ -13,3 +13,7 @@ jobs:
       - run: .venv/bin/python browser_checks.py
       - run: .venv/bin/python browser_export_checks.py
       - run: .venv/bin/python browser_motion_checks.py
+      - run: npm install --ignore-scripts --no-audit --no-fund --prefix .qa axe-core@4.14.1
+      - run: .venv/bin/python browser_a11y_checks.py
+        env:
+          FORGE_AXE_PATH: .qa/node_modules/axe-core/axe.min.js

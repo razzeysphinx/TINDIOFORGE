@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
@@ -129,8 +129,8 @@ function applyContent(content){el("content-information").value=content?.informat
 let projectEffect=null;
 let motionCatalog=[];
 let lastMotion=null;
-async function loadMotion(){motionCatalog=await api("/motion");el("motion-effect").replaceChildren(...motionCatalog.map(row=>new Option(row.name,row.id)));}
-function motionConfig(){const form=el("motion-playground"),data=Object.fromEntries(new FormData(form));return {effect:data.effect,color:data.color,duration:Number(data.duration),intensity:Number(data.intensity),reduced:form.elements.namedItem("reduced").checked};}
+async function loadMotion(){motionCatalog=await api("/motion");el("motion-effect").replaceChildren(...motionCatalog.map(row=>new Option(row.name,row.id)));motionControls();}
+function motionConfig(){const form=el("motion-playground"),data=Object.fromEntries(new FormData(form));return {effect:data.effect,color:data.color,duration:Number(data.duration),intensity:Number(data.intensity??form.elements.namedItem("intensity").value),reduced:form.elements.namedItem("reduced").checked};}
 function applyEffect(config){projectEffect=config||null;el("active-effect").textContent=projectEffect?"Project effect: "+projectEffect.effect:"No project effect selected";}
 bind("motion-playground",async()=>{lastMotion=await api("/motion/preview",motionConfig());el("motion-frame").srcdoc=lastMotion.html;el("motion-source").textContent=lastMotion.markup+"\n\n"+lastMotion.css;el("motion-description").textContent=motionCatalog.find(r=>r.id===lastMotion.config.effect)?.description||"";});
 el("motion-apply").addEventListener("click",async()=>{try{const result=await api("/motion/preview",motionConfig());applyEffect(result.config);message("Effect applied to project");}catch(err){message(err.message);}});
@@ -165,3 +165,6 @@ function businessBrief(){const capacity=el("slot-capacity").value;const stock={}
 function applyBusiness(settings){el("slot-capacity").value=settings?.slot_capacity??"";el("stock-config").value=Object.entries(settings?.stock||{}).map(([k,v])=>k+" | "+v).join("\n");}
 
 el("seed-references").addEventListener("click",async()=>{try{const rows=await api("/seed/references",{});await search();message(rows.length+" curated references registered or already present; approvals unchanged");}catch(err){message(err.message);}});
+
+function motionControls(){const row=motionCatalog.find(r=>r.id===el("motion-effect").value);const field=el("motion-playground").elements.namedItem("intensity");field.disabled=row?.intensity_adjustable===false;el("motion-description").textContent=row?.description||"";}
+el("motion-effect").addEventListener("change",motionControls);
