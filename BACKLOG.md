@@ -158,3 +158,5 @@ Added persistent non-reused customer account IDs (including legacy closure) and 
 
 ## Current priorities
 Visual secondary-page editor, expanded first-party catalog and local account data download/closure are implemented. Cargo public lockfile coverage implemented, but full graph validation remains open. Continue interactive client framework export, additional audited resources, freeform/arbitrary nesting, operator retention/erasure review, additional ecosystems, advanced motion and comprehensive accessibility/security/load testing. No paid integrations or production deployment.
+
+Optional React-client export adds a real bundled React search and reactive cart estimate to the independently runnable site with native forms and server-authoritative totals. Official React and esbuild versions pinned; esbuild MIT notice inspected. No hydration/full SPA, no automatic installation inside Forge. Browser build and interaction tests pending.

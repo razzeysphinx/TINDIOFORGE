@@ -149,6 +149,8 @@ class Handler(BaseHTTPRequestHandler):
         paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
         if (ROOT/"forge-site-motion.js").is_file():
             paths["/forge-site-motion.js"]=("forge-site-motion.js","text/javascript")
+        if (ROOT/"forge-react-client.js").is_file():
+            paths["/forge-react-client.js"]=("forge-react-client.js","text/javascript")
         brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
         for page in brief.get("pages",[]):
             slug=page.get("slug","")

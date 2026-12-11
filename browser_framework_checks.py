@@ -9,10 +9,10 @@ from forge_framework import adapt
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
-        for target in ("react","vue","tailwind","next"):
+        for target in ("react","vue","tailwind","next","react-client"):
             folder=Path(tmp)/target
             folder.mkdir()
-            is_cart=target=="vue"
+            is_cart=target in ("vue","react-client")
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
             files=adapt(generate("Cafe","retail" if is_cart else "restaurant","Local coffee",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config),target)
             for name,content in files.items():
@@ -51,6 +51,13 @@ def main():
                 page.get_by_role("link",name="Team",exact=True).click()
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
+                if target=="react-client":
+                    expect(page.get_by_role("heading",name="Find a catalog item")).to_be_visible()
+                    page.get_by_label("Search catalog").fill("nothing")
+                    expect(page.get_by_text("0 matching items",exact=True)).to_be_visible()
+                    page.get_by_label("Search catalog").fill("Coffee")
+                    expect(page.get_by_text("1 matching items",exact=True)).to_be_visible()
+                    assert (output/"forge-react-client.js").is_file()
                 if is_cart:
                     page.get_by_role("link",name="Sign in or create a local account").click()
                     expect(page.get_by_role("heading",name="Customer account")).to_be_visible()
@@ -66,6 +73,8 @@ def main():
                     page.get_by_label("Name",exact=True).fill("Fixture")
                     page.get_by_label("Contact email").fill("fixture@example.invalid")
                     page.locator('[name="qty-red"]').fill("2")
+                    if target=="react-client":
+                        expect(page.get_by_role("region",name="Interactive cart estimate").get_by_role("status")).to_have_text("PHP 998.00")
                     page.get_by_role("button",name="Submit cart request").click()
                     expect(page.get_by_text("PHP 998.00",exact=False)).to_be_visible()
                     page.goto(base+"/account")

@@ -44,3 +44,5 @@ Customer and operator HTML responses use Referrer-Policy: same-origin so legitim
 Customer account data downloads require authenticated account identity and no-store responses; only account-owned requests and their status history are included. Account closure requires password, CSRF, same-origin and explicit confirmation; rejects pending/accepted orders, revokes sessions and detaches terminal requests. Operator contact/order records and backups remain subject to separate retention review; closure is not full data deletion.
 
 Customer account ID allocation uses an append-only SQLite counter; closed identities are never reassigned after migration. Sessions also check persisted credential salt on authenticated requests, invalidating other local processes after password changes. No remote multi-tenant identity guarantees.
+
+React client bundle is built only from first-party JSX and validated public item/variant data, with no secrets, external requests or arbitrary scripts. A fixed local route serves only the named bundle. No trusted business action is performed client-side; native submission and server validation remain required.
