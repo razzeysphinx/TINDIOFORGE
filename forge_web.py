@@ -157,6 +157,14 @@ def handler(service):
                 return inventory.scan(self.token(),data["resource_id"],data["sha"])
             if path.path=="/vulnerabilities/scan":
                 return vulnerabilities.scan(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/vulnerabilities/start":
+                return vulnerabilities.start(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/vulnerabilities/step":
+                return vulnerabilities.step(self.token(),data["id"])
+            if path.path=="/vulnerabilities/status":
+                return vulnerabilities.status(self.token(),data["id"])
+            if path.path=="/vulnerabilities/cancel":
+                return vulnerabilities.cancel(self.token(),data["id"])
             if path.path=="/vulnerabilities/get":
                 return vulnerabilities.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/lockfile":

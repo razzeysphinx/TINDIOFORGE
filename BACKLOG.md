@@ -75,3 +75,5 @@ Expanded first-party library to 12 configurable components and six layouts; stat
 Added explicit account-owned local PNG media storage (20 assets per account), bounded decoding, metadata stripping, rights attestation, image reveal/comparison/accordion/pair effects integrated into saved projects and independent exports. No external image uploads or arbitrary executable imports. Full Canvas Lab effect embedding and asset deletion/migration remain outstanding. CI pending.
 
 Media follow-up: invalid PNG compression returns validation error; explicit deletion for unused account assets, with saved/history references protected. Browser independently serves extracted media-bearing export under actual CSP. Added real public pinned npm v3 lockfile/SBOM CI fixture (MDN express tutorial, 52c8a3d). No source install. CI pending.
+
+Added resumable advisory scan jobs up to 2,000 exact versions, 100 per explicit step, cancellation and atomic report publication with inventory fingerprints; failed requests retain cursor and prior completed report. Public repository identity checks now precede live inventory/import and OSV calls. No auto-running external scans. CI pending.

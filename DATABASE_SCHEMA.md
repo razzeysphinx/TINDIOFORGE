@@ -19,3 +19,5 @@ Back up with forge_backup.py. Recovery uses a separate database file, not an ove
 - vulnerability_report: pinned resource version, exact-declaration OSV report and checked timestamp.
 
 - media_asset: owner, immutable normalized PNG bytes, digest, dimensions, name and alternative text; project briefs reference account-owned asset IDs.
+
+- advisory_scan: pinned resource, initiating admin, immutable inventory snapshot, exact version list, partial results and resumable status.

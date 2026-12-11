@@ -5,7 +5,7 @@ import re
 from html import escape
 from html.parser import HTMLParser
 from urllib.parse import quote
-from forge_discover import fetch
+from forge_discover import fetch,require_public
 
 LICENSES={"MIT","BSD-2-Clause","BSD-3-Clause","Apache-2.0","CC0-1.0"}
 TAGS={"article","aside","section","div","span","p","h1","h2","h3","h4","h5","h6","ul","ol","li","strong","em","small","blockquote","code","pre","hr","br","button","nav","header","footer","figure","figcaption"}
@@ -94,6 +94,8 @@ class Upstream:
         name,license_id=row
         if any(p in (".","..") for p in name.split("/")):
             raise ValueError("Invalid repository")
+        if reader is fetch:
+            require_public(name)
         prefix="/repos/"+name
         license_data=reader(prefix+"/license?ref="+sha)
         if (license_data.get("license") or {}).get("spdx_id")!=license_id:

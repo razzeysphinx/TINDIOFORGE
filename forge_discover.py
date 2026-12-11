@@ -40,6 +40,12 @@ def fetch(path):
             raise RateLimited(retry) from error
         raise
 
+def require_public(name,reader=fetch):
+    meta=reader("/repos/"+name)
+    if meta.get("private") is not False or str(meta.get("full_name","")).lower()!=name.lower():
+        raise PermissionError("Public repository identity verification failed")
+    return meta
+
 def discover(service, token, name, category, reader=fetch):
     _,role=service.auth.identity(token)
     if role!="admin":

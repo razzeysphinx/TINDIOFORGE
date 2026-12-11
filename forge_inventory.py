@@ -1,7 +1,7 @@
 """Pinned dependency declaration inventory, not a vulnerability scanner."""
 import json
 from urllib.error import HTTPError
-from forge_discover import fetch
+from forge_discover import fetch,require_public
 from forge_upstream import decode_file
 from forge_lockfiles import parse_npm,sbom
 
@@ -21,6 +21,8 @@ class Inventory:
         if not row:
             raise LookupError("Unknown resource version")
         name=row[0]
+        if reader is fetch:
+            require_public(name)
         result={"manifests":{},"note":"Declared dependencies only; no execution, resolution or vulnerability assessment"}
         for path in ("package.json","requirements.txt"):
             try:
@@ -60,6 +62,8 @@ class Inventory:
         old=self.get(token,resource_id,sha)
         if old["status"]!="scanned":
             raise ValueError("Read dependency declarations first")
+        if reader is fetch:
+            require_public(row[0])
         data=reader("/repos/"+row[0]+"/contents/package-lock.json?ref="+sha)
         if data.get("path")!="package-lock.json":
             raise ValueError("Lockfile path mismatch")

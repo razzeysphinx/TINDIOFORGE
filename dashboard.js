@@ -197,3 +197,9 @@ el("logout").addEventListener("click",()=>{mediaRows=[];el("media-upload").reset
 
 bind("media-delete",async()=>{const id=Number(el("media-delete-id").value);if(projectMedia?.asset_ids.includes(id))throw Error("Remove the image from the current draft first");await api("/media/remove",{id});el("media-delete").reset();await loadMedia();message("Unused image deleted");});
 el("logout").addEventListener("click",()=>{el("media-delete").reset();el("media-delete-id").replaceChildren();});
+
+el("vulnerability-start").addEventListener("click",async()=>{try{const form=el("inventory");if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form));data.resource_id=Number(data.resource_id);const result=await api("/vulnerabilities/start",data);el("advisory-job").elements.namedItem("id").value=result.id;el("vulnerability-results").textContent=JSON.stringify(result,null,2);}catch(err){message(err.message);}});
+async function advisoryAction(path){try{const form=el("advisory-job");if(!form.reportValidity())return;const id=Number(form.elements.namedItem("id").value);el("vulnerability-results").textContent=JSON.stringify(await api(path,{id}),null,2);}catch(err){message(err.message);}}
+bind("advisory-job",()=>advisoryAction("/vulnerabilities/step"));
+el("advisory-status").addEventListener("click",()=>advisoryAction("/vulnerabilities/status"));
+el("advisory-cancel").addEventListener("click",()=>advisoryAction("/vulnerabilities/cancel"));
