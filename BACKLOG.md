@@ -16,3 +16,5 @@ Approval-gated original static component samples added. Actual upstream componen
 All three CI pipelines passed on 78f0132. Basic section ordering and visibility controls implemented; browser regression coverage for these controls pending. Actual upstream rendering, live discovery, comprehensive accessibility and acceptance audit remain outstanding.
 
 Added independent exported-site HTTP acceptance tests for restaurant, clinic and retail, configurable local export port, browser section visibility/reorder regression, and logout history clearing. Tests await CI. These exercise request intake, not full booking or commerce.
+
+Commit 2e68867 passed registry, browser and Docker CI. Added opt-in live GitHub discovery workflow and semantic accessibility checks. Full accessibility conformance and actual upstream rendering remain unverified.
