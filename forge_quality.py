@@ -1,6 +1,7 @@
 """Deterministic static website checks. Browser and manual WCAG checks are separate."""
 from html.parser import HTMLParser
 from forge_media import clean_png
+from forge_site_motion import SCRIPT,runtime
 import zlib
 
 class Inspect(HTMLParser):
@@ -8,6 +9,7 @@ class Inspect(HTMLParser):
         super().__init__()
         self.allowed={"style.css","/request"}|set(allowed or [])
         self.tags=[]
+        self.script_count=0
         self.ids=[]
         self.controls=[]
         self.labels=0
@@ -29,7 +31,10 @@ class Inspect(HTMLParser):
             self.controls.append(bool(self.labels or attrs.get("aria-label")))
         if tag=="form":
             self.form_actions.append(attrs.get("action",""))
-        if tag in {"script","iframe","object","embed","svg","base"} or any(k.startswith("on") for k in attrs):
+        approved_script=tag=="script" and attrs=={"src":SCRIPT,"defer":None} and SCRIPT in self.allowed and self.script_count==0
+        if tag=="script":
+            self.script_count+=1
+        if (tag in {"script","iframe","object","embed","svg","base"} and not approved_script) or any(k.startswith("on") for k in attrs):
             self.unsafe.append(tag)
         if tag=="img":
             self.image_alts.append(bool(attrs.get("alt","").strip()))
@@ -47,7 +52,10 @@ class Inspect(HTMLParser):
             self.labels=max(0,self.labels-1)
 
 def audit_page(files,name):
-    parser=Inspect([n for n in files if n.endswith('.html')])
+    allowed=[n for n in files if n.endswith(".html")]
+    if files.get(SCRIPT)==runtime():
+        allowed.append(SCRIPT)
+    parser=Inspect(allowed)
     parser.feed(files[name])
     css=files["style.css"]
     checks=[

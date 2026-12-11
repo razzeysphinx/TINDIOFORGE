@@ -130,7 +130,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(body)))
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
     def valid_host(self):
@@ -139,6 +139,8 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
         paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
+        if (ROOT/"forge-site-motion.js").is_file():
+            paths["/forge-site-motion.js"]=("forge-site-motion.js","text/javascript")
         brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
         for page in brief.get("pages",[]):
             slug=page.get("slug","")

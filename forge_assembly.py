@@ -8,15 +8,17 @@ from forge_upstream import Upstream
 from forge_quality import audit
 from forge_manifest import finalize
 from forge_media import Media
+from forge_site_motion import render as render_lab,runtime,SCRIPT,TAG
 
 def assemble(service,token,brief):
     service.auth.identity(token)
     data=dict(brief)
     ids=data.pop("fragment_ids",[])
     media=data.pop("media",None)
+    lab=data.pop("canvas_motion",None)
     if not isinstance(ids,list) or len(ids)>5 or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):
         raise ValueError("Invalid component selection")
-    if not ids and media is None:
+    if not ids and media is None and lab is None:
         return generate(**data)
     upstream=Upstream(service)
     attribution=[]
@@ -35,7 +37,16 @@ def assemble(service,token,brief):
     if media is not None:
         markup,media_css,metadata=Media(service).render(token,media)
         blocks["media"]=markup
+    lab_meta=None
+    if lab is not None:
+        markup,css,lab_meta=render_lab(Media(service),token,lab)
+        blocks["canvas-motion"]=markup
+        media_css+=css
     result=build_with_extras(data,blocks,media_css)
+    if lab_meta is not None:
+        result[SCRIPT]=runtime()
+        result["index.html"]=result["index.html"].replace("</body>",TAG+"</body>")
+        result["CANVAS_MOTION.json"]=json.dumps(lab_meta,indent=2,ensure_ascii=False)
     result.update(license_files)
     if metadata is not None:
         result["MEDIA.json"]=json.dumps(metadata,indent=2,ensure_ascii=False)

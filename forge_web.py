@@ -32,6 +32,7 @@ from forge_motion import catalog as motion_catalog,preview as motion_preview
 from forge_components import catalog as component_catalog,preview as component_preview
 from forge_seed import seed
 from forge_pages import preview_navigation
+from forge_site_motion import TAG as CANVAS_SCRIPT_TAG
 from forge_media import Media
 import time
 
@@ -211,7 +212,7 @@ def handler(service):
                 page=assemble(service,self.token(),data)
                 if not isinstance(selected,str) or not selected.endswith(".html") or selected not in page:
                     raise ValueError("Unknown project preview page")
-                return {"html":preview_navigation(page[selected]).replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
+                return {"html":preview_navigation(page[selected]).replace(CANVAS_SCRIPT_TAG,"").replace('<link rel="stylesheet" href="style.css">',"<style>"+page["style.css"]+"</style>")}
             if path.path=="/collections/add":
                 collections.add(self.token(),**data)
                 return {"ok":True}

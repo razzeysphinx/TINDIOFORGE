@@ -112,9 +112,11 @@ class Media:
         if self.db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project'").fetchone():
             rows=self.db.execute("SELECT brief FROM project WHERE owner=? UNION ALL SELECT h.brief FROM project_history h JOIN project p ON p.id=h.project_id WHERE p.owner=?",(owner,owner))
             for raw, in rows:
-                config=json.loads(raw).get("media")
-                if isinstance(config,dict) and i in config.get("asset_ids",[]):
-                    raise ValueError("Asset referenced by saved project or history")
+                brief=json.loads(raw)
+                for key in ("media","canvas_motion"):
+                    config=brief.get(key)
+                    if isinstance(config,dict) and i in config.get("asset_ids",[]):
+                        raise ValueError("Asset referenced by saved project or history")
         with self.db:
             self.db.execute("DELETE FROM media_asset WHERE owner=? AND id=?",(owner,i))
         return {"ok":True}
