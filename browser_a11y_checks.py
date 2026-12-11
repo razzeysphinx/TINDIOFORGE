@@ -69,6 +69,9 @@ def main():
                 page.get_by_role("button",name="Sign in").click()
                 expect(page.locator("#workspace")).to_be_visible()
                 expect(page.locator("#motion-effect option")).to_have_count(10)
+                expect(page.locator("#catalog-empty")).to_be_visible()
+                expect(page.locator("#catalog-table")).to_be_hidden()
+                expect(page.get_by_role("group",name="Preview viewport")).to_be_visible()
                 errors.extend(audit(page,script,"workspace-"+str(width)))
                 page.close()
         finally:

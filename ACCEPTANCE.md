@@ -25,7 +25,7 @@
 | 19 | Detect upstream update | Real distinct MDN current commit discovered |
 | 20 | Preserve approved version | Older approved/active pin remained selected while update quarantined |
 
-All three initial businesses passed end-to-end request intake/acceptance. Automated axe found zero violations in the tested generated-site and dashboard cases; two incomplete workspace rules per viewport require human assessment. No formal WCAG conformance, exhaustive dependency audit, production authorization/security review, load testing or real payment/booking deployment is asserted. Expanded Canvas effects export independently; do not equate them with complete production WebGL/video/3D adapters.
+All three initial businesses passed end-to-end request intake/acceptance. Expanded automated axe run 48788352446 found zero violations in 16 generated-site and dashboard cases; two incomplete workspace rules per viewport prompted semantic viewport-group and empty-table corrections. Manual assessment remains required; verify follow-up CI. No formal WCAG conformance, exhaustive dependency audit, production authorization/security review, load testing or real payment/booking deployment is asserted. Expanded Canvas effects export independently; do not equate them with complete production WebGL/video/3D adapters.
 
 ## Historical checkpoints
 Baseline 5a10785: registry CI 48727162530, browser 48727162478, Docker 48727162604 passed.

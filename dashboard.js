@@ -11,7 +11,7 @@ async function api(path,data){
 }
 function bind(id,fn){el(id).addEventListener("submit",async e=>{e.preventDefault();try{await fn(Object.fromEntries(new FormData(e.target)));}catch(err){message(err.message);}});}
 async function search(q=""){
- const rows=await api("/catalog?q="+encodeURIComponent(q));el("rows").replaceChildren();
+ const rows=await api("/catalog?q="+encodeURIComponent(q));el("rows").replaceChildren();el("catalog-table").hidden=rows.length===0;el("catalog-empty").hidden=rows.length!==0;
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
