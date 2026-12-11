@@ -155,3 +155,6 @@ Fixed mobile disclosure touch target flagged by axe, guarded concurrent visual c
 Cargo.lock v3/v4 support added for public crates.io exact versions, SBOM purls, OSV scopes and stale report fingerprint. Workspace/git/custom registry entries excluded as unresolved. Python 3.11+ required only for Cargo parsing. No dependency graph for Cargo yet. Fixed overly broad commerce browser selector and added actual browser data download/closure. CI pending.
 
 Added persistent non-reused customer account IDs (including legacy closure) and credential-epoch checks for session invalidation across independent local server processes. Live Cargo smoke reads pinned sharkdp/hexyl Cargo.lock and checks exact public crate versions through OSV. No package installation. CI pending.
+
+## Current priorities
+Visual secondary-page editor, expanded first-party catalog and local account data download/closure are implemented. Cargo public lockfile coverage implemented, but full graph validation remains open. Continue interactive client framework export, additional audited resources, freeform/arbitrary nesting, operator retention/erasure review, additional ecosystems, advanced motion and comprehensive accessibility/security/load testing. No paid integrations or production deployment.
