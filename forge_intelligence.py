@@ -23,6 +23,7 @@ ALIASES={
 FEATURES={
  "booking":(("booking","appointment","reservation"),"Manual request intake with configurable availability; no automatic confirmations"),
  "commerce":(("shopping cart","checkout","e-commerce","ecommerce","online store","order"),"Retail cart requests, variant stock allocation and manual fulfillment available when configured; no payment, tax or shipping integration"),
+ "estimate":(("estimate calculator","quote calculator","cost estimator","price estimator"),"Optional quantity estimate application with authored rates and conditional add-on; server calculated, no order or payment"),
  "payment":(("payment","payments","stripe","paypal"),"Not enabled; payments require separate authorization"),
  "reminders":(("reminder","reminders","sms","email notification","notifications"),"Not implemented; no messaging service"),
  "accounts":(("customer account","customer registration","member login"),"Optional local retail customer accounts, order history, password rotation and guarded closure; no email verification or password recovery"),

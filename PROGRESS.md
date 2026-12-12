@@ -173,3 +173,5 @@ d2e5908 all workflows green (Registry 48937552594, Docker 48937552584, Browser 4
 dd170f0 Registry 48938138609 (127 tests), Docker 48938138587 passed; Browser 48938138618 Chromium dashboard passed, final checks pending at observation. Unified builder history pending CI.
 
 c3ff08f fully green Registry 48938707601, Docker 48938707597, Browser 48938707617. Application engine estimate increment pending CI.
+
+a9cea14 Registry 48940599342 passed (130 tests), including standalone native/JSON endpoint. Conditional add-on rule increment pending CI.

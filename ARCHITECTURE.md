@@ -8,3 +8,6 @@ Use a narrow static HTML format first. shadcn registry is a promising future dis
 Discovery uses the fixed GitHub API origin, optional read-only environment token, response caps, no redirects and persisted retry times. Queue tasks are manually stepped and resumable. No automatic external scheduler, AI calls or paid infrastructure.
 ## ADR-004: exports
 Independent projects retain their own request database and notices. Manual operator inbox supports pending/accepted/declined. Accepting an inbox item is not automatic availability, inventory allocation or payment confirmation. Production versions must add domain-specific constraints, privacy and deployment controls.
+
+## ADR-005: declarative application engine
+Version 1 is a bounded quantity-estimate application: validated authored catalog rates, integer minor units, explicit add-on eligibility by item and minimum quantity. Same calculation in the independently exported local Python server; native HTML form and optional React/Vue state use the same endpoint. No user-authored code, evaluation, persistence of estimate requests, external I/O, automatic order or payment. Existing project snapshots hold authored settings. Future application kinds require explicit schemas, capabilities and backend validation, not arbitrary executable expressions.

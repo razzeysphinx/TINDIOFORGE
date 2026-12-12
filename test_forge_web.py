@@ -49,6 +49,14 @@ class WebTests(unittest.TestCase):
         request("/resources",{"name":"owner/repo","category":"ui","sha":"a"*40,"license":"MIT"},token)
         self.assertEqual(len(request("/resources",token=token)),1)
         brief={"name":"Cafe","industry":"restaurant","description":"Local","items":["Coffee"]}
+        from test_forge_application import CONFIG
+        with self.assertRaises(HTTPError) as error:
+            request("/application/validate",{"application":CONFIG,"items":["Coffee"]})
+        self.assertEqual(error.exception.code,403)
+        self.assertEqual(request("/application/validate",{"application":CONFIG,"items":["Coffee"]},token)["addon"]["minimum_quantity"],1)
+        with self.assertRaises(HTTPError) as error:
+            request("/application/validate",{"application":CONFIG,"items":None},token)
+        self.assertEqual(error.exception.code,400)
         from test_forge_site_motion import OBJ_FIXTURE
         model=dict(mode="obj-mesh-viewer",title="Imported geometry",asset_ids=[],intensity=60,progress=50,duration=1200,obj=OBJ_FIXTURE,description="Actual mesh",authorized=True)
         with self.assertRaises(HTTPError) as error:

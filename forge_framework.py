@@ -246,9 +246,11 @@ export async function requestEstimate(form,signal){
 }
 export function estimateMoney(amount,currency){return currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");}
 export function bindEstimate(form,update){
- let pending=null;const invalidate=()=>{pending?.abort();pending=null;update({state:"idle"});};
+ let pending=null;const rule=project.application?.addon,addon=form.elements.namedItem("addon");
+ const conditions=()=>{if(!rule||!addon)return;const item=form.elements.namedItem("item").value,raw=form.elements.namedItem("quantity").value,quantity=/^[1-9][0-9]{0,2}$/.test(raw)?Number(raw):0;const allowed=rule.eligible_items.includes(item)&&quantity>=rule.minimum_quantity&&quantity<=project.application.max_quantity;addon.disabled=!allowed;if(!allowed)addon.checked=false;};
+ const invalidate=()=>{pending?.abort();pending=null;conditions();update({state:"idle"});};
  const submit=async e=>{e.preventDefault();pending?.abort();const controller=new AbortController();pending=controller;update({state:"loading"});try{const result=await requestEstimate(form,controller.signal);if(pending===controller)update({state:"ready",result});}catch(error){if(pending===controller)update({state:"error"});}finally{if(pending===controller)pending=null;}};
- form.addEventListener("submit",submit);form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);form.addEventListener("reset",invalidate);return ()=>{pending?.abort();form.removeEventListener("submit",submit);form.removeEventListener("input",invalidate);form.removeEventListener("change",invalidate);form.removeEventListener("reset",invalidate);};
+ form.addEventListener("submit",submit);form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);const reset=()=>queueMicrotask(invalidate);form.addEventListener("reset",reset);conditions();return ()=>{pending?.abort();pending=null;if(addon)addon.disabled=false;form.removeEventListener("submit",submit);form.removeEventListener("input",invalidate);form.removeEventListener("change",invalidate);form.removeEventListener("reset",reset);};
 }
 export function estimateText(state){return state.state==="ready"?"Estimated total: "+estimateMoney(state.result.total_minor,state.result.currency):state.state==="loading"?"Calculating estimate…":state.state==="error"?"Estimate unavailable; check your selections.":"Calculate to see your estimate."}
 export function money(amount){return project.commerce.currency+' '+Math.floor(amount/100)+'.'+String(amount%100).padStart(2,'0');}
@@ -400,7 +402,7 @@ def adapt(files,target):
         if "request" in project["sections"] and not commerce and profile(project["industry"])["module"] in {"appointment","reservation"}:
             booking={"providers":[{"name":name,"services":row["services"]} for name,row in settings["providers"].items()],
                      "durations":{item:settings["service_minutes"].get(item,settings["slot_minutes"]) for item in project["items"] if settings["service_minutes"].get(item,settings["slot_minutes"]) is not None}}
-        original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce,"booking":booking},ensure_ascii=False)
+        original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce,"booking":booking,"application":project.get("application")},ensure_ascii=False)
         original["framework/client.js" if target=="vue-client" else "framework/client.jsx"]=VUE_CLIENT if target=="vue-client" else REACT_CLIENT
         original["framework/client-helpers.js"]=CLIENT_HELPERS
         original["framework/LICENSE-esbuild.txt"]=Path(__file__).with_name("framework_esbuild_LICENSE.txt").read_text(encoding="utf-8")

@@ -5,6 +5,8 @@ from html import escape
 def normalize(config,items):
     if config is None:
         return None
+    if not isinstance(items,list) or len(items)>100 or any(not isinstance(item,str) or not 1<=len(item.strip())<=200 for item in items):
+        raise ValueError("Invalid application catalog")
     if not isinstance(config,dict) or set(config)!={"version","kind","title","currency","max_quantity","rates","addon"} or type(config["version"]) is not int or config["version"]!=1 or config["kind"]!="quantity-estimate":
         raise ValueError("Invalid application configuration")
     title=config["title"]
@@ -22,9 +24,13 @@ def normalize(config,items):
         result.append(dict(row))
     addon=config["addon"]
     if addon is not None:
-        if not isinstance(addon,dict) or set(addon)!={"label","price_minor"} or not isinstance(addon["label"],str) or not 1<=len(addon["label"].strip())<=100 or type(addon["price_minor"]) is not int or not 0<=addon["price_minor"]<=100000000:
+        if not isinstance(addon,dict) or not {"label","price_minor"}<=set(addon)<={"label","price_minor","minimum_quantity","eligible_items"} or not isinstance(addon["label"],str) or not 1<=len(addon["label"].strip())<=100 or type(addon["price_minor"]) is not int or not 0<=addon["price_minor"]<=100000000:
             raise ValueError("Invalid application add-on")
-        addon=dict(label=addon["label"].strip(),price_minor=addon["price_minor"])
+        minimum=addon.get("minimum_quantity",1)
+        eligible=addon.get("eligible_items",[r["item"] for r in result])
+        if type(minimum) is not int or not 1<=minimum<=config["max_quantity"] or not isinstance(eligible,list) or not 1<=len(eligible)<=20 or any(not isinstance(i,str) or i not in seen for i in eligible) or len(set(eligible))!=len(eligible):
+            raise ValueError("Invalid add-on condition")
+        addon=dict(label=addon["label"].strip(),price_minor=addon["price_minor"],minimum_quantity=minimum,eligible_items=list(eligible))
     return dict(version=1,kind="quantity-estimate",title=title.strip(),currency=config["currency"],max_quantity=config["max_quantity"],rates=result,addon=addon)
 
 def calculate(config,values):
@@ -38,6 +44,8 @@ def calculate(config,values):
     rate=next((r for r in config["rates"] if r["item"]==item),None)
     if rate is None or ("addon" in values and (values["addon"]!="yes" or config["addon"] is None)):
         raise ValueError("Unknown estimate option")
+    if "addon" in values and (quantity<config["addon"]["minimum_quantity"] or item not in config["addon"]["eligible_items"]):
+        raise ValueError("Add-on condition not satisfied")
     extra=config["addon"]["price_minor"] if "addon" in values else 0
     subtotal=quantity*rate["price_minor"]
     return dict(item=item,quantity=quantity,unit_minor=rate["price_minor"],subtotal_minor=subtotal,addon_minor=extra,total_minor=subtotal+extra,currency=config["currency"])
@@ -47,7 +55,10 @@ def money(amount,currency):
 
 def render(config):
     options="".join('<option value="'+escape(r["item"],quote=True)+'">'+escape(r["item"])+'</option>' for r in config["rates"])
-    addon='<label><input type="checkbox" name="addon" value="yes"> '+escape(config["addon"]["label"])+'</label>' if config["addon"] else ""
+    addon=""
+    if config["addon"]:
+        rule=config["addon"]
+        addon='<div data-estimate-addon="true"><label><input type="checkbox" name="addon" value="yes"> '+escape(rule["label"])+'</label><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
     return '<section aria-label="Estimate application"><h2>'+escape(config["title"])+'</h2><form action="/estimate" method="post"><label>Estimate item <select name="item" aria-label="Estimate item" required>'+options+'</select></label><label>Estimate quantity <input type="number" name="quantity" min="1" max="'+str(config["max_quantity"])+'" value="1" required></label>'+addon+'<button type="submit">Calculate estimate</button></form><p>Estimate only. No order, booking, payment or stock reservation is created.</p></section>'
 
 def result_page(result):

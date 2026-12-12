@@ -18,7 +18,7 @@ def main():
             is_cart=(target=="vue" or interactive) and not booking
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
             settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}}} if booking else None
-            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=CONFIG if not booking else None),target)
+            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=dict(CONFIG,addon=dict(CONFIG["addon"],minimum_quantity=2)) if not booking else None),target)
             for name,content in files.items():
                 path=folder/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -56,13 +56,19 @@ def main():
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
                 if not booking:
+                    if interactive:
+                        expect(page.get_by_label("Gift wrap")).to_be_disabled()
                     page.get_by_label("Estimate quantity").fill("3")
                     page.get_by_label("Gift wrap").check()
                     page.get_by_role("button",name="Calculate estimate").click()
                     expect(page.get_by_text("Estimated total: PHP 400.00",exact=True)).to_be_visible()
                     if interactive:
-                        page.get_by_label("Estimate quantity").fill("2")
+                        page.get_by_label("Estimate quantity").fill("1")
                         expect(page.get_by_text("Calculate to see your estimate.",exact=True)).to_be_visible()
+                        expect(page.get_by_label("Gift wrap")).to_be_disabled()
+                        expect(page.get_by_label("Gift wrap")).not_to_be_checked()
+                        page.get_by_role("button",name="Calculate estimate").click()
+                        expect(page.get_by_text("Estimated total: PHP 125.00",exact=True)).to_be_visible()
                     else:
                         page.get_by_role("link",name="Return to website").click()
                 if interactive and not booking:

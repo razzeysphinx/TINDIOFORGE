@@ -291,3 +291,5 @@ Unified builder history: bounded 30-step authored component and layout snapshots
 Dedicated navigation editor: ordered local page metadata draft, live ordered label preview, visibility, apply/discard, server normalization, stale-session/project guards. Does not delete hidden pages or alter body/components; Home fixed first. No arbitrary external links. CI pending.
 
 Application engine v1: optional versioned quantity-estimate configuration, bounded catalog rates and quantity, fixed add-on, deterministic integer minor-unit calculation, native POST and JSON response, React/Vue/Next-client state with cancellation/invalidation, dashboard authoring and validation. No customer storage or orders; no arbitrary logic or framework-native routing yet. CI pending.
+
+Application logic v1: explicit eligible item set and minimum quantity for add-on, validated by server; interactive clients disable and clear ineligible choices, native fallback explains rule and server rejects invalid submissions. Legacy configs default to all priced items/minimum 1. Authenticated authoring and dashboard save/reopen regression added. CI pending.

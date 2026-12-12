@@ -24,6 +24,22 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(report["passed"],report["total"])
         self.assertNotIn('action="/estimate"',generate("Cafe","restaurant","",["Coffee"])["index.html"])
 
+    def test_conditional_addon_and_legacy_configuration(self):
+        config=normalize(CONFIG,["Coffee"])
+        self.assertEqual(config["addon"]["minimum_quantity"],1)
+        self.assertEqual(config["addon"]["eligible_items"],["Coffee"])
+        configured=dict(CONFIG,rates=[*CONFIG["rates"],{"item":"Tea","price_minor":9000}],addon=dict(CONFIG["addon"],minimum_quantity=2,eligible_items=["Coffee"]))
+        checked=normalize(configured,["Coffee","Tea"])
+        self.assertEqual(calculate(checked,{"item":"Coffee","quantity":"2","addon":"yes"})["total_minor"],27500)
+        for values in ({"item":"Coffee","quantity":"1","addon":"yes"},{"item":"Tea","quantity":"2","addon":"yes"}):
+            with self.assertRaises(ValueError): calculate(checked,values)
+        for rule in (dict(CONFIG["addon"],minimum_quantity=11),dict(CONFIG["addon"],eligible_items=["Missing"]),dict(CONFIG["addon"],eligible_items=["Coffee","Coffee"])):
+            with self.assertRaises(ValueError): normalize(dict(CONFIG,addon=rule),["Coffee"])
+        from forge_framework import adapt
+        for target in ("react-client","vue-client","next-client"):
+            public=json.loads(adapt(generate("Cafe","restaurant","",["Coffee","Tea"],application=configured),target)["framework/public-project.json"])
+            self.assertEqual(public["application"],checked)
+
     def test_standalone_native_and_json_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

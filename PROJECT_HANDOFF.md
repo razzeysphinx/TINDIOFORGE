@@ -114,3 +114,5 @@ dd170f0 Registry/Docker passed; Chromium group deletion regression passed, final
 dd170f0 all three workflows green. Unified history 2b4051f pending CI. Dedicated navigation editor added with compact authenticated validation endpoint and tests; CI pending.
 
 c3ff08f all three workflows passed (128 tests). Application engine first read-only estimate module integrated into generation, project snapshots, canvas, native business server and three interactive adapters. CI pending.
+
+a9cea14 Registry 48940599342 passed (130 tests), Docker/browser pending at observation. Conditional add-on logic and dashboard integration increment committed. Remaining general application routing, durable business workflows, typed data models and logic authoring beyond this narrow module. CI pending.
