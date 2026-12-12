@@ -9,6 +9,49 @@ from forge_service import ForgeService
 from forge_web import handler
 
 class WebTests(unittest.TestCase):
+    def test_account_session_http_lifecycle(self):
+        ready=threading.Event()
+        state={}
+        def worker():
+            registry=Registry(":memory:")
+            service=ForgeService(registry)
+            service.auth.create_account("owner","long-password-1")
+            with HTTPServer(("127.0.0.1",0),handler(service)) as server:
+                state["server"]=server
+                ready.set()
+                server.serve_forever()
+            registry.close()
+        thread=threading.Thread(target=worker,daemon=True)
+        thread.start()
+        self.assertTrue(ready.wait(5))
+        server=state["server"]
+        self.addCleanup(thread.join,5)
+        self.addCleanup(server.shutdown)
+        base="http://127.0.0.1:"+str(server.server_port)
+        def req(path,data=None,token=None):
+            headers={"Content-Type":"application/json"}
+            if token:
+                headers["Authorization"]="Bearer "+token
+            with urlopen(Request(base+path,data=None if data is None else json.dumps(data).encode(),headers=headers),timeout=5) as response:
+                return json.load(response)
+        creds={"username":"owner","password":"long-password-1"}
+        first=req("/login",creds)["token"]
+        second=req("/login",creds)["token"]
+        self.assertEqual(req("/account/sessions",token=first)["active_sessions"],2)
+        with self.assertRaises(HTTPError) as error:
+            req("/account/revoke-others",{})
+        self.assertEqual(error.exception.code,403)
+        self.assertEqual(req("/account/revoke-others",{},first)["revoked"],1)
+        with self.assertRaises(HTTPError) as error:
+            req("/identity",token=second)
+        self.assertEqual(error.exception.code,403)
+        self.assertTrue(req("/account/password",{"current_password":"long-password-1","new_password":"new-password-123"},first)["changed"])
+        with self.assertRaises(HTTPError) as error:
+            req("/identity",token=first)
+        self.assertEqual(error.exception.code,403)
+        self.assertEqual(req("/identity",token=req("/login",dict(creds,password="new-password-123"))["token"])["username"],"owner")
+
+
     def test_http_lifecycle(self):
         ready=threading.Event()
         state={}

@@ -61,6 +61,37 @@ class Auth:
             raise PermissionError('Administrator required')
         with self.db:
             self.db.execute('UPDATE session SET expires=? WHERE digest=?',(int(time.time())+3600,self.key(token)))
+    def session_summary(self,token):
+        username,_=self.identity(token)
+        now=int(time.time())
+        count=self.db.execute("SELECT count(*) FROM session WHERE username=? AND expires>?",(username,now)).fetchone()[0]
+        expiry=self.db.execute("SELECT expires FROM session WHERE digest=?",(self.key(token),)).fetchone()[0]
+        return {"active_sessions":count,"current_expires":expiry}
+
+    def revoke_other_sessions(self,token):
+        username,_=self.identity(token)
+        with self.db:
+            result=self.db.execute("DELETE FROM session WHERE username=? AND digest<>?",(username,self.key(token)))
+        return {"revoked":result.rowcount}
+
+    def change_password(self,token,current_password,new_password):
+        username,_=self.identity(token)
+        if not isinstance(current_password,str) or len(current_password)>256 or not isinstance(new_password,str) or not 12<=len(new_password)<=256 or new_password==current_password:
+            raise ValueError("Invalid password change")
+        self.throttle()
+        salt,digest=self.db.execute("SELECT salt,digest FROM account WHERE username=?",(username,)).fetchone()
+        if not hmac.compare_digest(self.derive(current_password,salt),digest):
+            raise PermissionError("Invalid credentials")
+        new_salt=secrets.token_bytes(16)
+        new_digest=self.derive(new_password,new_salt)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            result=self.db.execute("UPDATE account SET salt=?,digest=? WHERE username=? AND digest=? AND EXISTS (SELECT 1 FROM session WHERE digest=? AND username=? AND expires>?)",(new_salt,new_digest,username,digest,self.key(token),username,int(time.time())))
+            if result.rowcount!=1:
+                raise PermissionError("Credentials or session changed")
+            self.db.execute("DELETE FROM session WHERE username=?",(username,))
+        return {"changed":True}
+
     def logout(self, token):
         with self.db:
             self.db.execute("DELETE FROM session WHERE digest=?",(self.key(token),))

@@ -230,3 +230,6 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 
 - c1e04e0 page duplication: Registry 48980161793, Docker 48980161734, Browser 48980161739 passed.
 - d1b82f8 Unicode search: Registry 48980265490, Docker 48980265476, Browser 48980265451 passed.
+
+- 79c58b3 pricing boundaries: Registry 48980831072, Browser 48980831030, Docker 48980831050 passed.
+- 9277f42 dependency comparison: Registry 48980948720, Browser 48980948775, Docker 48980948748, Live 48980948732 passed.

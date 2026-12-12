@@ -76,7 +76,7 @@ def handler(service):
             self.wfile.write(body)
         def token(self):
             value=self.headers.get("Authorization","")
-            if not value.startswith("Bearer "):
+            if len(self.headers.get_all("Authorization",[]))!=1 or not value.startswith("Bearer ") or not 1<=len(value[7:])<=128:
                 raise PermissionError("Authentication required")
             return value[7:]
         def dispatch(self):
@@ -126,6 +126,8 @@ def handler(service):
                     return collections.list(self.token())
                 if path.path=="/catalog":
                     return service.catalog(self.token(),parse_qs(path.query).get("q",[""])[0])
+                if path.path=="/account/sessions":
+                    return service.auth.session_summary(self.token())
                 if path.path=="/identity":
                     username,role=service.auth.identity(self.token())
                     return {"username":username,"role":role}
@@ -162,6 +164,14 @@ def handler(service):
             if path.path=="/login":
                 service.auth.throttle()
                 return {"token":service.auth.login(**data)}
+            if path.path=="/account/revoke-others":
+                if data:
+                    raise ValueError("Unexpected fields")
+                return service.auth.revoke_other_sessions(self.token())
+            if path.path=="/account/password":
+                if set(data)!={"current_password","new_password"}:
+                    raise ValueError("Invalid password change")
+                return service.auth.change_password(self.token(),**data)
             if path.path=="/logout":
                 service.auth.logout(self.token())
                 return {"ok":True}
@@ -336,7 +346,7 @@ def handler(service):
             host=self.headers.get("Host","")
             if host not in hosts or len(self.headers.get_all("Host",[]))!=1:
                 return self.reply(403,{"error":"Invalid host"})
-            if self.headers.get("Origin") not in (None,"http://"+host):
+            if self.headers.get_all("Origin",[]) not in ([],["http://"+host]):
                 return self.reply(403,{"error":"Invalid origin"})
             if self.command == 'GET' and self.path in ('/', '/dashboard.js', '/motion-lab', '/motion-lab.js'):
                 name = {'/':'dashboard.html','/dashboard.js':'dashboard.js','/motion-lab':'motion_lab.html','/motion-lab.js':'motion_lab.js'}[self.path]

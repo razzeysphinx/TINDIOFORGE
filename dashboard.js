@@ -16,6 +16,24 @@ async function search(q=""){
  message(rows.length+" resource versions");
 }
 bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
+async function refreshAccountSessions(){
+ const session=token,result=await api("/account/sessions");
+ if(session&&session===token)el("account-session-status").textContent=result.active_sessions+" active local session(s).";
+}
+el("account-session-refresh").addEventListener("click",()=>refreshAccountSessions().catch(err=>message(err.message)));
+el("account-revoke-others").addEventListener("click",async()=>{
+ const session=token;
+ try{await api("/account/revoke-others",{});if(session===token)await refreshAccountSessions();}catch(err){message(err.message);}
+});
+bind("account-password",async data=>{
+ if(data.confirm!=="yes")throw Error("Confirm password change");
+ const session=token;
+ try{
+  await api("/account/password",{current_password:data.current_password,new_password:data.new_password});
+  if(session===token){el("account-password").reset();el("logout").click();}
+ }finally{el("account-password").reset();}
+});
+el("logout").addEventListener("click",()=>{el("account-password").reset();el("account-session-status").textContent="";});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});

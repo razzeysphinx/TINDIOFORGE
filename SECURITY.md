@@ -46,3 +46,5 @@ Customer account data downloads require authenticated account identity and no-st
 Customer account ID allocation uses an append-only SQLite counter; closed identities are never reassigned after migration. Sessions also check persisted credential salt on authenticated requests, invalidating other local processes after password changes. No remote multi-tenant identity guarantees.
 
 React client bundle is built only from first-party JSX and validated public item/variant data, with no secrets, external requests or arbitrary scripts. A fixed local route serves only the named bundle. No trusted business action is performed client-side; native submission and server validation remain required.
+
+Local Forge accounts can inspect their own active session count, revoke other sessions, and change passwords with current-password reauthentication and the existing persistent throttle. Password rotation atomically revokes every account session (including private scheduler tokens), uses fresh scrypt salt, and does not change saved projects or roles. Duplicate Origin/Authorization headers are rejected. This is not public account recovery, MFA or distributed session management.
