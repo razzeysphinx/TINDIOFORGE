@@ -212,3 +212,5 @@ F03 dependency comparison compares stored evidence for two registered commits of
 F05 security: own-session summary, revoke-other-sessions and reauthenticated password rotation with transactional credential update and all-session invalidation; dashboard controls, explicit save-draft warning, no account/role changes. Duplicate Origin/Authorization headers rejected. Added service and real HTTP tests. No production auth claims. CI pending.
 
 F05 concurrent-login hardening: conditional session insert against verified credential digest/salt, transactional initiating-session revalidation for revocation, consistent session summary, deterministic two-connection password-rotation race test and browser session-controls regression. CI pending.
+
+F04/F05: temporary authored estimate test batches (1–30 unique named cases), exact minor-unit expected amounts or expected server rejection, real authoritative calculation, per-case pass/fail results, authenticated endpoint and stale draft invalidation. Tests are not stored/exported and do not create orders. Service/HTTP/browser regressions added. CI pending.

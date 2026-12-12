@@ -114,6 +114,11 @@ class WebTests(unittest.TestCase):
         report=request("/application/boundaries",boundary_payload,token)
         self.assertEqual([row["quantity"] for row in report["cases"]],[1,10])
         self.assertEqual(report["cases"][0]["all_eligible_minor"],15000)
+        scenarios=dict(boundary_payload,cases=[{"name":"Expected result","values":{"item":"Coffee","quantity":"1"},"expected_total_minor":12500}])
+        with self.assertRaises(HTTPError) as error:
+            request("/application/scenarios",scenarios)
+        self.assertEqual(error.exception.code,403)
+        self.assertEqual(request("/application/scenarios",scenarios,token)["passed"],1)
         for bad in (dict(test_payload,values={"item":"Coffee","quantity":"0"}),dict(test_payload,values={"item":"Coffee","quantity":"3","price_minor":"0"}),dict(test_payload,application=None),dict(test_payload,extra=True),dict(test_payload,application=dict(CONFIG,addon=dict(CONFIG["addon"],minimum_quantity=4)))):
             with self.assertRaises(HTTPError) as error:
                 request("/application/test",bad,token)

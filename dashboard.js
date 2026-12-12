@@ -1144,8 +1144,8 @@ let applicationTestGeneration=0;
 function clearApplicationTest(reset=false){
  applicationTestGeneration++;
  el("application-test-result").textContent="";
- el("application-boundary-result").replaceChildren();
- if(reset){el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
+ el("application-boundary-result").replaceChildren();el("application-scenario-result").replaceChildren();
+ if(reset){el("application-scenarios").value="";el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
 }
 for(const event of ["input","change"]){
  el("generator").addEventListener(event,()=>clearApplicationTest());
@@ -1186,6 +1186,22 @@ el("application-boundary-run").addEventListener("click",async()=>{
   const money=amount=>result.currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");
   for(const row of result.cases){const line=document.createElement("tr");for(const value of [row.item,row.quantity,money(row.unit_minor),money(row.base_minor),row.eligible_addons.join(", ")||"None",money(row.all_eligible_minor)]){const td=document.createElement("td");td.textContent=value;line.append(td);}body.append(line);}output.append(table);
  }catch(err){if(generation===applicationTestGeneration&&session===token&&project===currentProject)output.textContent="Boundary report rejected. Check application settings ("+err.message+").";}
+});
+el("application-scenario-run").addEventListener("click",async()=>{
+ const generation=++applicationTestGeneration,session=token,project=currentProject,output=el("application-scenario-result");
+ output.replaceChildren();
+ try{
+  const {application,items}=applicationTestPayload(),raw=el("application-scenarios").value,payload={application,items,cases:JSON.parse(raw)};
+  const snapshot=JSON.stringify(payload);
+  const result=await api("/application/scenarios",payload);
+  const latest=applicationTestPayload();
+  if(generation!==applicationTestGeneration||session!==token||project!==currentProject||raw!==el("application-scenarios").value||snapshot!==JSON.stringify({application:latest.application,items:latest.items,cases:payload.cases}))return;
+  const summary=document.createElement("p");summary.textContent=result.passed+" of "+result.total+" authored tests passed. "+result.scope;output.append(summary);
+  const table=document.createElement("table"),head=document.createElement("thead"),tr=document.createElement("tr"),body=document.createElement("tbody");
+  for(const label of ["Case","Expected","Actual","Result"]){const th=document.createElement("th");th.scope="col";th.textContent=label;tr.append(th);}head.append(tr);table.append(head,body);
+  const money=value=>value===null?"Rejected":result.currency+" "+Math.floor(value/100)+"."+String(value%100).padStart(2,"0");
+  for(const row of result.cases){const line=document.createElement("tr");for(const value of [row.name,money(row.expected_total_minor),money(row.actual_total_minor),row.passed?"Pass":"Fail"]){const td=document.createElement("td");td.textContent=value;line.append(td);}body.append(line);}output.append(table);
+ }catch(err){if(generation===applicationTestGeneration&&session===token&&project===currentProject)output.textContent="Tests not run. Check JSON and application settings ("+err.message+").";}
 });
 const applicationHistoryFields=["application-enabled","application-title","application-currency","application-max","application-rates","application-tiers","application-addon-label","application-addon-price","application-addon-billing","application-addon-min","application-addon-items","application-extra-addons"];
 let applicationUndo=[],applicationRedo=[],applicationLast=null,applicationHistoryEpoch=0;

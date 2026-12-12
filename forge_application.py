@@ -104,6 +104,31 @@ def calculate(config,values):
         result["addon_lines"]=lines
     return result
 
+def scenario_report(config,cases):
+    """Compare authoritative calculations against explicitly authored expectations."""
+    if config is None or not isinstance(cases,list) or not 1<=len(cases)<=30:
+        raise ValueError("Provide one to thirty estimate test cases")
+    checked=[]
+    for case in cases:
+        if not isinstance(case,dict) or set(case)!={"name","values","expected_total_minor"}:
+            raise ValueError("Invalid scenario")
+        name,values,expected=case["name"],case["values"],case["expected_total_minor"]
+        if not isinstance(name,str) or not 1<=len(name.strip())<=100 or not isinstance(values,dict) or len(values)>6 or any(not isinstance(k,str) or len(k)>64 or not isinstance(v,str) or len(v)>200 for k,v in values.items()) or (expected is not None and (type(expected) is not int or not 0<=expected<=50000000000)):
+            raise ValueError("Invalid scenario fields")
+        checked.append((name.strip(),values,expected))
+    if len({name for name,_,_ in checked})!=len(checked):
+        raise ValueError("Duplicate scenario names")
+    rows=[]
+    for name,values,expected in checked:
+        try:
+            result=calculate(config,values)
+        except ValueError:
+            actual=None
+        else:
+            actual=result["total_minor"]
+        rows.append(dict(name=name,expected_total_minor=expected,actual_total_minor=actual,passed=actual==expected))
+    return {"currency":config["currency"],"passed":sum(row["passed"] for row in rows),"total":len(rows),"cases":rows,"scope":"User-authored expectations; no orders or payment created. Null expects the server to reject the input."}
+
 def boundary_report(config):
     """Read-only scenario calculations around authored pricing/eligibility thresholds."""
     if config is None:

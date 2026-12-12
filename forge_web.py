@@ -141,7 +141,7 @@ def handler(service):
             # Keep public and unrelated routes at the small default limit.
             if path.path in {"/projects/save","/preview","/generate","/quality","/source/list","/source/read","/framework/export"}:
                 limit=4*1024*1024
-            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries"}:
+            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios"}:
                 limit=512*1024
             elif path.path in {"/components/preview","/components/presets/save"}:
                 limit=64*1024
@@ -286,6 +286,12 @@ def handler(service):
                 service.auth.identity(self.token())
                 from forge_application import normalize as normalize_application
                 return normalize_application(data['application'],data['items'])
+            if path.path=="/application/scenarios":
+                service.auth.identity(self.token())
+                from forge_application import normalize,scenario_report
+                if set(data)!={"application","items","cases"}:
+                    raise ValueError("Invalid scenario request")
+                return scenario_report(normalize(data["application"],data["items"]),data["cases"])
             if path.path=="/application/boundaries":
                 service.auth.identity(self.token())
                 from forge_application import normalize,boundary_report

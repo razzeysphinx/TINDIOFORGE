@@ -893,6 +893,13 @@ def main():
                     expect(page.locator("#application-boundary-result")).to_contain_text("PHP 455.00")
                     page.get_by_label("Test estimate quantity",exact=True).fill("4")
                     expect(page.locator("#application-boundary-result")).to_be_empty()
+                    cases=[{"name":"Expected coffee","values":{"item":"Coffee","quantity":"3","addon":"yes","addon-delivery":"yes"},"expected_total_minor":45500},{"name":"Deliberate mismatch","values":{"item":"Coffee","quantity":"3"},"expected_total_minor":1},{"name":"Invalid quantity","values":{"item":"Coffee","quantity":"0"},"expected_total_minor":None}]
+                    page.locator("#application-scenarios").fill(json.dumps(cases))
+                    page.get_by_role("button",name="Run authored estimate tests").click()
+                    expect(page.locator("#application-scenario-result")).to_contain_text("2 of 3 authored tests passed")
+                    expect(page.locator("#application-scenario-result").get_by_role("row").filter(has_text="Deliberate mismatch")).to_contain_text("Fail")
+                    page.locator("#application-scenarios").fill("[]")
+                    expect(page.locator("#application-scenario-result")).to_be_empty()
                     expect(page.get_by_role("group",name="Visual layout map").get_by_role("button",name="Application: estimate · full")).to_be_visible()
                     page.get_by_role("button",name="Save project").click()
                     expect(page.locator("#message")).to_have_text("Project saved")

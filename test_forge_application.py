@@ -26,6 +26,22 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(report["passed"],report["total"])
         self.assertNotIn('action="/estimate"',generate("Cafe","restaurant","",["Coffee"])["index.html"])
 
+    def test_authored_scenarios_compare_expected_totals_and_rejections(self):
+        from forge_application import scenario_report
+        config=normalize(CONFIG,["Coffee"])
+        cases=[dict(name="Actual price",values={"item":"Coffee","quantity":"3","addon":"yes"},expected_total_minor=40000),
+               dict(name="Incorrect expectation",values={"item":"Coffee","quantity":"3"},expected_total_minor=100),
+               dict(name="Invalid quantity",values={"item":"Coffee","quantity":"11"},expected_total_minor=None),
+               dict(name="Unexpected acceptance",values={"item":"Coffee","quantity":"1"},expected_total_minor=None)]
+        report=scenario_report(config,cases)
+        self.assertEqual(report["passed"],2)
+        self.assertEqual([row["passed"] for row in report["cases"]],[True,False,True,False])
+        self.assertEqual(report["cases"][1]["actual_total_minor"],37500)
+        self.assertIsNone(report["cases"][2]["actual_total_minor"])
+        for invalid in ([],cases*8,[dict(cases[0],expected_total_minor=True)],[cases[0],cases[0]],[dict(cases[0],values={"quantity":1})]):
+            with self.assertRaises(ValueError):
+                scenario_report(config,invalid)
+
     def test_boundary_examples_cover_tiers_and_eligibility(self):
         from forge_application import boundary_report
         config=normalize(dict(CONFIG,tiers=[{"item":"Coffee","minimum_quantity":5,"price_minor":9000}],addon=dict(CONFIG["addon"],minimum_quantity=3)),["Coffee"])
