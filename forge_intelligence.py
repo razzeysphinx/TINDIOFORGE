@@ -23,7 +23,7 @@ ALIASES={
 FEATURES={
  "booking":(("booking","appointment","reservation"),"Manual request intake with configurable availability; no automatic confirmations"),
  "commerce":(("shopping cart","checkout","e-commerce","ecommerce","online store","order"),"Retail cart requests, variant stock allocation and manual fulfillment available when configured; no payment, tax or shipping integration"),
- "estimate":(("estimate calculator","quote calculator","cost estimator","price estimator"),"Optional quantity estimate application with authored rates and conditional add-on; server calculated, no order or payment"),
+ "estimate":(("estimate calculator","quote calculator","cost estimator","price estimator"),"Optional quantity estimate application with authored unit rates, quantity pricing tiers and up to four conditional fixed/per-unit add-ons; server calculated, no order or payment"),
  "payment":(("payment","payments","stripe","paypal"),"Not enabled; payments require separate authorization"),
  "reminders":(("reminder","reminders","sms","email notification","notifications"),"Not implemented; no messaging service"),
  "accounts":(("customer account","customer registration","member login"),"Optional local retail customer accounts, order history, password rotation and guarded closure; no email verification or password recovery"),
@@ -34,7 +34,7 @@ FEATURES={
  "contact":(("contact","address","opening hours"),"Editable contact details and business information"),
  "multipage":(("multipage","multiple pages","additional pages"),"Up to six additional pages with custom navigation and responsive components"),
  "inventory":(("inventory","stock","stock management"),"Local stock constraints and retail variant stock audit; no external inventory sync"),
- "framework":(("react","vue","next.js","tailwind"),"Isolated optional export builds; interactive React/Vue/Next catalog, cart and booking-review enhancements, not a full SPA or arbitrary client-side editing"),
+ "framework":(("react","vue","next.js","tailwind"),"Isolated optional export builds; interactive React/Vue/Next catalog, cart, estimate and booking-review enhancements, not a full SPA or arbitrary client-side editing"),
 }
 
 def has(text,phrase):

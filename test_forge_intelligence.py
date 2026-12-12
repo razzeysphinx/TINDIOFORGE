@@ -36,6 +36,11 @@ class IntelligenceTests(unittest.TestCase):
             self.assertIn(key,features)
         self.assertIn("no email verification",features["accounts"])
         self.assertIn("not a full SPA",features["framework"])
+        estimate=plan(s,t,"industry: retail\nBuild a quote calculator")
+        feature=next(row["status"] for row in estimate["requested_features"] if row["id"]=="estimate")
+        self.assertIn("quantity pricing tiers",feature)
+        self.assertIn("up to four",feature)
+        self.assertIn("no order or payment",feature)
 
     def test_industry_specific_recommendations(self):
         r=Registry(":memory:")
