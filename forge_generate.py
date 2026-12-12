@@ -56,7 +56,7 @@ def _generate(name, industry, description, items, accent=None, sections=None, de
     options="".join("<option>"+html.escape(item)+"</option>" for item in items)
     details=form_fields(industry)
     if business_settings["providers"]:
-        details+='<label>Provider <select name="provider" required><option value="">Choose provider</option>'+"".join('<option value="'+html.escape(p,quote=True)+'">'+html.escape(p)+'</option>' for p in business_settings["providers"])+'</select></label><p>Provider must offer the selected service. Requests are manually reviewed.</p>'
+        details+='<label>Provider <select name="provider" aria-label="Provider" required><option value="">Choose provider</option>'+"".join('<option value="'+html.escape(p,quote=True)+'">'+html.escape(p)+'</option>' for p in business_settings["providers"])+'</select></label><p>Provider must offer the selected service. Requests are manually reviewed.</p>'
     form='<section><h2>Send a request</h2><form action="/request" method="post"><label>Name <input name="name" required maxlength="100"></label><label>Item <select name="item" aria-label="Item" required>'+options+'</select></label>'+details+'<button>Submit request</button></form><p>Requests require manual confirmation.</p></section>' if items else ""
     if commerce is not None:
         form=commerce_render(commerce)

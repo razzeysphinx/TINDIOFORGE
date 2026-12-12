@@ -82,3 +82,5 @@ OBJ 9da9a18 Registry/Docker passed; browser pending. Follow-up adds actual depth
 5ece7c2 baseline fully green (Registry 48933337083, Docker 48933337043, Browser 48933337014, Live 48933336994). Framework booking review and provider filtering increment committed, all three client targets tested in CI scenarios; latest results pending.
 
 Framework booking 91ea3bc Registry/Docker passed, browser pending at observation. Canvas hierarchy-safe map and group drag/drop added; new actual drag/undo/rejected cross-parent browser tests pending.
+
+91ea3bc Browser 48934867484 failed at provider locator; bfe9672 Browser 48935019860 failed at whole-group drag. Follow-up corrects explicit label and group handle, preserves actual native drag assertions. Unit and Docker had passed on both. CI pending.

@@ -153,3 +153,5 @@ d6bf711 Registry 48929325412 (118 tests), Docker 48929325506, Browser 4892932553
 8dc049d Registry 48930994954 and Docker 48930994875 failed with SyntaxError in forge_site_motion.py line 30. Follow-up fixes quote; CI pending. 89ade68 Registry 48930797937 and Docker 48930797916 passed; fba7c39 Registry 48930877579 and Docker 48930877536 passed; Chromium dashboard test in Browser 48930877595 passed.
 
 5ece7c2 all four workflows passed: Registry 48933337083 (123 tests), Docker 48933337043, Browser 48933337014, Live 48933336994. Framework booking review increment pending CI.
+
+91ea3bc Registry 48934867406 and Docker 48934867441 passed; Browser 48934867484 failed booking provider locator after previous seven framework builds. bfe9672 Registry 48935019777 passed; Browser 48935019860 failed whole-group drag, sibling map drag and rejected cross-parent drop had passed. Follow-up fixes pending verification.

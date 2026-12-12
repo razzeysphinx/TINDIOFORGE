@@ -260,7 +260,14 @@ def main():
                     before=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
                     catalog_card.drag_to(board.get_by_role("button",name="Section: request · full",exact=True))
                     assert page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")==before
-                    layers.get_by_text("Group 1 · Section: catalog (full)",exact=True).drag_to(layers.get_by_role("button",name="Select layer Section: request",exact=True))
+                    # Keep the nested source and distant sibling target on screen
+                    # during the native drag; mobile-height auto-scroll varies by engine.
+                    original_viewport=page.viewport_size
+                    page.set_viewport_size({"width":original_viewport["width"],"height":2400})
+                    group_handle=layers.get_by_role("button",name="Select or drag Group 1 · Section: catalog",exact=True)
+                    group_handle.scroll_into_view_if_needed()
+                    group_handle.drag_to(layers.get_by_role("button",name="Select layer Section: request",exact=True))
+                    page.set_viewport_size(original_viewport)
                     order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
                     assert order.index("section:request")<order.index("section:catalog")<order.index("section:information"),order
                     page.get_by_role("button",name="Undo layout change").click()

@@ -46,6 +46,7 @@ class FrameworkTests(unittest.TestCase):
             public=json.loads(result["framework/public-project.json"])
             self.assertEqual(public["booking"],{"providers":[{"name":"Provider A","services":["Assessment"]},{"name":"Provider B","services":["Follow-up"]}],"durations":{"Assessment":45,"Follow-up":30}})
             self.assertNotIn("capacity",str(public))
+            self.assertIn('name="provider" aria-label="Provider"',result["index.html"])
             self.assertIsNone(public["commerce"])
             hidden=adapt(generate("Clinic","clinic","",["Assessment","Follow-up"],business_settings=settings,sections=["catalog"]),target)
             self.assertIsNone(json.loads(hidden["framework/public-project.json"])["booking"])

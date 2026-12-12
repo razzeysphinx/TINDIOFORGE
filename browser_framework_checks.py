@@ -77,7 +77,8 @@ def main():
                 if booking:
                     review=page.get_by_role("region",name="Interactive booking review")
                     expect(review).to_be_visible()
-                    provider=page.get_by_label("Provider",exact=True)
+                    provider=page.locator('form[action="/request"] select[name="provider"]')
+                    expect(provider).to_have_accessible_name("Provider")
                     expect(provider.locator('option[value="Provider B"]')).to_be_disabled()
                     provider.select_option("Provider A")
                     expect(review).to_contain_text("45 minutes")

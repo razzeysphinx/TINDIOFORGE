@@ -203,7 +203,7 @@ export function bookingSummary(form){
   for(const option of provider.options){const valid=!option.value||eligible.includes(option.value);option.disabled=!valid;option.hidden=!valid;}
   if(!eligible.includes(provider.value))provider.value='';
  }
- return {item,provider:provider?.value||'',eligible:eligible.length,date:field('date')?.value||'',time:field('time')?.value||'',party:field('party')?.value||'',duration:project.booking.durations[item]??null};
+ return {item,provider:provider?.value||'',eligible:eligible.length,date:field('date')?.value||'',time:field('time')?.value||'',party:field('party')?.value||'',duration:Object.prototype.hasOwnProperty.call(project.booking.durations,item)?project.booking.durations[item]:null};
 }
 export function bindBooking(form,update){
  const refresh=()=>update(bookingSummary(form));
