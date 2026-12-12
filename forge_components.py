@@ -42,6 +42,14 @@ COMPONENTS={
  "support-directory":("Support directory","Explain available support channels and hours","dl"),
  "accessibility-information":("Accessibility information","Describe actual access arrangements and accommodations","dl"),
  "project-scope":("Project scope","List agreed project phases and deliverables","steps"),
+ "application-requirements":("Application requirements","List real eligibility and supporting documents","checklist"),
+ "booking-preparation":("Booking preparation","Explain actual booking preparation and restrictions","checklist"),
+ "return-policy":("Return policy","Present verified return and exchange terms","details"),
+ "care-instructions":("Care instructions","Explain genuine maintenance or care guidance","steps"),
+ "service-coverage":("Service coverage","Describe actual supported locations or categories","cards"),
+ "contact-escalation":("Contact escalation","Explain real support escalation steps","steps"),
+ "product-materials":("Product materials","List verified materials or composition","table"),
+ "operational-updates":("Operational updates","Display actual changes to business operations","callout"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]

@@ -22,3 +22,16 @@ class IntelligenceTests(unittest.TestCase):
         ambiguous=plan(s,t,"restaurant retail")
         self.assertIsNone(ambiguous["industry"])
         self.assertIsNone(ambiguous["blueprint"])
+
+    def test_current_capability_disclosure(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("viewer","long-password-1")
+        t=s.auth.login("viewer","long-password-1")
+        result=plan(s,t,"industry: retail\nOnline store with customer account, inventory, multiple pages, React and animation")
+        features={x["id"]:x["status"] for x in result["requested_features"]}
+        for key in ("commerce","accounts","inventory","multipage","framework","media"):
+            self.assertIn(key,features)
+        self.assertIn("no email verification",features["accounts"])
+        self.assertIn("not a full SPA",features["framework"])

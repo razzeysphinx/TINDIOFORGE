@@ -20,15 +20,18 @@ ALIASES={
 }
 FEATURES={
  "booking":(("booking","appointment","reservation"),"Manual request intake with configurable availability; no automatic confirmations"),
- "commerce":(("shopping cart","checkout","e-commerce","ecommerce","online store","order"),"Local quantity request and stock acceptance for retail; no checkout or fulfillment integrations"),
+ "commerce":(("shopping cart","checkout","e-commerce","ecommerce","online store","order"),"Retail cart requests, variant stock allocation and manual fulfillment available when configured; no payment, tax or shipping integration"),
  "payment":(("payment","payments","stripe","paypal"),"Not enabled; payments require separate authorization"),
  "reminders":(("reminder","reminders","sms","email notification","notifications"),"Not implemented; no messaging service"),
- "accounts":(("customer account","customer registration","member login"),"Not implemented in independent customer sites"),
- "media":(("image","images","photo","photos","gallery","animation","motion"),"Original CSS effects and four local image modes; image rights required"),
+ "accounts":(("customer account","customer registration","member login"),"Optional local retail customer accounts, order history, password rotation and guarded closure; no email verification or password recovery"),
+ "media":(("image","images","photo","photos","gallery","animation","motion"),"Original CSS studies, four local image modes and ten integrated Canvas modes; image rights required, no production WebGL/video integration"),
  "faq":(("faq","frequently asked questions"),"Editable native disclosure section"),
  "about":(("about us","team","about page"),"Editable authored content or additional page"),
  "testimonials":(("testimonials","reviews"),"Optional first-party component; actual authorized quotes required"),
  "contact":(("contact","address","opening hours"),"Editable contact details and business information"),
+ "multipage":(("multipage","multiple pages","additional pages"),"Up to six additional pages with custom navigation and responsive components"),
+ "inventory":(("inventory","stock","stock management"),"Local stock constraints and retail variant stock audit; no external inventory sync"),
+ "framework":(("react","vue","next.js","tailwind"),"Isolated optional export builds; limited interactive React/Vue enhancements, not a full SPA or arbitrary client-side editing"),
 }
 
 def has(text,phrase):

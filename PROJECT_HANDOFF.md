@@ -12,3 +12,5 @@ Continuation: baseline 3b2ef38 passed registry 48920774850, browser 48920774864,
 Next batch extends pinned research to ten records (one candidate), hardens lockfile ambiguity and graph limits and expands static label checks. First batch 5309fb8 registry 48921248370 and Docker 48921248421 passed; browser 48921248419 last observed in progress. Verify both batches in Actions. No spending or deployment enabled.
 
 Baseline 96d48b0: all four workflows passed (Registry 48921447454, Docker 48921447490, Browser 48921447416, Live 48921447531). New increment adds up to eight structured nesting levels with visual editing and explicit customer SQLite connection closure. CI pending. Freeform positioning, richer UI and framework adapters remain open.
+
+Next increment: 48 first-party components, 22 layouts, responsive grid resize handles and keyboard shortcuts, current planner capability descriptions. First nesting batch 0bc01a0 registry 48924134620 and Docker 48924134693 passed, browser 48924134676 pending at observation. Latest CI pending. No production deployment or paid service enabled.
