@@ -1,5 +1,5 @@
 """Versioned, declarative application module. No user-authored executable code."""
-import re
+import re,json
 from html import escape
 
 def normalize_addon(addon,items,max_quantity):
@@ -104,9 +104,8 @@ def calculate(config,values):
         result["addon_lines"]=lines
     return result
 
-def scenario_report(config,cases):
-    """Compare authoritative calculations against explicitly authored expectations."""
-    if config is None or not isinstance(cases,list) or not 1<=len(cases)<=30:
+def normalize_scenarios(cases):
+    if not isinstance(cases,list) or not 1<=len(cases)<=30:
         raise ValueError("Provide one to thirty estimate test cases")
     checked=[]
     for case in cases:
@@ -115,11 +114,18 @@ def scenario_report(config,cases):
         name,values,expected=case["name"],case["values"],case["expected_total_minor"]
         if not isinstance(name,str) or not 1<=len(name.strip())<=100 or not isinstance(values,dict) or len(values)>6 or any(not isinstance(k,str) or len(k)>64 or not isinstance(v,str) or len(v)>200 for k,v in values.items()) or (expected is not None and (type(expected) is not int or not 0<=expected<=50000000000)):
             raise ValueError("Invalid scenario fields")
-        checked.append((name.strip(),values,expected))
-    if len({name for name,_,_ in checked})!=len(checked):
+        checked.append(dict(name=name.strip(),values=dict(values),expected_total_minor=expected))
+    if len({case["name"] for case in checked})!=len(checked):
         raise ValueError("Duplicate scenario names")
+    return checked
+
+def scenario_report(config,cases):
+    """Compare authoritative calculations against explicitly authored expectations."""
+    if config is None:
+        raise ValueError("Enable estimate application first")
     rows=[]
-    for name,values,expected in checked:
+    for case in normalize_scenarios(cases):
+        name,values,expected=case["name"],case["values"],case["expected_total_minor"]
         try:
             result=calculate(config,values)
         except ValueError:
@@ -179,3 +185,56 @@ def result_page(result):
     lines=result.get("addon_lines",[])
     breakdown='<ul aria-label="Selected add-ons">'+"".join("<li>"+escape(line["label"])+": "+money(line["amount_minor"],result["currency"])+"</li>" for line in lines)+"</ul>" if lines else ""
     return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estimate result</title><link rel="stylesheet" href="/style.css"></head><body><main><h1>Estimate result</h1><p>'+escape(result["item"])+' × '+str(result["quantity"])+'</p><p>Unit price: '+money(result["unit_minor"],result["currency"])+'</p><p>Items subtotal: '+money(result["subtotal_minor"],result["currency"])+'</p><p>Add-on: '+money(result["addon_minor"],result["currency"])+'</p>'+breakdown+'<p>Estimated total: '+total+'</p><p>Estimate only. No order or payment created.</p><a href="/">Return to website</a></main></body></html>'
+
+
+class ScenarioSuites:
+    """Private reusable authored expectations; never included in website exports."""
+    def __init__(self,service):
+        self.service=service
+        self.db=service.registry.db
+        self.db.execute("""CREATE TABLE IF NOT EXISTS application_suite(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL REFERENCES account(username),
+          name TEXT NOT NULL,currency TEXT NOT NULL,cases TEXT NOT NULL,
+          revision INTEGER NOT NULL DEFAULT 1,UNIQUE(owner,name))""")
+    @staticmethod
+    def valid_id(value):
+        return type(value) is int and 1<=value<=2**53-1
+    def list(self,token):
+        owner,_=self.service.auth.identity(token)
+        return [dict(id=i,name=n,currency=c,revision=r) for i,n,c,r in self.db.execute("SELECT id,name,currency,revision FROM application_suite WHERE owner=? ORDER BY name,id",(owner,))]
+    def read(self,token,suite_id):
+        owner,_=self.service.auth.identity(token)
+        if not self.valid_id(suite_id):
+            raise ValueError("Invalid suite ID")
+        row=self.db.execute("SELECT name,currency,cases,revision FROM application_suite WHERE owner=? AND id=?",(owner,suite_id)).fetchone()
+        if not row:
+            raise LookupError("Suite unavailable")
+        return dict(id=suite_id,name=row[0],currency=row[1],cases=json.loads(row[2]),revision=row[3])
+    def save(self,token,name,currency,cases,suite_id=None,revision=None):
+        owner,_=self.service.auth.identity(token)
+        if not isinstance(name,str) or not 1<=len(name.strip())<=80 or currency not in ("PHP","USD","EUR"):
+            raise ValueError("Invalid suite settings")
+        payload=json.dumps(normalize_scenarios(cases),ensure_ascii=False)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if suite_id is None:
+                if revision is not None:
+                    raise ValueError("Unexpected revision")
+                if self.db.execute("SELECT count(*) FROM application_suite WHERE owner=?",(owner,)).fetchone()[0]>=50:
+                    raise ValueError("Maximum 50 private suites")
+                i=self.db.execute("INSERT INTO application_suite(owner,name,currency,cases) VALUES (?,?,?,?)",(owner,name.strip(),currency,payload)).lastrowid
+                return dict(id=i,revision=1)
+            if not self.valid_id(suite_id) or not self.valid_id(revision):
+                raise ValueError("Invalid suite revision")
+            result=self.db.execute("UPDATE application_suite SET name=?,currency=?,cases=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?",(name.strip(),currency,payload,owner,suite_id,revision))
+            if result.rowcount!=1:
+                raise ValueError("Suite unavailable or revision conflict")
+            return dict(id=suite_id,revision=revision+1)
+    def remove(self,token,suite_id,revision):
+        owner,_=self.service.auth.identity(token)
+        if not self.valid_id(suite_id) or not self.valid_id(revision):
+            raise ValueError("Invalid suite revision")
+        with self.db:
+            if self.db.execute("DELETE FROM application_suite WHERE owner=? AND id=? AND revision=?",(owner,suite_id,revision)).rowcount!=1:
+                raise ValueError("Suite unavailable or revision conflict")
+        return {"ok":True}

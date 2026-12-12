@@ -214,3 +214,5 @@ F05 security: own-session summary, revoke-other-sessions and reauthenticated pas
 F05 concurrent-login hardening: conditional session insert against verified credential digest/salt, transactional initiating-session revalidation for revocation, consistent session summary, deterministic two-connection password-rotation race test and browser session-controls regression. CI pending.
 
 F04/F05: temporary authored estimate test batches (1–30 unique named cases), exact minor-unit expected amounts or expected server rejection, real authoritative calculation, per-case pass/fail results, authenticated endpoint and stale draft invalidation. Tests are not stored/exported and do not create orders. Service/HTTP/browser regressions added. CI pending.
+
+F04/F05: private account-owned reusable estimate test suites (50 per account, 30 cases each), metadata listing, explicit load, revision-checked updates/removal and currency guard. Suites are not stored in exported website projects. Existing temporary tests remain available. Unit and browser checks cover isolation, stale revisions, saved test roundtrip and removal. CI pending.

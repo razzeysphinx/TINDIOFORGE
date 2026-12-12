@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();await refreshScenarioSuites();syncCanvas();});
 async function refreshAccountSessions(){
  const session=token,result=await api("/account/sessions");
  if(session&&session===token)el("account-session-status").textContent=result.active_sessions+" active local session(s).";
@@ -1145,7 +1145,7 @@ function clearApplicationTest(reset=false){
  applicationTestGeneration++;
  el("application-test-result").textContent="";
  el("application-boundary-result").replaceChildren();el("application-scenario-result").replaceChildren();
- if(reset){el("application-scenarios").value="";el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
+ if(reset){loadedScenarioSuite=null;el("application-suite-name").value="";suiteControls();el("application-scenarios").value="";el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
 }
 for(const event of ["input","change"]){
  el("generator").addEventListener(event,()=>clearApplicationTest());
@@ -1203,6 +1203,65 @@ el("application-scenario-run").addEventListener("click",async()=>{
   for(const row of result.cases){const line=document.createElement("tr");for(const value of [row.name,money(row.expected_total_minor),money(row.actual_total_minor),row.passed?"Pass":"Fail"]){const td=document.createElement("td");td.textContent=value;line.append(td);}body.append(line);}output.append(table);
  }catch(err){if(generation===applicationTestGeneration&&session===token&&project===currentProject)output.textContent="Tests not run. Check JSON and application settings ("+err.message+").";}
 });
+let scenarioSuites=[],loadedScenarioSuite=null,suiteEpoch=0,suiteBusy=false;
+function selectedScenarioSuite(){return scenarioSuites.find(row=>String(row.id)===el("application-suite-select").value);}
+function suiteControls(){
+ const row=selectedScenarioSuite(),loaded=loadedScenarioSuite;
+ el("application-suite-load").disabled=suiteBusy||!row;
+ el("application-suite-update").disabled=suiteBusy||!row||!loaded||row.id!==loaded.id||row.revision!==loaded.revision;
+ el("application-suite-remove").disabled=suiteBusy||!row||!el("application-suite-confirm").checked;
+ el("application-suite-save").disabled=suiteBusy;
+ el("application-suite-refresh").disabled=suiteBusy;
+}
+async function refreshScenarioSuites(preferred=null){
+ const session=token,epoch=++suiteEpoch,select=el("application-suite-select"),selected=preferred===null?select.value:String(preferred);
+ const rows=await api("/application/suites");
+ if(!session||session!==token||epoch!==suiteEpoch)return;
+ scenarioSuites=rows;select.replaceChildren(new Option("Choose a suite",""),...rows.map(row=>new Option(row.name+" · "+row.currency+" · r"+row.revision,String(row.id))));
+ select.value=rows.some(row=>String(row.id)===selected)?selected:"";
+ suiteControls();
+}
+async function suiteAction(action){
+ if(suiteBusy||!token)return;
+ const session=token,row=selectedScenarioSuite(),project=currentProject,raw=el("application-scenarios").value,currency=el("application-currency").value;
+ const status=el("application-suite-status");
+ suiteBusy=true;suiteControls();
+ try{
+  if(action==="load"){
+   if(!row)throw Error("Choose a saved suite");
+   if(row.currency!==currency)throw Error("Match the saved suite currency before loading");
+   const saved=await api("/application/suites/read",{suite_id:row.id});
+   if(session!==token||project!==currentProject||raw!==el("application-scenarios").value||currency!==el("application-currency").value||row!==selectedScenarioSuite())return;
+   if(saved.currency!==currency)throw Error("Match the saved suite currency before loading");
+   el("application-scenarios").value=JSON.stringify(saved.cases,null,2);el("application-suite-name").value=saved.name;
+   loadedScenarioSuite=saved;clearApplicationTest();status.textContent="Private test suite loaded.";
+  }else if(action==="remove"){
+   if(!row||!el("application-suite-confirm").checked)throw Error("Confirm suite removal");
+   await api("/application/suites/remove",{suite_id:row.id,revision:row.revision});
+   if(session!==token)return;
+   if(loadedScenarioSuite?.id===row.id)loadedScenarioSuite=null;
+   el("application-suite-confirm").checked=false;await refreshScenarioSuites();status.textContent="Suite removed; current tests retained.";
+  }else{
+   const name=el("application-suite-name").value.trim(),payload={name,currency,cases:JSON.parse(raw)};
+   if(action==="update"){
+    if(!row||!loadedScenarioSuite||row.id!==loadedScenarioSuite.id||row.revision!==loadedScenarioSuite.revision)throw Error("Load current suite revision first");
+    if(loadedScenarioSuite.currency!==currency)throw Error("Save as a new suite when changing currency");
+    Object.assign(payload,{suite_id:row.id,revision:row.revision});
+   }
+   const saved=await api("/application/suites/save",payload);
+   if(session!==token)return;
+   loadedScenarioSuite={...saved,currency};await refreshScenarioSuites(saved.id);status.textContent="Private test suite saved.";
+  }
+ }catch(err){if(session===token)status.textContent=err.message;}
+ finally{suiteBusy=false;suiteControls();}
+}
+for(const action of ["load","save","update","remove"])el("application-suite-"+action).addEventListener("click",()=>suiteAction(action));
+el("application-suite-refresh").addEventListener("click",()=>refreshScenarioSuites().catch(err=>message(err.message)));
+el("application-suite-select").addEventListener("change",()=>{el("application-suite-confirm").checked=false;suiteControls();});
+el("application-suite-confirm").addEventListener("change",suiteControls);
+for(const event of ["input","change"])el("application-suite-controls").addEventListener(event,e=>e.stopPropagation());
+el("logout").addEventListener("click",()=>{suiteEpoch++;scenarioSuites=[];loadedScenarioSuite=null;el("application-suite-select").replaceChildren(new Option("Choose a suite",""));el("application-suite-name").value="";el("application-suite-status").textContent="";el("application-suite-confirm").checked=false;suiteControls();});
+suiteControls();
 const applicationHistoryFields=["application-enabled","application-title","application-currency","application-max","application-rates","application-tiers","application-addon-label","application-addon-price","application-addon-billing","application-addon-min","application-addon-items","application-extra-addons"];
 let applicationUndo=[],applicationRedo=[],applicationLast=null,applicationHistoryEpoch=0;
 function applicationDraftSnapshot(){

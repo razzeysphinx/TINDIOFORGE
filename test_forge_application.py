@@ -26,6 +26,36 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(report["passed"],report["total"])
         self.assertNotIn('action="/estimate"',generate("Cafe","restaurant","",["Coffee"])["index.html"])
 
+    def test_private_scenario_suite_revisions_and_isolation(self):
+        from forge_application import ScenarioSuites
+        from forge_registry import Registry
+        from forge_service import ForgeService
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for name in ("a","b"):
+            s.auth.create_account(name,"long-password-123")
+        a=s.auth.login("a","long-password-123")
+        b=s.auth.login("b","long-password-123")
+        suites=ScenarioSuites(s)
+        cases=[dict(name="Actual price",values={"item":"Coffee","quantity":"1"},expected_total_minor=12500)]
+        created=suites.save(a,"Coffee tests","PHP",cases)
+        i=created["id"]
+        self.assertEqual(suites.list(b),[])
+        self.assertEqual(suites.read(a,i)["cases"],cases)
+        with self.assertRaises(LookupError):
+            suites.read(b,i)
+        with self.assertRaises(ValueError):
+            suites.save(b,"Other","PHP",cases,i,1)
+        changed=suites.save(a,"Coffee tests","PHP",[dict(cases[0],expected_total_minor=12000)],i,1)
+        self.assertEqual(changed["revision"],2)
+        with self.assertRaises(ValueError):
+            suites.remove(a,i,1)
+        with self.assertRaises(ValueError):
+            suites.remove(b,i,2)
+        self.assertEqual(suites.remove(a,i,2),{"ok":True})
+        self.assertEqual(suites.list(a),[])
+
     def test_authored_scenarios_compare_expected_totals_and_rejections(self):
         from forge_application import scenario_report
         config=normalize(CONFIG,["Coffee"])
