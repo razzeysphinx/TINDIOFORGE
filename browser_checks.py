@@ -402,8 +402,22 @@ def main():
                     expect(page.get_by_label("Width for Section: catalog",exact=True)).to_have_value("half")
                     page.get_by_role("button",name="Undo layout change").click()
                     expect(group_width).to_have_value("full")
-                    group_handle.scroll_into_view_if_needed()
-                    group_handle.drag_to(layers.get_by_role("button",name="Select layer Section: request",exact=True))
+                    # The extra group controls increase row height on narrow screens.
+                    # Keep both actual drag handles visible and avoid auto-scroll during drag.
+                    page.set_viewport_size({"width":original_viewport["width"],"height":3600})
+                    target_handle=layers.get_by_role("button",name="Select layer Section: request",exact=True)
+                    group_handle.evaluate("e=>e.scrollIntoView({block:'start'})")
+                    source_box=group_handle.bounding_box()
+                    target_box=target_handle.bounding_box()
+                    assert source_box and target_box and 0<=source_box["y"]<3600 and 0<=target_box["y"]<3600,(source_box,target_box)
+                    x,y=source_box["x"]+source_box["width"]/2,source_box["y"]+source_box["height"]/2
+                    tx,ty=target_box["x"]+target_box["width"]/2,target_box["y"]+target_box["height"]/2
+                    page.mouse.move(x,y)
+                    page.mouse.down()
+                    page.mouse.move(x+8,y+4,steps=4)
+                    page.mouse.move(tx,ty,steps=16)
+                    page.mouse.move(tx,ty-1)
+                    page.mouse.up()
                     page.set_viewport_size(original_viewport)
                     order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
                     assert order.index("section:request")<order.index("section:catalog")<order.index("section:information"),order
