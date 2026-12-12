@@ -15,6 +15,10 @@ TEMPLATES={
  "studio":dict(name="Studio",description="Large centered masthead and spacious feature panels",css="header{text-align:center;padding-block:clamp(2rem,7vw,5rem)}header h1{font-size:clamp(2rem,5vw,4rem)}main>section{border:1px solid #bbb;padding:clamp(1rem,3vw,2rem);margin-bottom:2rem}"),
  "catalog-rail":dict(name="Catalog rail",description="Wide product grid and separated request area",css="header{max-width:90rem}main ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr))}main>section:has(form){border-top:2px solid var(--forge-accent);padding-top:2rem}"),
  "service-focus":dict(name="Service focus",description="Focused reading column with prominent service headings",css="header,main{max-width:58rem}main>section{margin-block:2rem}main h2{border-bottom:2px solid var(--forge-accent);padding-bottom:.5rem}"),
+ "field-guide":dict(name="Field guide",description="Readable instruction-first layout with separated sections",css="header,main{max-width:64rem}main>section{border-top:1px solid #bbb;padding-block:1.5rem}main>section>ul{display:block}main>section>ul>li{margin-block:.75rem}"),
+ "wide-exhibition":dict(name="Wide exhibition",description="Spacious masthead and adaptive product displays",css="header,main{max-width:88rem}header{padding-block:clamp(2rem,8vw,6rem)}header h1{font-size:clamp(2rem,6vw,4rem)}main>section>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))}"),
+ "consultation":dict(name="Consultation",description="Readable service information and separated inquiry form",css="header,main{max-width:62rem}main>section{margin-block:2rem}main>section:has(form){border:1px solid #bbb;padding:clamp(1rem,4vw,2rem);border-radius:var(--forge-radius)}"),
+ "index-cards":dict(name="Index cards",description="Compact responsive catalog with ruled section headings",css="header{padding-block:2rem}main>section>h2{border-bottom:1px solid #bbb;padding-bottom:.75rem}main>section>ul{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}"),
 }
 SECTIONS=["catalog","information","request","faq","about"]
 DEFAULT_SECTIONS=SECTIONS[:3]

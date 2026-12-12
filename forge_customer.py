@@ -17,7 +17,7 @@ def valid(username,password):
         raise ValueError("Use lowercase username 3–64 characters and password 12–256 characters")
 def derive(password,salt):
     return hashlib.scrypt(password.encode(),salt=salt,n=16384,r=8,p=1)
-def register(db,username,password):
+def _register_identity(db,username,password):
     valid(username,password)
     salt=secrets.token_bytes(16)
     digest=derive(password,salt)
@@ -31,10 +31,12 @@ def register(db,username,password):
             conn.execute("INSERT OR IGNORE INTO customer_account_epoch(id) SELECT id FROM customer_account")
             account=conn.execute("INSERT INTO customer_account_epoch DEFAULT VALUES").lastrowid
             conn.execute("INSERT INTO customer_account(id,username,salt,password_hash) VALUES (?,?,?,?)",(account,username,salt,digest))
-            return account
+            return account,salt
         except sqlite3.IntegrityError:
             raise ValueError("Account unavailable") from None
-def login(db,username,password):
+def register(db,username,password):
+    return _register_identity(db,username,password)[0]
+def _login_identity(db,username,password):
     valid(username,password)
     with sqlite3.connect(db) as conn:
         schema(conn)
@@ -42,7 +44,9 @@ def login(db,username,password):
     supplied=derive(password,row[1] if row else b"\0"*16)
     if not row or not hmac.compare_digest(supplied,row[2]):
         raise PermissionError("Invalid credentials")
-    return row[0]
+    return row[0],row[1]
+def login(db,username,password):
+    return _login_identity(db,username,password)[0]
 def change_password(db,account,current,new):
     if not isinstance(current,str) or not 12<=len(current)<=256 or not isinstance(new,str) or not 12<=len(new)<=256 or current==new:
         raise ValueError("Choose a different password of 12–256 characters")
@@ -240,11 +244,11 @@ class Portal:
             if len(self.attempts)>=8 or len(self.sessions)>=100:
                 return self.respond(handler,429,page("Account temporarily unavailable",'<p>Retry later.</p>'))
             self.attempts.append(now)
-            account=(register if handler.path=="/account/register" else login)(self.db,data["username"],data["password"])
+            # Bind to the credential epoch actually authenticated, not a later
+            # database read that could race with another process rotating it.
+            account,salt=(_register_identity if handler.path=="/account/register" else _login_identity)(self.db,data["username"],data["password"])
             self.sessions.pop(key,None)
             token=secrets.token_urlsafe(32)
-            with sqlite3.connect(self.db) as conn:
-                salt=conn.execute("SELECT salt FROM customer_account WHERE id=?",(account,)).fetchone()[0]
             self.sessions[hashlib.sha256(token.encode()).hexdigest()]=(now+3600,account,secrets.token_urlsafe(32),salt)
             return self.redirect(handler,self.cookie_name+"="+token+"; Path=/; HttpOnly; SameSite=Strict; Max-Age=3600")
         except (ValueError,PermissionError,UnicodeError,TimeoutError):

@@ -46,3 +46,19 @@ class VerifyTests(unittest.TestCase):
         files["DEPENDENCIES.json"]=files["DEPENDENCIES.json"].replace('{','{"format_version":1,',1)
         with self.assertRaises(ValueError):
             verify(archive(files))
+
+    def test_strict_manifest_version_and_compression(self):
+        files=generate("Shop","retail","",["Item"])
+        manifest=json.loads(files["DEPENDENCIES.json"])
+        for invalid in (True,1.0,"1"):
+            manifest["format_version"]=invalid
+            changed=dict(files,**{"DEPENDENCIES.json":json.dumps(manifest)})
+            with self.assertRaises(ValueError):
+                verify(archive(changed))
+        out=io.BytesIO()
+        with zipfile.ZipFile(out,"w",zipfile.ZIP_BZIP2) as z:
+            for name,content in files.items():
+                z.writestr(name,content)
+        out.seek(0)
+        with self.assertRaisesRegex(ValueError,"compression"):
+            verify(out)

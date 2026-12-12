@@ -11,7 +11,7 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        self.assertEqual(len(blocks),32)
+        self.assertEqual(len(blocks),40)
         for start in range(0,len(blocks),4):
             result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
             self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
@@ -21,9 +21,17 @@ class ComponentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             preview({"component":"unknown","title":"x","rows":[]})
 
+    def test_new_semantic_patterns(self):
+        for component,marker in (("preparation-checklist",'<ul class="forge-checklist">'),("safety-notices",'<div class="forge-callout">')):
+            html=preview(dict(component=component,title="Guide",rows=[dict(label="<unsafe>",value="Actual instructions")]))["html"]
+            self.assertIn(marker,html)
+            self.assertIn("&lt;unsafe&gt;",html)
+            self.assertNotIn("<unsafe>",html)
+            self.assertNotIn("<input",html)
+
     def test_expanded_templates(self):
         from forge_templates import catalog
-        self.assertEqual(len(catalog()),14)
+        self.assertEqual(len(catalog()),18)
         for row in catalog():
             result=generate("Business","retail","",["Product"],layout=row["id"])
             self.assertIn("Product",result["index.html"])

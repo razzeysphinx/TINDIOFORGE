@@ -55,3 +55,21 @@ class PrivacyTests(unittest.TestCase):
             close_account(db,account,"new-password-123")
             replacement=register(db,"buyer-a","new-password-456")
             self.assertNotEqual(account,replacement)
+
+    def test_login_epoch_is_bound_to_verified_password(self):
+        from forge_customer import Portal,_login_identity,change_password
+        from hashlib import sha256
+        from types import SimpleNamespace
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            account=register(db,"buyer-a","long-password-123")
+            verified_id,verified_salt=_login_identity(db,"buyer-a","long-password-123")
+            self.assertEqual(verified_id,account)
+            change_password(db,account,"long-password-123","new-password-123")
+            portal=Portal(db)
+            token="stale-login"
+            portal.sessions[sha256(token.encode()).hexdigest()]=(time.monotonic()+60,account,"csrf",verified_salt)
+            handler=SimpleNamespace(headers={"Cookie":portal.cookie_name+"="+token})
+            self.assertIsNone(portal.identity(handler))
+            self.assertNotEqual(_login_identity(db,"buyer-a","new-password-123")[1],verified_salt)

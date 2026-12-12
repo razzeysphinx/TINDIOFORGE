@@ -42,6 +42,8 @@ def verify(source):
             if not safe_path(item.filename) or item.filename!=item.orig_filename or item.filename.lower() in seen:
                 raise ValueError("Unsafe or duplicate archive path")
             seen.add(item.filename.lower())
+            if item.compress_type not in (zipfile.ZIP_STORED,zipfile.ZIP_DEFLATED):
+                raise ValueError("Unsupported archive compression")
             if item.is_dir() or kind not in (0,stat.S_IFREG) or item.flag_bits&1:
                 raise ValueError("Only ordinary unencrypted files are supported")
             if not 0<=item.file_size<=MAX_FILE:
@@ -59,7 +61,7 @@ def verify(source):
         if archive.getinfo(MANIFEST).file_size>1024*1024:
             raise ValueError("Manifest exceeds limit")
         manifest=json.loads(archive.read(MANIFEST).decode("utf-8"),object_pairs_hook=unique_object)
-        if not isinstance(manifest,dict) or manifest.get("format_version")!=1 or not isinstance(manifest.get("files"),list):
+        if not isinstance(manifest,dict) or type(manifest.get("format_version")) is not int or manifest.get("format_version")!=1 or not isinstance(manifest.get("files"),list):
             raise ValueError("Unsupported export manifest")
         expected={}
         for row in manifest["files"]:

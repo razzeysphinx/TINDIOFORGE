@@ -185,3 +185,5 @@ Added explicit starting grid columns at desktop/tablet/mobile in home and second
 
 ## Current remaining scope
 Core local MVP previously verified; interactive React/Vue enhancements, archive, personal component presets, exact responsive viewports, bounded grid positions, stock audit, Cargo graph and ZIP integrity verifier implemented. Full commercial spec remains open: arbitrary-depth/freeform canvas, broader vetted templates and imports, richer interactive framework applications, privacy lifecycle, more ecosystems, advanced motion, and manual accessibility/security/performance reviews. Refer to PROGRESS.md for actual CI. No paid services or deployment.
+
+Next batch: 40 first-party configurable components and 18 layouts, including semantic instruction lists and callouts; customer login session binds to the credential epoch actually verified, preventing a cross-process password rotation race; ZIP verifier restricts compression to stored/deflate and requires an integer manifest version. Regression tests added; CI pending. No upstream code import, production deployment or paid service.
