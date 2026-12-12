@@ -112,3 +112,35 @@ class PrivacyTests(unittest.TestCase):
                 self.assertNotIn("private text",str(events))
                 self.assertNotIn("confidential note",str(events))
             self.assertEqual(len(orders(db,config)),28)
+
+    def test_retention_review_is_read_only_and_uses_closure(self):
+        import sqlite3
+        from forge_commerce import retention_review
+        config={"currency":"PHP","variants":[{"sku":"item","item":"Item","label":"Standard","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            self.assertEqual(retention_review(db)["older"],0)
+            self.assertFalse(db.exists())
+            a=register(db,"buyer-a","long-password-123")
+            fields={"name":"Buyer","email":"buyer@example.invalid","qty-item":"1"}
+            old=submit(db,config,fields,a)["id"]
+            recent=submit(db,config,fields)["id"]
+            active=submit(db,config,fields)["id"]
+            unknown=submit(db,config,fields)["id"]
+            guest=submit(db,config,fields)["id"]
+            for identity in (old,recent,unknown,guest):
+                transition(db,config,identity,"cancelled")
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("UPDATE cart_order SET created_at=datetime('now','-500 days')")
+                conn.execute("UPDATE cart_event SET created_at=datetime('now','-400 days') WHERE order_id IN (?,?)",(old,guest))
+                conn.execute("DELETE FROM cart_event WHERE order_id=?",(unknown,))
+            before=db.read_bytes()
+            report=retention_review(db)
+            self.assertEqual((report["older"],report["account_linked"],report["unlinked"],report["unknown_closure"],report["active"]),(2,1,1,1,1))
+            self.assertEqual({row["id"] for row in report["sample"]},{old,guest})
+            self.assertNotIn("buyer@example.invalid",str(report))
+            self.assertEqual(retention_review(db,730)["older"],0)
+            self.assertEqual(db.read_bytes(),before)
+            for bad in (True,0,31,365.0):
+                with self.assertRaises(ValueError):
+                    retention_review(db,bad)

@@ -63,11 +63,28 @@ def handler(root,api,password):
             if not self.valid_host():
                 return self.reply(403)
             path=urlsplit(self.path)
-            if path.path!="/":
+            if path.path not in ("/","/retention"):
                 return self.reply(404)
             _,session=self.session()
             if not session:
                 return self.login_page()
+            if path.path=="/retention":
+                try:
+                    args=parse_qs(path.query,max_num_fields=1,strict_parsing=True)
+                    if set(args)-{"days"} or any(len(v)!=1 for v in args.values()):
+                        raise ValueError()
+                    report=commerce.retention_review(db,int(args.get("days",["365"])[0]))
+                except (ValueError,KeyError):
+                    return self.reply(400,page("Invalid review window",'<a href="/">Return to inbox</a>'))
+                body='<p><a href="/">Return to inbox</a></p><p>Read-only review of closed carts by last recorded status transition. Age alone does not authorize deletion; confirm business, legal and accounting obligations separately. No records are changed.</p><form method="get" action="/retention"><label>Review age <select name="days">'+"".join('<option value="'+str(n)+'"'+(" selected" if n==report["days"] else "")+'>'+str(n)+' days</option>' for n in commerce.RETENTION_WINDOWS)+'</select></label><button>Review retention</button></form><dl>'
+                for label,key in (("Older closed carts","older"),("Account-linked","account_linked"),("Unlinked or guest","unlinked"),("Unknown closure date (excluded)","unknown_closure"),("Active carts (excluded)","active")):
+                    body+="<dt>"+label+"</dt><dd>"+str(report[key])+"</dd>"
+                body+='</dl><h2>Oldest matching carts (up to 25)</h2>'
+                if not report["sample"]:
+                    body+="<p>No matching closed carts.</p>"
+                for row in report["sample"]:
+                    body+='<p>Cart #'+str(row["id"])+' — '+escape(row["status"])+' — '+escape(row["closed_at"])+' UTC — '+("account-linked" if row["account_linked"] else "unlinked or guest")+'</p>'
+                return self.reply(200,page("Cart retention review",body))
             try:
                 query=parse_qs(path.query,max_num_fields=3,strict_parsing=True)
                 if set(query)-{"status","page","contacts"} or any(len(v)!=1 for v in query.values()):
@@ -119,7 +136,7 @@ def handler(root,api,password):
                     body+='<form action="/stock" method="post">'+csrf+hidden("item",item)+'<label>'+escape(item)+' available quantity <input type="number" name="quantity" min="0" max="1000000" required value="'+str(qty)+'"></label><button>Adjust '+escape(item)+'</button></form>'
                 body+="</section>"
             if config:
-                body+='<section><h2>Cart orders</h2><p>'+str(cart_page["total"])+' matching carts</p>'
+                body+='<section><h2>Cart orders</h2><p><a href="/retention">Review cart retention</a></p><p>'+str(cart_page["total"])+' matching carts</p>'
                 for order in cart_page["rows"]:
                     body+='<article><h3>Cart #'+str(order["id"])+'</h3><p>'+escape(order["name"]+" — "+order["email"]+" — "+order["status"])+'</p><ul>'
                     for line in order["lines"]:

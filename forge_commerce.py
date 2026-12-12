@@ -2,6 +2,7 @@
 import json,re,sqlite3
 from html import escape
 from contextlib import closing
+from pathlib import Path
 SKU=re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 EMAIL=re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 TRANSITIONS={"pending":{"accepted","declined","cancelled"},"accepted":{"fulfilled","cancelled"}}
@@ -162,6 +163,48 @@ def clear_contact_notes(db,config,customer_id,revision):
         conn.execute("INSERT INTO cart_contact_profile VALUES (?,?,?,?) ON CONFLICT(customer_id) DO UPDATE SET note='',revision=excluded.revision",(customer_id,previous[0],"",revision+1))
         conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer_id,json.dumps(dict(label=previous[0])),json.dumps(dict(label=previous[0],notes_cleared=True))))
         return revision+1
+
+RETENTION_WINDOWS=(30,90,180,365,730)
+def retention_review(db,days=365):
+    """Read-only review of closed carts; no authorization to erase records."""
+    if type(days) is not int or days not in RETENTION_WINDOWS:
+        raise ValueError("Invalid review window")
+    result={"days":days,"older":0,"account_linked":0,"unlinked":0,"unknown_closure":0,"active":0,"sample":[]}
+    path=Path(db).resolve()
+    if not path.is_file():
+        return result
+    with closing(sqlite3.connect(path.as_uri()+"?mode=ro",uri=True)) as conn, conn:
+        conn.execute("BEGIN")
+        tables={r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if "cart_order" not in tables:
+            return result
+        columns={r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}
+        account="o.account_id" if "account_id" in columns else "NULL"
+        result["active"]=conn.execute("SELECT count(*) FROM cart_order WHERE status IN ('pending','accepted')").fetchone()[0]
+        if "cart_event" not in tables:
+            result["unknown_closure"]=conn.execute("SELECT count(*) FROM cart_order WHERE status IN ('fulfilled','cancelled','declined')").fetchone()[0]
+            return result
+        # Missing, mismatched or malformed terminal events are excluded.
+        query="""WITH closed AS (
+            SELECT o.id,o.status,"""+account+""" AS account_id,
+                   CASE WHEN e.status=o.status AND datetime(e.created_at)<=datetime('now')
+                        THEN datetime(e.created_at) END AS closed_at
+            FROM cart_order o LEFT JOIN cart_event e ON e.id=(
+                SELECT id FROM cart_event WHERE order_id=o.id ORDER BY id DESC LIMIT 1
+            ) WHERE o.status IN ('fulfilled','cancelled','declined')
+        ) """
+        cutoff="-"+str(days)+" days"
+        older,linked,unknown=conn.execute(query+"""
+            SELECT coalesce(sum(closed_at<=datetime('now',?)),0),
+                   coalesce(sum(closed_at<=datetime('now',?) AND account_id IS NOT NULL),0),
+                   coalesce(sum(closed_at IS NULL),0) FROM closed
+        """,(cutoff,cutoff)).fetchone()
+        result.update(older=older,account_linked=linked,unlinked=older-linked,unknown_closure=unknown)
+        result["sample"]=[dict(id=i,status=s,closed_at=t,account_linked=bool(a)) for i,s,t,a in conn.execute(query+"""
+            SELECT id,status,closed_at,account_id IS NOT NULL FROM closed
+            WHERE closed_at<=datetime('now',?) ORDER BY closed_at,id LIMIT 25
+        """,(cutoff,))]
+        return result
 
 def stock(db,config,sku=None,quantity=None):
     with closing(sqlite3.connect(db)) as conn, conn:
