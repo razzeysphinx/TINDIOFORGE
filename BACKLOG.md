@@ -281,3 +281,5 @@ Inline browser test correction reads actual textarea value as JSON (not textCont
 Alignment checkbox fix: suppress both input and change bubbling to generator so live preview does not recreate the selection panel before the user applies a batch. Browser rerun pending.
 
 Visual component rows: add, duplicate, remove, reorder in inline draft; one–12 rows, explicit apply/discard, controls frozen during server validation, no implicit generator submission. Browser regression pending.
+
+Component duplication uses tree sibling insertion with copied validated geometry and independent content; cross-page clipboard pastes only authored content as root full-width block, cap five, session-only, logout clearing. Structural changes clear layout-only undo history to prevent stale block keys; no cross-account copying. Browser tests pending.
