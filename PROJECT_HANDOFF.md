@@ -60,3 +60,5 @@ Original design catalog now 84 entries and 40 layouts with three additional sema
 F01/F03 increment adds three reviewed reference-only records (16 total) and inventory concurrency/exact identity validation. No upstream code imported. Motion 07a2102 all workflows green (including WebGL fallback); b38ce09 and 1063d20 Registry/Docker passed, browser last observed running. New CI pending.
 
 Baseline d6bf711 all workflows green (Registry 48929325412, Docker 48929325506, Browser 48929325532, Live 48929325542). Catalog reaches interim target of 100 entries and 50 layouts, three new render patterns; CI pending. MASTER_SPEC full commercial scope remains open.
+
+Session-local block style clipboard added across home/page with undo/reset and no geometry mutation. Catalog 89ade68 pending CI at commit. Latest browser regression pending.
