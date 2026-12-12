@@ -170,6 +170,12 @@ class BusinessTests(unittest.TestCase):
             self.assertNotIn("Private name",str(report))
             self.assertEqual(request_day(db,later.isoformat(),"accepted",1,1)["rows"][0]["id"],legacy)
             self.assertEqual(request_day(db,later.isoformat(),"pending")["total"],1)
+            self.assertEqual([row["id"] for row in request_day(db,later.isoformat(),provider="A")["rows"]],[a,b])
+            self.assertEqual([row["id"] for row in request_day(db,later.isoformat(),provider="")["rows"]],[legacy])
+            self.assertEqual(request_day(db,later.isoformat(),"pending",provider="A")["total"],1)
+            self.assertEqual(request_day(db,later.isoformat(),provider="Missing")["total"],0)
+            with self.assertRaises(ValueError):
+                request_day(db,later.isoformat(),provider=True)
             self.assertEqual(request_day(db,day.isoformat())["total"],1)
             for args in (("bad",),("9999-12-31",),(day.isoformat(),"cancelled"),(day.isoformat(),"all",101)):
                 with self.assertRaises(ValueError):

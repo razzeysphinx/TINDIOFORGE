@@ -65,13 +65,15 @@ def request_page(db,status="all",limit=50,offset=0):
         rows=[dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=s,created_at=created) for i,n,item,industry,details,s,created in conn.execute(query,(*params,limit,offset))]
         return {"rows":rows,"counts":counts,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
 
-def request_day(db,day,status="all",limit=50,offset=0):
+def request_day(db,day,status="all",limit=50,offset=0,provider=None):
     """Operator schedule: actual allocation snapshots, not recalculated durations."""
     if not isinstance(day,str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",day):
         raise ValueError("Invalid schedule date")
     date=dt.date.fromisoformat(day)
     if not 1900<=date.year<=9998 or status not in {"all","pending","accepted","fulfilled"} or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
         raise ValueError("Invalid schedule filter")
+    if provider is not None and (not isinstance(provider,str) or len(provider)>100):
+        raise ValueError("Invalid provider filter")
     start=day+"T00:00:00"
     end=(date+dt.timedelta(days=1)).isoformat()+"T00:00:00"
     # Legacy rows without an allocation retain their requested date/time and
@@ -98,6 +100,9 @@ def request_day(db,day,status="all",limit=50,offset=0):
         OR (recorded=0 AND day=? AND typeof(requested_time)='text'))
         AND (?='all' OR status=?)"""
     params=(end,start,day,status,status)
+    if provider is not None:
+        where+=" AND coalesce(provider,'')=?"
+        params=(*params,provider)
     with closing(sqlite3.connect(db)) as conn,conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn)

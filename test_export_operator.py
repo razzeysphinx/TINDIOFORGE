@@ -51,6 +51,12 @@ class OperatorTests(unittest.TestCase):
                 self.assertIn("Daily booking schedule",schedule)
                 self.assertIn("0 matching schedule entries",schedule)
                 self.assertNotIn("Request #1",schedule)
+                self.assertIn('name="provider"',schedule)
+                with client.open(base+"/schedule?provider=unassigned") as response:
+                    self.assertIn('value="unassigned" selected',response.read().decode())
+                with self.assertRaises(HTTPError) as e:
+                    client.open(base+"/schedule?provider=unknown")
+                self.assertEqual(e.exception.code,400)
                 with self.assertRaises(HTTPError) as e:
                     client.open(base+"/schedule?day=bad")
                 self.assertEqual(e.exception.code,400)

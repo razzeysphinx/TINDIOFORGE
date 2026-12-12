@@ -104,25 +104,32 @@ def handler(root,api,password):
                 return self.reply(200,page("Contact cart history",body+'</nav>'))
             if path.path=="/schedule":
                 try:
-                    args=parse_qs(path.query,max_num_fields=3,strict_parsing=True)
-                    if set(args)-{"day","status","page"} or any(len(v)!=1 for v in args.values()):
+                    args=parse_qs(path.query,max_num_fields=4,strict_parsing=True,keep_blank_values=True)
+                    if set(args)-{"day","status","page","provider"} or any(len(v)!=1 for v in args.values()):
                         raise ValueError()
                     day=args.get("day",[dt.date.today().isoformat()])[0]
                     state=args.get("status",["all"])[0]
                     number=int(args.get("page",["1"])[0])
                     if not 1<=number<=100000:
                         raise ValueError()
-                    report=api.request_day(db,day,state,50,(number-1)*50)
+                    # Opaque filter values keep provider names out of URLs/logs.
+                    options={"all":None,"unassigned":""}
+                    for name in api.project_settings().get("providers",{}):
+                        options["p-"+hashlib.sha256(name.encode("utf-8")).hexdigest()]=name
+                    selected=args.get("provider",["all"])[0]
+                    if selected not in options:
+                        raise ValueError()
+                    report=api.request_day(db,day,state,50,(number-1)*50,options[selected])
                 except (ValueError,KeyError):
                     return self.reply(400,page("Invalid schedule filter",'<a href="/">Return to inbox</a>'))
-                body='<p><a href="/">Return to inbox</a></p><p>Business server local dates and times. Accepted and fulfilled entries use recorded allocations when available. Pending requests are not confirmed; older entries without allocation have unknown duration. This is not an availability calendar.</p><form method="get" action="/schedule"><label>Schedule date <input name="day" type="date" required value="'+escape(day,quote=True)+'"></label><label>Schedule status <select name="status">'+"".join('<option'+(" selected" if s==state else "")+'>'+s+'</option>' for s in ("all","pending","accepted","fulfilled"))+'</select></label><button>View schedule</button></form><p>'+str(report["total"])+' matching schedule entries</p>'
+                body='<p><a href="/">Return to inbox</a></p><p>Business server local dates and times. Accepted and fulfilled entries use recorded allocations when available. Pending requests are not confirmed; older entries without allocation have unknown duration. This is not an availability calendar.</p><form method="get" action="/schedule"><label>Schedule date <input name="day" type="date" required value="'+escape(day,quote=True)+'"></label><label>Schedule status <select name="status">'+"".join('<option'+(" selected" if s==state else "")+'>'+s+'</option>' for s in ("all","pending","accepted","fulfilled"))+'</select></label><label>Schedule provider <select name="provider">'+"".join('<option value="'+key+'"'+(" selected" if key==selected else "")+'>'+escape("All providers (including historical)" if value is None else "Unassigned" if value=="" else value)+'</option>' for key,value in options.items())+'</select></label><button>View schedule</button></form><p>'+str(report["total"])+' matching schedule entries</p>'
                 for row in report["rows"]:
                     body+='<article><h2>Request #'+str(row["id"])+' — '+escape(row["item"])+'</h2><p>'+escape(row["status"])+' · '+escape(str(row["start"]))+' — '+escape(str(row["end"]) if row["recorded"] else "End not recorded")+'</p>'
                     if row["provider"]:
                         body+='<p>Provider: '+escape(str(row["provider"]))+'</p>'
                     body+='</article>'
                 body+='<nav aria-label="Schedule pages"><p>Page '+str(number)+'</p>'
-                prefix='/schedule?day='+day+'&amp;status='+state+'&amp;page='
+                prefix='/schedule?day='+day+'&amp;status='+state+'&amp;provider='+selected+'&amp;page='
                 if number>1:
                     body+='<a href="'+prefix+str(number-1)+'">Previous schedule page</a> '
                 if report["total"]>number*50 and number<100000:
