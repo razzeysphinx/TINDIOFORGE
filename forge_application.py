@@ -104,6 +104,35 @@ def calculate(config,values):
         result["addon_lines"]=lines
     return result
 
+def boundary_report(config):
+    """Read-only scenario calculations around authored pricing/eligibility thresholds."""
+    if config is None:
+        raise ValueError("Enable estimate application first")
+    rules=[]
+    if config["addon"] is not None:
+        rules.append(("addon",config["addon"]))
+    rules.extend(("addon-"+rule["id"],rule) for rule in config.get("extra_addons",[]))
+    cases=[]
+    for rate in config["rates"]:
+        item=rate["item"]
+        max_quantity=config["max_quantity"]
+        thresholds={1,max_quantity}
+        for tier in config.get("tiers",[]):
+            if tier["item"]==item:
+                q=tier["minimum_quantity"]
+                thresholds.update((q-1,q))
+        for _,rule in rules:
+            if item in rule["eligible_items"]:
+                q=rule["minimum_quantity"]
+                thresholds.update((max(1,q-1),q))
+        for q in sorted(thresholds):
+            values={"item":item,"quantity":str(q)}
+            eligible=[key for key,rule in rules if item in rule["eligible_items"] and q>=rule["minimum_quantity"]]
+            base=calculate(config,values)
+            inclusive=calculate(config,dict(values,**{key:"yes" for key in eligible}))
+            cases.append(dict(item=item,quantity=q,unit_minor=base["unit_minor"],base_minor=base["total_minor"],eligible_addons=eligible,all_eligible_minor=inclusive["total_minor"]))
+    return {"currency":config["currency"],"cases":cases,"scope":"Boundary examples calculated from authored settings; not independent pricing verification or orders."}
+
 def money(amount,currency):
     return currency+" "+str(amount//100)+"."+str(amount%100).zfill(2)
 

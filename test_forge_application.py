@@ -26,6 +26,22 @@ class ApplicationTests(unittest.TestCase):
         self.assertEqual(report["passed"],report["total"])
         self.assertNotIn('action="/estimate"',generate("Cafe","restaurant","",["Coffee"])["index.html"])
 
+    def test_boundary_examples_cover_tiers_and_eligibility(self):
+        from forge_application import boundary_report
+        config=normalize(dict(CONFIG,tiers=[{"item":"Coffee","minimum_quantity":5,"price_minor":9000}],addon=dict(CONFIG["addon"],minimum_quantity=3)),["Coffee"])
+        report=boundary_report(config)
+        self.assertEqual([row["quantity"] for row in report["cases"]],[1,2,3,4,5,10])
+        rows={row["quantity"]:row for row in report["cases"]}
+        self.assertEqual(rows[2]["eligible_addons"],[])
+        self.assertEqual(rows[3]["eligible_addons"],["addon"])
+        self.assertEqual(rows[3]["all_eligible_minor"],40000)
+        self.assertEqual(rows[5]["unit_minor"],9000)
+        self.assertEqual(rows[5]["base_minor"],45000)
+        self.assertEqual(rows[5]["all_eligible_minor"],47500)
+        self.assertEqual(report["currency"],"PHP")
+        with self.assertRaises(ValueError):
+            boundary_report(None)
+
     def test_conditional_addon_and_legacy_configuration(self):
         config=normalize(CONFIG,["Coffee"])
         self.assertEqual(config["addon"]["minimum_quantity"],1)

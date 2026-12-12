@@ -227,3 +227,6 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 - de07e76 expanded capacity: Registry 48979687469 and Docker 48979687482 passed; Browser 48979687489 job succeeded at observation.
 
 - de07e76 expanded capacity: Browser 48979687489 completed successfully, all three workflows green.
+
+- c1e04e0 page duplication: Registry 48980161793, Docker 48980161734, Browser 48980161739 passed.
+- d1b82f8 Unicode search: Registry 48980265490, Docker 48980265476, Browser 48980265451 passed.

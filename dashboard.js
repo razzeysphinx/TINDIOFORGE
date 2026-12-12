@@ -1120,6 +1120,7 @@ let applicationTestGeneration=0;
 function clearApplicationTest(reset=false){
  applicationTestGeneration++;
  el("application-test-result").textContent="";
+ el("application-boundary-result").replaceChildren();
  if(reset){el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
 }
 for(const event of ["input","change"]){
@@ -1144,6 +1145,23 @@ el("application-test-run").addEventListener("click",async()=>{
    output.textContent="Estimated total: "+money(result.total_minor)+" · Items subtotal: "+money(result.subtotal_minor)+" · Add-on: "+money(result.addon_minor);
   }
  }catch(err){if(current())output.textContent="Test rejected. Check rates, quantity and add-on eligibility ("+err.message+").";}
+});
+el("application-boundary-run").addEventListener("click",async()=>{
+ const generation=++applicationTestGeneration,session=token,project=currentProject,output=el("application-boundary-result");
+ output.replaceChildren();
+ try{
+  const {application,items}=applicationTestPayload(),payload={application,items};
+  if(!application){output.textContent="Enable estimate application first.";return;}
+  const snapshot=JSON.stringify(payload);
+  const result=await api("/application/boundaries",payload);
+  const latest=applicationTestPayload();
+  if(generation!==applicationTestGeneration||session!==token||project!==currentProject||snapshot!==JSON.stringify({application:latest.application,items:latest.items}))return;
+  const caption=document.createElement("p");caption.textContent=result.cases.length+" boundary examples · "+result.scope;output.append(caption);
+  const table=document.createElement("table"),head=document.createElement("thead"),tr=document.createElement("tr"),body=document.createElement("tbody");
+  for(const title of ["Item","Quantity","Unit price","Base total","Eligible add-ons","With all eligible add-ons"]){const th=document.createElement("th");th.scope="col";th.textContent=title;tr.append(th);}head.append(tr);table.append(head,body);
+  const money=amount=>result.currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");
+  for(const row of result.cases){const line=document.createElement("tr");for(const value of [row.item,row.quantity,money(row.unit_minor),money(row.base_minor),row.eligible_addons.join(", ")||"None",money(row.all_eligible_minor)]){const td=document.createElement("td");td.textContent=value;line.append(td);}body.append(line);}output.append(table);
+ }catch(err){if(generation===applicationTestGeneration&&session===token&&project===currentProject)output.textContent="Boundary report rejected. Check application settings ("+err.message+").";}
 });
 const applicationHistoryFields=["application-enabled","application-title","application-currency","application-max","application-rates","application-tiers","application-addon-label","application-addon-price","application-addon-billing","application-addon-min","application-addon-items","application-extra-addons"];
 let applicationUndo=[],applicationRedo=[],applicationLast=null,applicationHistoryEpoch=0;
