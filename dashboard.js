@@ -561,27 +561,54 @@ function renderAlignment(scope,key){
  const width=viewport==="mobile"?"mobile":viewport==="tablet"?"tablet":"span";
  panel.replaceChildren();panel.hidden=true;
  if(!key||key==="section:request")return;
- let siblings=[];
- function search(nodes){if(nodes.some(n=>n.block?.key===key)){siblings=nodes.filter(n=>n.block&&n.block.key!=="section:request").map(n=>n.block.key);return true;}return nodes.some(n=>n.children&&search(n.children));}
- search(layoutTree(plan));
+ let siblings=[],siblingNodes=null,parent=null,depth=0;
+ const tree=layoutTree(plan);
+ function search(nodes,level=0,owner=null){
+  if(nodes.some(n=>n.block?.key===key)){siblings=nodes.filter(n=>n.block&&n.block.key!=="section:request").map(n=>n.block.key);siblingNodes=nodes;parent=owner;depth=level;return true;}
+  return nodes.some(n=>n.children&&search(n.children,level+1,{node:n,siblings:nodes}));
+ }
+ search(tree);
  const primary=plan.find(b=>b.key===key);
  if(!primary||!siblings.length)return;
  panel.hidden=false;
- const heading=document.createElement("h4");heading.textContent="Align and size blocks";panel.append(heading);
+ const heading=document.createElement("h4");heading.textContent="Align, size and group blocks";panel.append(heading);
  const note=document.createElement("p");note.textContent="Current viewport: "+viewport+". Select additional sibling blocks to apply one undoable change. Request forms and nested group boundaries are protected.";panel.append(note);
  const checks=[];
  for(const id of siblings.filter(k=>k!==key)){
   const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label",scope+" include "+labels.get(id));
-  for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also align "+labels.get(id)));panel.append(label);checks.push({id,check});
+  for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also select "+labels.get(id)));panel.append(label);checks.push({id,check});
  }
  const names={3:"quarter",4:"third",6:"half",12:"full"};
- for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"]]){
+ for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"],["group","Group selected siblings"],["ungroup","Dissolve immediate group"]]){
   const button=document.createElement("button");button.type="button";button.textContent=label;
   if(action==="responsive-reset")button.disabled=viewport==="desktop";
+  if(action==="group")button.disabled=depth>=8||siblings.length<2;
+  if(action==="ungroup")button.disabled=!parent||layerContainsRequest(parent.node);
   button.addEventListener("click",()=>{
    if(inspectorSelection[scope]!==key||!panel.isConnected||!button.isConnected)return;
    const chosen=new Set([key,...checks.filter(x=>x.check.checked).map(x=>x.id)]);
    const targets=plan.filter(b=>chosen.has(b.key));
+   if(action==="group"||action==="ungroup"){
+    if(action==="group"){
+     if(depth>=8||!siblingNodes)return;
+     const positions=siblingNodes.map((n,i)=>n.block&&chosen.has(n.block.key)?i:-1).filter(i=>i>=0);
+     if(positions.length<2){message("Select at least two sibling blocks to group");return;}
+     if(positions[positions.length-1]-positions[0]+1!==positions.length){message("Select consecutive sibling blocks to preserve layout order");return;}
+     (page?pageVisualSnapshot:rememberCanvas)();
+     const children=siblingNodes.splice(positions[0],positions.length);
+     siblingNodes.splice(positions[0],0,{width:"full",children});
+    }else{
+     if(!parent||layerContainsRequest(parent.node))return;
+     const at=parent.siblings.indexOf(parent.node);
+     if(at<0)return;
+     (page?pageVisualSnapshot:rememberCanvas)();
+     parent.siblings.splice(at,1,...parent.node.children);
+    }
+    const next=flattenLayoutTree(tree);
+    if(page){pageVisualLayout=next;refreshPageVisual();}else{canvasState=next;queuePreview();}
+    message(action==="group"?"Selected siblings grouped":"Immediate group dissolved; child order preserved");
+    return;
+   }
    if(action==="match"&&targets.length<2){message("Select at least one additional sibling to match width");return;}
    if(action==="responsive-reset"){
     if(viewport==="desktop")return;
