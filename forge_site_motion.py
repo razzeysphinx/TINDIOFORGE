@@ -191,12 +191,20 @@ def parse_gltf(raw,kind):
 def parse_model(config):
     return parse_obj(config["obj"]) if config["mode"]=="obj-mesh-viewer" else parse_gltf(decode_model(config["model"]),config["format"])
 
+MODEL_COLORS=("teal","slate","sand","rose")
+MODEL_LIGHTS=("front","side","top")
+DEFAULT_APPEARANCE={"color":"teal","light":"front","ambient":40}
+def model_appearance(value):
+    if not isinstance(value,dict) or set(value)!=set(DEFAULT_APPEARANCE) or value["color"] not in MODEL_COLORS or value["light"] not in MODEL_LIGHTS or type(value["ambient"]) is not int or not 20<=value["ambient"]<=80:
+        raise ValueError("Invalid model appearance")
+    return dict(value)
+
 def normalize(config):
     if not isinstance(config,dict) or not isinstance(config.get("mode"),str) or config["mode"] not in MODES:
         raise ValueError("Invalid Canvas effect")
     model=config["mode"] in MODEL_MODES
     required={"mode","title","asset_ids","intensity","progress","duration"}|(({"obj"} if config["mode"]=="obj-mesh-viewer" else {"model","format"})|{"description","authorized"} if model else set())
-    if set(config)!=required:
+    if not required<=set(config)<=required|({"appearance"} if model else set()):
         raise ValueError("Invalid Canvas effect")
     title,ids=config["title"],config["asset_ids"]
     if not isinstance(title,str) or not 1<=len(title.strip())<=100 or not isinstance(ids,list) or not (len(ids)==0 if model else 1<=len(ids)<=4) or any(type(i) is not int or i<=0 for i in ids) or len(set(ids))!=len(ids):
@@ -205,6 +213,8 @@ def normalize(config):
         if config["authorized"] is not True or not isinstance(config["description"],str) or not 1<=len(config["description"].strip())<=300:
             raise ValueError("Model rights and description required")
         parse_model(config)
+        if "appearance" in config:
+            model_appearance(config["appearance"])
     if config["mode"] in {"before-after-hero","3d-parallax","product-carousel-3d"} and len(ids)<2:
         raise ValueError("Choose at least two images")
     for key,low,high in (("intensity",0,100),("progress",0,100),("duration",200,5000)):
@@ -229,9 +239,13 @@ def render(media,token,config):
 def render_model(c):
     mesh=parse_model(c)
     data=escape(json.dumps(mesh,separators=(",",":")),quote=True)
+    appearance=model_appearance(c.get("appearance",DEFAULT_APPEARANCE))
+    def select(key,label,options):
+        return '<label>'+label+' <select data-motion-control="'+key+'">'+ "".join('<option value="'+name+'"'+(" selected" if name==appearance[key] else "")+'>'+name.title()+'</option>' for name in options)+'</select></label>'
+    styling=select("color","Model surface color",MODEL_COLORS)+select("light","Model light direction",MODEL_LIGHTS)+'<label>Ambient light <input type="range" data-motion-control="ambient" min="20" max="80" value="'+str(appearance["ambient"])+'"></label>'
     summary=str(len(mesh["vertices"]))+" vertices, "+str(len(mesh["faces"]))+" triangular faces."
-    html='<section class="forge-site-motion" data-effect="'+c["mode"]+'" data-duration="'+str(c["duration"])+'" data-mesh="'+data+'"><h2>'+escape(c["title"])+'</h2><p>'+escape(c["description"])+'</p><p>'+summary+'</p><div data-motion-control="interactive" hidden><label>Effect progress <input type="range" data-motion-control="progress" min="0" max="100" value="'+str(c["progress"])+'"></label><label>Effect intensity <input type="range" data-motion-control="intensity" min="0" max="100" value="'+str(c["intensity"])+'"></label><label>Viewer zoom <input type="range" data-motion-control="zoom" min="70" max="130" value="100"></label><label><input type="checkbox" data-motion-control="reduced"> Reduce motion</label><button type="button" data-motion-control="play">Play effect once</button><button type="button" data-motion-control="pause">Pause effect</button><canvas data-motion-control="stage" width="800" height="450" role="img" aria-label="Interactive mesh viewer">Model description above.</canvas></div><p data-motion-control="effect-description" role="status"></p></section>'
-    metadata={"mode":c["mode"],"title":c["title"],"runtime":"original bounded WebGL depth-tested mesh renderer with Canvas perspective fallback","vertices":len(mesh["vertices"]),"triangles":len(mesh["faces"]),"digest":hashlib.sha256(c["obj"].encode("ascii") if c["mode"]=="obj-mesh-viewer" else decode_model(c["model"])).hexdigest(),"format":"obj" if c["mode"]=="obj-mesh-viewer" else c["format"],"rights":"User attested authorization; not independently verified","settings":{k:c[k] for k in ("intensity","progress","duration")}}
+    html='<section class="forge-site-motion" data-effect="'+c["mode"]+'" data-duration="'+str(c["duration"])+'" data-mesh="'+data+'"><h2>'+escape(c["title"])+'</h2><p>'+escape(c["description"])+'</p><p>'+summary+'</p><div data-motion-control="interactive" hidden><label>Effect progress <input type="range" data-motion-control="progress" min="0" max="100" value="'+str(c["progress"])+'"></label><label>Effect intensity <input type="range" data-motion-control="intensity" min="0" max="100" value="'+str(c["intensity"])+'"></label><label>Viewer zoom <input type="range" data-motion-control="zoom" min="70" max="130" value="100"></label>'+styling+'<label><input type="checkbox" data-motion-control="reduced"> Reduce motion</label><button type="button" data-motion-control="play">Play effect once</button><button type="button" data-motion-control="pause">Pause effect</button><canvas data-motion-control="stage" width="800" height="450" role="img" aria-label="Interactive mesh viewer">Model description above.</canvas></div><p data-motion-control="effect-description" role="status"></p></section>'
+    metadata={"mode":c["mode"],"title":c["title"],"runtime":"original bounded WebGL depth-tested mesh renderer with Canvas perspective fallback","vertices":len(mesh["vertices"]),"triangles":len(mesh["faces"]),"digest":hashlib.sha256(c["obj"].encode("ascii") if c["mode"]=="obj-mesh-viewer" else decode_model(c["model"])).hexdigest(),"format":"obj" if c["mode"]=="obj-mesh-viewer" else c["format"],"appearance":appearance,"rights":"User attested authorization; not independently verified","settings":{k:c[k] for k in ("intensity","progress","duration")}}
     return html,CSS,metadata
 
 CSS=".forge-site-motion canvas{display:block;width:100%;height:auto;background:#101c21}.forge-site-motion [hidden]{display:none!important}.forge-motion-source{display:flex;flex-wrap:wrap;gap:1rem}.forge-motion-source figure{margin:0;min-width:0;max-width:100%}.forge-motion-source img{display:block;max-width:100%;height:auto}.forge-site-motion input[type=range]{width:100%}"

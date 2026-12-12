@@ -157,3 +157,5 @@ d6bf711 Registry 48929325412 (118 tests), Docker 48929325506, Browser 4892932553
 91ea3bc Registry 48934867406 and Docker 48934867441 passed; Browser 48934867484 failed booking provider locator after previous seven framework builds. bfe9672 Registry 48935019777 passed; Browser 48935019860 failed whole-group drag, sibling map drag and rejected cross-parent drop had passed. Follow-up fixes pending verification.
 
 8b61dbf Registry 48935390090 (125 tests) and Docker 48935390115 passed. Browser 48935390097 and 43f1001 browser 48935287660 failed on Playwright option disabled assertion despite logged native disabled/hidden attributes. Corrected assertion to inspect attribute and actual DOM properties; subsequent selection, submission and no-JS tests retained. CI pending.
+
+5709846 Registry 48936255446 and Docker 48936255416 passed; Browser 48936255616 actual framework suite passed, full workflow pending at observation. 87ab582 Registry 48936474782 and Docker 48936474734 passed, Browser 48936474779 pending. Model appearance increment pending CI.

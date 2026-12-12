@@ -90,3 +90,5 @@ Daily schedule increment added after browser correction 43f1001. Accepted/fulfil
 8b61dbf browser failure confirmed to be native option assertion mismatch; group drag tests passed. Correction committed; full workflow rerun pending.
 
 5709846 fixes prior Playwright option-state false failure; CI pending. Restricted glTF/GLB viewer committed as new mode, 16 total. OBJ remains backward compatible. Full arbitrary model importing still excluded; CI pending.
+
+87ab582 glTF/GLB Registry/Docker passed, browser pending. 5709846 actual framework browser suite passed after native disabled-option assertion fix. Model appearance controls and dashboard import regression added; latest CI pending.

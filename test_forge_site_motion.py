@@ -92,3 +92,16 @@ class SiteMotionTests(unittest.TestCase):
         for bad in (gltf_fixture()[:-1],b"glTF",gltf_fixture()+b"xxxx"):
             with self.assertRaises(ValueError):
                 parse_gltf(bad,"glb")
+
+    def test_model_appearance_and_legacy_defaults(self):
+        from forge_site_motion import normalize,render,DEFAULT_APPEARANCE
+        config=dict(mode="obj-mesh-viewer",title="Mesh",asset_ids=[],intensity=60,progress=50,duration=1200,obj=OBJ_FIXTURE,description="Actual mesh",authorized=True)
+        self.assertEqual(render(None,None,config)[2]["appearance"],DEFAULT_APPEARANCE)
+        appearance={"color":"sand","light":"side","ambient":65}
+        html,_,metadata=render(None,None,dict(config,appearance=appearance))
+        self.assertEqual(metadata["appearance"],appearance)
+        self.assertIn('<option value="sand" selected>',html)
+        self.assertIn('<option value="side" selected>',html)
+        for bad in (dict(appearance,color="url(evil)"),dict(appearance,light=[]),dict(appearance,ambient=True),dict(appearance,ambient=100),dict(appearance,shader="code")):
+            with self.assertRaises(ValueError):
+                normalize(dict(config,appearance=bad))

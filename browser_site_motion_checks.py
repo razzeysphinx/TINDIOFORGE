@@ -63,6 +63,15 @@ def main():
                     expect(page.get_by_text("Fixture tetrahedron",exact=True)).to_be_visible()
                     page.get_by_label("Viewer zoom").press("End")
                     assert canvas.evaluate("c=>c.toDataURL()")!=initial
+                    before_color=canvas.evaluate("c=>c.toDataURL()")
+                    page.get_by_label("Model surface color").select_option("sand")
+                    assert canvas.evaluate("c=>c.toDataURL()")!=before_color
+                    before_light=canvas.evaluate("c=>c.toDataURL()")
+                    page.get_by_label("Model light direction").select_option("side")
+                    assert canvas.evaluate("c=>c.toDataURL()")!=before_light
+                    before_ambient=canvas.evaluate("c=>c.toDataURL()")
+                    page.get_by_label("Ambient light").press("End")
+                    assert canvas.evaluate("c=>c.toDataURL()")!=before_ambient
                 if mode=="product-carousel-3d":
                     page.get_by_role("button",name="Next product image").click()
                     expect(page.get_by_label("Image panel")).to_have_value("1")
@@ -100,6 +109,9 @@ def main():
                     expect(fallback.get_by_text("Fixture tetrahedron",exact=True)).to_be_visible()
                     before=fallback.locator("canvas").evaluate("c=>c.toDataURL()")
                     fallback.get_by_label("Effect progress").press("End")
+                    assert fallback.locator("canvas").evaluate("c=>c.toDataURL()")!=before
+                    before=fallback.locator("canvas").evaluate("c=>c.toDataURL()")
+                    fallback.get_by_label("Model surface color").select_option("rose")
                     assert fallback.locator("canvas").evaluate("c=>c.toDataURL()")!=before
                     fallback.close()
             finally:

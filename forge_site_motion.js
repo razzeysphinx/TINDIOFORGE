@@ -239,7 +239,9 @@ void main(){vec4 tex=texture2D(u_image,v_uv);gl_FragColor=vec4(tex.rgb*v_shade,1
 }
 // Bounded perspective projection of server-normalized triangles. Painter sorting
 // is suitable for simple meshes, not a general depth-buffered rendering engine.
-function drawMesh(ctx,mesh,w,h,progress,intensity,zoom){
+const meshColors={teal:[92,202,178],slate:[157,182,209],sand:[222,182,113],rose:[218,135,157]};
+const meshLights={front:[0,0,1],side:[.8660254,0,.5],top:[0,.8660254,.5]};
+function drawMesh(ctx,mesh,w,h,progress,intensity,zoom,appearance){
  const yaw=.25+progress*5.8,tilt=.15+intensity*.65,c=Math.cos(yaw),s=Math.sin(yaw),d=Math.cos(tilt),e=Math.sin(tilt);
  const points=mesh.vertices.map(([x,y,z])=>{const a=x*c+z*s,b=z*c-x*s;return [a,y*d-b*e,y*e+b*d];});
  const project=([x,y,z])=>[w/2+x*h*.9*zoom/(4+z),h/2-y*h*.9*zoom/(4+z)];
@@ -248,9 +250,9 @@ function drawMesh(ctx,mesh,w,h,progress,intensity,zoom){
  for(const {face} of triangles){
   const [a,b,c]=face.map(i=>points[i]),u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
   const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
-  const shade=.4+.6*Math.abs(normal[2])/Math.max(1e-10,Math.hypot(...normal));
+  const shade=appearance.ambient+(1-appearance.ambient)*Math.abs(normal.reduce((sum,n,i)=>sum+n*appearance.light[i],0))/Math.max(1e-10,Math.hypot(...normal));
   ctx.beginPath();face.forEach((i,j)=>{const [x,y]=project(points[i]);if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();
-  ctx.fillStyle="rgb("+Math.round(92*shade)+","+Math.round(202*shade)+","+Math.round(178*shade)+")";ctx.fill();ctx.strokeStyle="#c9f0e6";ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle="rgb("+appearance.color.map(v=>Math.round(v*shade)).join(",")+")";ctx.fill();ctx.strokeStyle="#c9f0e6";ctx.lineWidth=1;ctx.stroke();
  }
 }
 // Fixed shader for validated local triangle geometry. Unlike the Canvas painter
@@ -272,6 +274,8 @@ uniform float u_yaw;
 uniform float u_tilt;
 uniform float u_aspect;
 uniform float u_zoom;
+uniform vec3 u_light;
+uniform float u_ambient;
 varying float v_shade;
 vec3 rotate(vec3 p){
  float c=cos(u_yaw),s=sin(u_yaw),d=cos(u_tilt),e=sin(u_tilt);
@@ -281,11 +285,12 @@ vec3 rotate(vec3 p){
 void main(){
  vec3 p=rotate(a_position),n=rotate(a_normal);
  gl_Position=vec4(p.x*1.8*u_aspect*u_zoom,p.y*1.8*u_zoom,p.z*0.65,4.0+p.z);
- v_shade=0.4+0.6*abs(n.z);
+ v_shade=u_ambient+(1.0-u_ambient)*abs(dot(n,u_light));
 }`);
   const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;
 varying float v_shade;
-void main(){gl_FragColor=vec4(vec3(0.361,0.792,0.698)*v_shade,1.0);}`);
+uniform vec3 u_color;
+void main(){gl_FragColor=vec4(u_color*v_shade,1.0);}`);
   program=gl.createProgram();if(!program)throw Error("Program unavailable");
   gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Mesh link failed");
@@ -305,13 +310,13 @@ void main(){gl_FragColor=vec4(vec3(0.361,0.792,0.698)*v_shade,1.0);}`);
    gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
   }
   gl.uniform1f(gl.getUniformLocation(program,"u_aspect"),h/w);
-  const yaw=gl.getUniformLocation(program,"u_yaw"),tilt=gl.getUniformLocation(program,"u_tilt"),zoom=gl.getUniformLocation(program,"u_zoom");
+  const yaw=gl.getUniformLocation(program,"u_yaw"),tilt=gl.getUniformLocation(program,"u_tilt"),zoom=gl.getUniformLocation(program,"u_zoom"),light=gl.getUniformLocation(program,"u_light"),ambient=gl.getUniformLocation(program,"u_ambient"),surfaceColor=gl.getUniformLocation(program,"u_color");
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
   if(gl.getError()!==gl.NO_ERROR)throw Error("Mesh setup failed");
-  return (ctx,t,k,magnification)=>{
+  return (ctx,t,k,magnification,appearance)=>{
    if(gl.isContextLost())return false;
    gl.viewport(0,0,w,h);gl.clearColor(16/255,28/255,33/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-   gl.uniform1f(yaw,.25+t*5.8);gl.uniform1f(tilt,.15+k*.65);gl.uniform1f(zoom,magnification);
+   gl.uniform1f(yaw,.25+t*5.8);gl.uniform1f(tilt,.15+k*.65);gl.uniform1f(zoom,magnification);gl.uniform3fv(light,appearance.light);gl.uniform1f(ambient,appearance.ambient);gl.uniform3fv(surfaceColor,appearance.color.map(v=>v/255));
    gl.drawArrays(gl.TRIANGLES,0,mesh.faces.length*3);
    if(gl.getError()!==gl.NO_ERROR)return false;
    ctx.drawImage(surface,0,0,w,h);return true;
@@ -333,9 +338,9 @@ function source(i){return images[i%images.length];}
 function pixels(i,w,h){const key=i+":"+w+":"+h;if(sampleCache.has(key))return sampleCache.get(key);const c=offscreen(w,h),g=c.getContext("2d",{willReadFrequently:true});cover(g,source(i),0,0,w,h);const a=g.getImageData(0,0,w,h).data;sampleCache.set(key,a);return a;}
 function color(a,i){return "rgb("+a[i]+","+a[i+1]+","+a[i+2]+")";}
 function draw(){
- if(mesh){const tilt=Number(el("intensity").value)/100,zoom=Number(el("zoom").value)/100;
-  if(shader&&shader(ctx,progress,tilt,zoom))root.dataset.renderer="webgl-mesh";
-  else{drawMesh(ctx,mesh,W,H,progress,tilt,zoom);root.dataset.renderer="canvas2d-mesh";}
+ if(mesh){const tilt=Number(el("intensity").value)/100,zoom=Number(el("zoom").value)/100,appearance={color:meshColors[el("color").value]||meshColors.teal,light:meshLights[el("light").value]||meshLights.front,ambient:clamp(Number(el("ambient").value)/100,.2,.8)};
+  if(shader&&shader(ctx,progress,tilt,zoom,appearance))root.dataset.renderer="webgl-mesh";
+  else{drawMesh(ctx,mesh,W,H,progress,tilt,zoom,appearance);root.dataset.renderer="canvas2d-mesh";}
   el("effect-description").textContent="Perspective triangle mesh. Rotate with progress; adjust tilt and zoom.";return;}
  if(!images.length)return;
  const c=settings(),t=progress,k=c.intensity;ctx.fillStyle="#101c21";ctx.fillRect(0,0,W,H);
@@ -400,7 +405,7 @@ function draw(){
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
  for(const id of ["progress","intensity","panel","reduced"])el(id)?.addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
  if(mesh){try{shader=meshRenderer(mesh,W,H);}catch(error){shader=null;}}
- if(mesh)el("zoom").addEventListener("input",()=>{stop();draw();});
+ if(mesh)for(const id of ["zoom","color","light","ambient"])el(id).addEventListener("input",()=>{stop();draw();});
  if(root.dataset.effect==="product-carousel-3d"){
   const select=el("panel");
   function step(delta){stop();select.value=String((Number(select.value)+delta+images.length)%images.length);setProgress(.5);}
