@@ -18,7 +18,7 @@ def main():
             is_cart=(target=="vue" or interactive) and not booking
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
             settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}}} if booking else None
-            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=dict(CONFIG,addon=dict(CONFIG["addon"],minimum_quantity=2,billing="per-unit" if interactive else "fixed")) if not booking else None),target)
+            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=dict(CONFIG,tiers=[{"item":"Coffee","minimum_quantity":3,"price_minor":11000}],addon=dict(CONFIG["addon"],minimum_quantity=2,billing="per-unit" if interactive else "fixed")) if not booking else None),target)
             for name,content in files.items():
                 path=folder/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -58,13 +58,14 @@ def main():
                 if not booking:
                     expect(page.get_by_label("Estimate item").locator('option[value="Coffee"]')).to_have_text("Coffee — PHP 125.00 / unit")
                     expect(page.get_by_text("Add-on price: PHP 25.00 per "+("unit" if interactive else "estimate")+".",exact=True)).to_be_visible()
+                    expect(page.get_by_text("Coffee: 3+ units — PHP 110.00 / unit",exact=True)).to_be_visible()
                     if interactive:
                         expect(page.get_by_label("Gift wrap")).to_be_disabled()
                     page.get_by_label("Estimate quantity").fill("3")
                     page.get_by_label("Gift wrap").check()
                     page.get_by_role("button",name="Calculate estimate").click()
-                    expect(page.get_by_text("Estimated total: PHP "+("450.00" if interactive else "400.00"),exact=True)).to_be_visible()
-                    for line in ("Unit price: PHP 125.00","Items subtotal: PHP 375.00","Add-on: PHP "+("75.00" if interactive else "25.00")):
+                    expect(page.get_by_text("Estimated total: PHP "+("405.00" if interactive else "355.00"),exact=True)).to_be_visible()
+                    for line in ("Unit price: PHP 110.00","Items subtotal: PHP 330.00","Add-on: PHP "+("75.00" if interactive else "25.00")):
                         expect(page.get_by_text(line,exact=True)).to_be_visible()
                     if interactive:
                         page.get_by_label("Estimate quantity").fill("1")
@@ -94,8 +95,8 @@ def main():
                     fallback.get_by_label("Estimate quantity").fill("3")
                     fallback.get_by_label("Gift wrap").check()
                     fallback.get_by_role("button",name="Calculate estimate").click()
-                    expect(fallback.get_by_text("Items subtotal: PHP 375.00",exact=True)).to_be_visible()
-                    expect(fallback.get_by_text("Estimated total: PHP 450.00",exact=True)).to_be_visible()
+                    expect(fallback.get_by_text("Items subtotal: PHP 330.00",exact=True)).to_be_visible()
+                    expect(fallback.get_by_text("Estimated total: PHP 405.00",exact=True)).to_be_visible()
                     fallback.get_by_role("link",name="Return to website").click()
                     fallback.get_by_label("Name",exact=True).fill("Guest fixture")
                     fallback.get_by_label("Contact email").fill("guest@example.invalid")

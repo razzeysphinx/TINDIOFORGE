@@ -7,7 +7,8 @@ def normalize(config,items):
         return None
     if not isinstance(items,list) or len(items)>100 or any(not isinstance(item,str) or not 1<=len(item.strip())<=200 for item in items):
         raise ValueError("Invalid application catalog")
-    if not isinstance(config,dict) or set(config)!={"version","kind","title","currency","max_quantity","rates","addon"} or type(config["version"]) is not int or config["version"]!=1 or config["kind"]!="quantity-estimate":
+    required={"version","kind","title","currency","max_quantity","rates","addon"}
+    if not isinstance(config,dict) or not required<=set(config)<=required|{"tiers"} or type(config["version"]) is not int or config["version"]!=1 or config["kind"]!="quantity-estimate":
         raise ValueError("Invalid application configuration")
     title=config["title"]
     if not isinstance(title,str) or not 1<=len(title.strip())<=100 or config["currency"] not in ("PHP","USD","EUR") or type(config["max_quantity"]) is not int or not 1<=config["max_quantity"]<=100:
@@ -34,7 +35,26 @@ def normalize(config,items):
         if billing not in ("fixed","per-unit"):
             raise ValueError("Invalid add-on billing")
         addon=dict(label=addon["label"].strip(),price_minor=addon["price_minor"],minimum_quantity=minimum,eligible_items=list(eligible),billing=billing)
-    return dict(version=1,kind="quantity-estimate",title=title.strip(),currency=config["currency"],max_quantity=config["max_quantity"],rates=result,addon=addon)
+    tiers=config.get("tiers",[])
+    if not isinstance(tiers,list) or len(tiers)>60:
+        raise ValueError("Invalid quantity tiers")
+    thresholds=set()
+    counts={}
+    checked=[]
+    for tier in tiers:
+        if not isinstance(tier,dict) or set(tier)!={"item","minimum_quantity","price_minor"} or not isinstance(tier["item"],str) or tier["item"] not in seen or type(tier["minimum_quantity"]) is not int or not 2<=tier["minimum_quantity"]<=config["max_quantity"] or type(tier["price_minor"]) is not int or not 0<=tier["price_minor"]<=100000000:
+            raise ValueError("Invalid quantity tier")
+        key=(tier["item"],tier["minimum_quantity"])
+        counts[key[0]]=counts.get(key[0],0)+1
+        if key in thresholds or counts[key[0]]>5:
+            raise ValueError("Duplicate tier or more than five tiers per item")
+        thresholds.add(key)
+        checked.append(dict(tier))
+    normalized=dict(version=1,kind="quantity-estimate",title=title.strip(),currency=config["currency"],max_quantity=config["max_quantity"],rates=result,addon=addon)
+    if checked:
+        order={row["item"]:i for i,row in enumerate(result)}
+        normalized["tiers"]=sorted(checked,key=lambda row:(order[row["item"]],row["minimum_quantity"]))
+    return normalized
 
 def calculate(config,values):
     if config is None or not isinstance(values,dict) or not {"item","quantity"}<=set(values)<= {"item","quantity","addon"}:
@@ -52,19 +72,25 @@ def calculate(config,values):
     extra=config["addon"]["price_minor"] if "addon" in values else 0
     if "addon" in values and config["addon"].get("billing","fixed")=="per-unit":
         extra*=quantity
-    subtotal=quantity*rate["price_minor"]
-    return dict(item=item,quantity=quantity,unit_minor=rate["price_minor"],subtotal_minor=subtotal,addon_minor=extra,total_minor=subtotal+extra,currency=config["currency"])
+    applicable=[tier for tier in config.get("tiers",[]) if tier["item"]==item and tier["minimum_quantity"]<=quantity]
+    unit=max(applicable,key=lambda tier:tier["minimum_quantity"])["price_minor"] if applicable else rate["price_minor"]
+    subtotal=quantity*unit
+    return dict(item=item,quantity=quantity,unit_minor=unit,subtotal_minor=subtotal,addon_minor=extra,total_minor=subtotal+extra,currency=config["currency"])
 
 def money(amount,currency):
     return currency+" "+str(amount//100)+"."+str(amount%100).zfill(2)
 
 def render(config):
     options="".join('<option value="'+escape(r["item"],quote=True)+'">'+escape(r["item"])+' — '+money(r["price_minor"],config["currency"])+' / unit</option>' for r in config["rates"])
+    tier_note=""
+    if config.get("tiers"):
+        rows="".join("<li>"+escape(tier["item"])+": "+str(tier["minimum_quantity"])+"+ units — "+money(tier["price_minor"],config["currency"])+" / unit</li>" for tier in config["tiers"])
+        tier_note='<div><h3>Quantity pricing</h3><p>The highest qualifying quantity threshold sets the price for every unit of the selected item. Otherwise the listed base price applies.</p><ul>'+rows+'</ul></div>'
     addon=""
     if config["addon"]:
         rule=config["addon"]
         addon='<div data-estimate-addon="true"><label><input type="checkbox" name="addon" value="yes"> '+escape(rule["label"])+'</label><p>Add-on price: '+money(rule["price_minor"],config["currency"])+(' per unit.' if rule.get("billing","fixed")=="per-unit" else ' per estimate.')+'</p><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
-    return '<section aria-label="Estimate application"><h2>'+escape(config["title"])+'</h2><form action="/estimate" method="post"><label>Estimate item <select name="item" aria-label="Estimate item" required>'+options+'</select></label><label>Estimate quantity <input type="number" name="quantity" min="1" max="'+str(config["max_quantity"])+'" value="1" required></label>'+addon+'<button type="submit">Calculate estimate</button></form><p>Estimate only. No order, booking, payment or stock reservation is created.</p></section>'
+    return '<section aria-label="Estimate application"><h2>'+escape(config["title"])+'</h2><form action="/estimate" method="post"><label>Estimate item <select name="item" aria-label="Estimate item" required>'+options+'</select></label>'+tier_note+'<label>Estimate quantity <input type="number" name="quantity" min="1" max="'+str(config["max_quantity"])+'" value="1" required></label>'+addon+'<button type="submit">Calculate estimate</button></form><p>Estimate only. No order, booking, payment or stock reservation is created.</p></section>'
 
 def result_page(result):
     total=money(result["total_minor"],result["currency"])

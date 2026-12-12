@@ -58,6 +58,25 @@ class ApplicationTests(unittest.TestCase):
         self.assertIn("Add-on price: PHP 25.00 per unit.",files["index.html"])
         self.assertEqual(json.loads(files["project.json"])["application"],checked)
 
+    def test_quantity_pricing_tiers(self):
+        tiers=[{"item":"Coffee","minimum_quantity":5,"price_minor":9000},{"item":"Coffee","minimum_quantity":3,"price_minor":11000}]
+        config=normalize(dict(CONFIG,tiers=tiers),["Coffee"])
+        self.assertEqual([t["minimum_quantity"] for t in config["tiers"]],[3,5])
+        for quantity,unit in ((1,12500),(2,12500),(3,11000),(4,11000),(5,9000),(10,9000)):
+            result=calculate(config,{"item":"Coffee","quantity":str(quantity),"addon":"yes"})
+            self.assertEqual(result["unit_minor"],unit)
+            self.assertEqual(result["total_minor"],quantity*unit+2500)
+        for bad in (None,{},[tiers[0],tiers[0]],[dict(tiers[0],item="Missing")],[dict(tiers[0],minimum_quantity=1)],[dict(tiers[0],minimum_quantity=11)],[dict(tiers[0],minimum_quantity=True)],[dict(tiers[0],price_minor=-1)],[dict(tiers[0],price_minor=True)],[dict(tiers[0],minimum_quantity=n) for n in range(2,8)]):
+            with self.assertRaises(ValueError):
+                normalize(dict(CONFIG,tiers=bad),["Coffee"])
+        self.assertNotIn("tiers",normalize(CONFIG,["Coffee"]))
+        files=generate("Cafe","restaurant","",["Coffee"],application=dict(CONFIG,tiers=tiers))
+        self.assertIn("Coffee: 3+ units — PHP 110.00 / unit",files["index.html"])
+        self.assertEqual(json.loads(files["project.json"])["application"],config)
+        from forge_framework import adapt
+        for target in ("react-client","vue-client","next-client"):
+            self.assertEqual(json.loads(adapt(files,target)["framework/public-project.json"])["application"],config)
+
     def test_standalone_native_and_json_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
