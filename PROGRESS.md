@@ -211,3 +211,12 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 
 
 1b69318 Registry 48951022704 and Docker 48951022702 failed due to test_forge_blueprints.py expecting three rather than five original component suggestions. Updated count and uniqueness assertions; rerun pending. No behavior removed.
+
+## 2026-12-12 continuation — accumulated verified evidence
+- 6f3ad89: Registry 48968599973, Docker 48968599941, Browser 48968600007 passed.
+- ba7d919: contact history — Registry 48975592456, Docker 48975592423, Browser 48975592447 passed.
+- d11a14f: graph coverage and batch properties — Registry 48975736265, Docker 48975736277, Browser 48975736246, Live 48975736286 passed.
+- a3a821d: Live 48975930202 passed; Registry 48975930227 and Docker 48975930259 failed on stale audit count, corrected in 466984c.
+- 466984c: expanded industry profiles and audit count — Registry 48976084785, Docker 48976084777, Browser 48976084794 passed.
+- 0756ee3: NuGet — Registry 48976262435, Docker 48976262399, Live 48976262449 passed; Browser 48976262414 pending at observation.
+- 5cb11d0: provider filter — Registry 48976407394 and Docker 48976407423 passed; Browser 48976407426 pending at observation.

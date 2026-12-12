@@ -47,3 +47,6 @@ bc73314 passed registry, browser, Docker and live discovery after rate-limit cor
 
 Current functional baseline 8cc4214 passed registry, browser and Docker. OSV exact-version live lookup passed on 72a5dfb. Expanded twelve industries, first-party components/templates, motion studies, builder, scheduler and optional business constraints. Added live end-to-end acceptance covering all core registry/generation/update/independent export operations in one real HTTP session, with previous pinned MDN commit verified against current branch. Awaiting live CI before release-candidate decision.
 
+
+## Current verified extensions (2026-12-12)
+466984c passed all three main workflows: sixteen industry profiles with original starter recipes and 48 authored-page guides; added five reference-only pinned form/keyboard records and static form QA. ba7d919 passed all three main workflows for local operator contact history; d11a14f passed registry, Docker, browser and live discovery for batch block properties and dependency graph coverage reporting. These extend tested local scope, not commercial acceptance. See PROGRESS.md for new runs awaiting completion.
