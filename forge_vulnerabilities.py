@@ -5,6 +5,7 @@ from forge_fingerprint import fingerprint
 from urllib.request import Request,build_opener
 from forge_discover import NoRedirect,require_public
 from forge_inventory import Inventory
+from forge_lockfiles import valid_npm_name,valid_semver
 
 LIMIT=100
 NPM_NAME=re.compile(r"(?:@[a-z0-9._-]+/)?[a-z0-9._-]+")
@@ -18,7 +19,7 @@ def extract(inventory,limit=LIMIT):
     if npm.get("status")=="read":
         for group,entries in npm["declared"].items():
             for name,version in entries.items():
-                if NPM_NAME.fullmatch(name) and NPM_VERSION.fullmatch(version):
+                if valid_npm_name(name) and valid_semver(version):
                     exact.add(("npm",name,version))
                 else:
                     unresolved.append({"ecosystem":"npm","name":name,"declaration":version})

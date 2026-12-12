@@ -3,7 +3,18 @@ import json,re,hashlib
 import posixpath
 from urllib.parse import quote
 NAME=re.compile(r"(?:@[a-z0-9._-]+/)?[a-z0-9._-]+")
-VERSION=re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+VERSION=re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?")
+def valid_semver(version):
+    if not isinstance(version,str) or len(version)>256:
+        return False
+    match=VERSION.fullmatch(version)
+    if not match:
+        return False
+    return not any(part.isdigit() and len(part)>1 and part.startswith("0") for part in (match[4] or "").split("."))
+
+def valid_npm_name(name):
+    return isinstance(name,str) and len(name)<=214 and bool(NAME.fullmatch(name)) and all(part not in (".","..") for part in name.lstrip("@").split("/"))
+
 MAX_GRAPH_EDGES=20000
 def unique_keys(pairs):
     result={}
@@ -31,7 +42,7 @@ def parse_npm(source):
             raise ValueError("Invalid lockfile entry")
         name=path.rsplit("node_modules/",1)[-1]
         version=entry.get("version","")
-        if not path.startswith("node_modules/") or not all(NAME.fullmatch(part) and part not in (".","..") for part in path[len("node_modules/"):].split("/node_modules/")) or not NAME.fullmatch(name) or not isinstance(version,str) or not VERSION.fullmatch(version) or entry.get("link") or entry.get("name",name)!=name:
+        if not path.startswith("node_modules/") or not all(valid_npm_name(part) for part in path[len("node_modules/"):].split("/node_modules/")) or not valid_npm_name(name) or not valid_semver(version) or entry.get("link") or entry.get("name",name)!=name:
             unresolved.append({"path":path,"reason":"Non-registry, workspace, alias or unversioned entry"})
             continue
         resolved=entry.get("resolved","")
@@ -63,7 +74,7 @@ def parse_npm(source):
             for name,version in declarations.items():
                 if len(edges)+len(missing)>=MAX_GRAPH_EDGES:
                     raise ValueError("npm dependency graph exceeds edge limit")
-                if not NAME.fullmatch(name) or not isinstance(version,str):
+                if not valid_npm_name(name) or not isinstance(version,str):
                     raise ValueError("Invalid dependency declaration")
                 target=resolve(path,name)
                 if target is None:
@@ -131,7 +142,7 @@ def parse_cargo(source):
         if not isinstance(entry,dict):
             raise ValueError("Invalid Cargo entry")
         name,version=entry.get("name"),entry.get("version")
-        if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or not isinstance(version,str) or not VERSION.fullmatch(version):
+        if not isinstance(name,str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}",name) or not valid_semver(version):
             raise ValueError("Invalid Cargo package identity")
         registry=entry.get("source")
         if registry is not None and not isinstance(registry,str):

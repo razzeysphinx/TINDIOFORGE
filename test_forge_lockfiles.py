@@ -155,3 +155,49 @@ source = "git+https://example.invalid/repo"
             parse_pipfile(json.dumps({"_meta":meta,"default":{"My_Package":{"version":"==1.0"},"my-package":{"version":"==2.0"}}}))
         with self.assertRaises(ValueError):
             parse_pipfile(json.dumps({"_meta":dict(meta,**{"pipfile-spec":6.0})}))
+
+    def test_concurrent_lockfile_merge_and_manifest_validation(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        token=s.auth.login("admin","long-password-1")
+        sha="a"*40
+        rid=s.register(token,"owner/repo","ui",sha,"MIT")
+        inv=Inventory(s)
+        def manifest(path):
+            if "package.json" in path:
+                return blob('{"dependencies":{"a":"1.2.3"}}',"package.json")
+            raise HTTPError(path,404,"missing",{},None)
+        inv.scan(token,rid,sha,manifest)
+        def python_reader(path):
+            return blob(json.dumps({"_meta":{"pipfile-spec":6,"sources":[{"name":"pypi","url":"https://pypi.org/simple","verify_ssl":True}]},"default":{"demo":{"version":"==1.0"}}}),"Pipfile.lock")
+        def interleaved(path):
+            inv.lockfile(token,rid,sha,python_reader,kind="pipfile")
+            return blob('{"lockfileVersion":3,"packages":{"node_modules/a":{"version":"1.2.3"}}}',"package-lock.json")
+        inv.lockfile(token,rid,sha,interleaved)
+        latest=inv.get(token,rid,sha)["result"]
+        self.assertIn("python_lockfile",latest)
+        self.assertIn("lockfile",latest)
+        self.assertEqual(len(inv.sbom(token,rid,sha)["components"]),2)
+        for invalid in ('[]','{"dependencies":{},"dependencies":{}}'):
+            with self.assertRaises(ValueError):
+                inv.scan(token,rid,sha,lambda path:blob(invalid,"package.json"))
+        self.assertEqual(inv.get(token,rid,sha)["result"],latest)
+
+    def test_exact_registry_identities(self):
+        from forge_lockfiles import valid_semver,valid_npm_name
+        from forge_vulnerabilities import extract
+        for version in ("1.2.3","0.0.0","1.2.3-alpha.1+001"):
+            self.assertTrue(valid_semver(version))
+        for version in ("01.2.3","1.02.3","1.2.3-alpha..1","1.2.3-01","1.2.3+","1.2.3+."):
+            self.assertFalse(valid_semver(version))
+        for name in ("@scope/..","@./item","..","."):
+            self.assertFalse(valid_npm_name(name))
+        source={"lockfileVersion":3,"packages":{"node_modules/@scope/..":{"version":"1.2.3"},"node_modules/bad":{"version":"01.2.3"},"node_modules/good":{"version":"1.2.3-alpha.1+001"}}}
+        lock=parse_npm(json.dumps(source))
+        self.assertEqual([p["name"] for p in lock["packages"]],["good"])
+        self.assertEqual(len(lock["unresolved"]),2)
+        exact,unresolved=extract({"manifests":{"package.json":{"status":"read","declared":{"dependencies":{"bad":"01.2.3","@scope/..":"1.2.3","good":"1.2.3"}}}}})
+        self.assertEqual(exact,[("npm","good","1.2.3")])
+        self.assertEqual(len(unresolved),2)

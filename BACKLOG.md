@@ -233,3 +233,5 @@ Motion expansion: original mosaic fragment shader and 36-vertex perspective text
 Builder property increment: responsive padding overrides, bounded minimum heights per breakpoint (never fixed clipping heights), grid self alignment, outlined/accent-line surfaces. Validated class-only CSS, home/page schematic and undo/redo; exact Firefox/WebKit computed style assertions added. CI pending.
 
 Library expansion: 84 configurable entries and 40 layouts, three new render patterns (indexed list, feature pairs, compact native disclosure). Pattern metadata searchable in home/page selectors. No imported code or fabricated copy. All generation tests and dashboard count updated; CI pending.
+
+Research/inventory increment: three further pinned MDN references (visual-heading anti-pattern, long image description, minimal table CSS) inspected reference-only. Manifest duplicate keys and non-object roots rejected, npm/Cargo exact SemVer validated, scoped dot path identities excluded; direct OSV declaration extraction uses shared npm validation. Concurrent lockfile publication now merges current inventory inside serialized transaction. Regression tests and live CI pending.

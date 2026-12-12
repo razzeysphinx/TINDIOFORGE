@@ -3,7 +3,7 @@ import json
 from urllib.error import HTTPError
 from forge_discover import fetch,require_public
 from forge_upstream import decode_file
-from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,sbom
+from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,sbom,unique_keys
 
 class Inventory:
     def __init__(self,service):
@@ -36,7 +36,9 @@ class Inventory:
                 raise ValueError("Manifest path mismatch")
             source=decode_file(data,65536)
             if path=="package.json":
-                parsed=json.loads(source)
+                parsed=json.loads(source,object_pairs_hook=unique_keys)
+                if not isinstance(parsed,dict):
+                    raise ValueError("Invalid dependency manifest root")
                 deps={}
                 for key in ("dependencies","devDependencies","peerDependencies","optionalDependencies"):
                     value=parsed.get(key,{})
@@ -46,12 +48,13 @@ class Inventory:
             else:
                 deps=[line.strip() for line in source.splitlines() if line.strip() and not line.lstrip().startswith("#")]
             result["manifests"][path]={"status":"read","declared":deps}
-        previous=self.get(token,resource_id,sha)
-        if previous["status"]=="scanned":
-            for key in ("lockfile","python_lockfile","cargo_lockfile"):
-                if key in previous["result"]:
-                    result[key]=previous["result"][key]
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            previous=self.get(token,resource_id,sha)
+            if previous["status"]=="scanned":
+                for key in ("lockfile","python_lockfile","cargo_lockfile"):
+                    if key in previous["result"]:
+                        result[key]=previous["result"][key]
             self.db.execute("INSERT INTO dependency_inventory(resource_id,sha,result) VALUES (?,?,?) ON CONFLICT(resource_id,sha) DO UPDATE SET result=excluded.result,checked_at=CURRENT_TIMESTAMP",(resource_id,sha,json.dumps(result)))
         return result
     def lockfile(self,token,resource_id,sha,reader=fetch,kind="npm"):
@@ -73,9 +76,15 @@ class Inventory:
         if data.get("path")!=path:
             raise ValueError("Lockfile path mismatch")
         lock={"npm":parse_npm,"pipfile":parse_pipfile,"cargo":parse_cargo}[kind](decode_file(data,524288))
-        result=old["result"]
-        result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile"}[kind]]=lock
+        # Fetch outside the transaction, merge into the latest inventory inside it.
+        # A concurrent scan of another ecosystem must not disappear.
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            latest=self.get(token,resource_id,sha)
+            if latest["status"]!="scanned":
+                raise ValueError("Dependency inventory no longer available")
+            result=latest["result"]
+            result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile"}[kind]]=lock
             self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
         return lock
     def sbom(self,token,resource_id,sha):
