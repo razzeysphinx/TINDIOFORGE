@@ -499,6 +499,15 @@ function renderInlineContent(scope,key){
   if(!multiline)input.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();});
   wrap.append(input);parent.append(wrap);return input;
  }
+ const typeLabel=document.createElement("label"),typeSelect=document.createElement("select"),typeHelp=document.createElement("p");
+ typeLabel.textContent="Component pattern ";typeSelect.setAttribute("aria-label",scope+" inline component pattern");
+ typeSelect.replaceChildren(...libraryRows.component.map(row=>new Option(row.name+" · "+row.pattern,row.id)));
+ if(!componentCatalogRow(target.block.component))typeSelect.add(new Option(target.block.component,target.block.component));
+ typeSelect.value=target.block.component;
+ function showPattern(){const meta=componentCatalogRow(typeSelect.value);typeHelp.textContent=meta?meta.description+" — Existing title and rows are retained; verify that the content fits the new pattern.":"Current pattern; catalog metadata unavailable.";}
+ for(const event of ["input","change"])typeSelect.addEventListener(event,e=>e.stopPropagation());
+ typeSelect.addEventListener("change",showPattern);
+ typeLabel.append(typeSelect);panel.append(typeLabel,typeHelp);showPattern();
  const heading=field("component title",target.block.title,120);
  const rows=structuredClone(target.block.rows),rowList=document.createElement("div"),add=document.createElement("button"),count=document.createElement("p");
  add.type="button";add.textContent="Add content row";count.setAttribute("role","status");panel.append(count,rowList,add);
@@ -532,9 +541,9 @@ function renderInlineContent(scope,key){
  actions.append(save,discard);panel.append(actions);
  discard.addEventListener("click",()=>{inlineDrafts[scope]=null;renderInlineContent(scope,key);});
  save.addEventListener("click",async()=>{
-  if(save.disabled)return;save.disabled=true;discard.disabled=true;busy=true;heading.disabled=true;renderRows();
+  if(save.disabled)return;save.disabled=true;discard.disabled=true;busy=true;heading.disabled=true;typeSelect.disabled=true;renderRows();
   try{
-   const config={component:draft.block.component,title:heading.value,rows:structuredClone(rows)};
+   const config={component:typeSelect.value,title:heading.value,rows:structuredClone(rows)};
    if(!config.title.trim()||config.rows.some(r=>!r.label.trim()||!r.value.trim()))throw Error("Enter a title and all row labels and values");
    const result=await api("/components/preview",config);
    const current=inlineComponent(scope,key);
@@ -546,7 +555,7 @@ function renderInlineContent(scope,key){
    else{componentEditIndex=-1;renderProjectComponents();queuePreview();}
    message("Inline content applied to draft");
   }catch(err){if(inlineDrafts[scope]===draft&&token===draft.session)message(err.message);}
-  finally{save.disabled=false;discard.disabled=false;busy=false;heading.disabled=false;if(inlineDrafts[scope]===draft)renderRows();}
+  finally{save.disabled=false;discard.disabled=false;busy=false;heading.disabled=false;typeSelect.disabled=false;if(inlineDrafts[scope]===draft)renderRows();}
  });
 }
 function inspectBlock(scope,key){
