@@ -1,5 +1,6 @@
 
 import tempfile,unittest
+from contextlib import closing
 from pathlib import Path
 from forge_customer import register,login,account_data,close_account
 from forge_commerce import submit,transition,orders
@@ -44,7 +45,7 @@ class PrivacyTests(unittest.TestCase):
             db=Path(tmp)/"requests.db"
             account=register(db,"buyer-a","long-password-123")
             other=Portal(db)
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 salt=conn.execute("SELECT salt FROM customer_account WHERE id=?",(account,)).fetchone()[0]
             token="fixture-token"
             other.sessions[sha256(token.encode()).hexdigest()]=(time.monotonic()+60,account,"csrf",salt)

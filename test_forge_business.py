@@ -117,3 +117,28 @@ class BusinessTests(unittest.TestCase):
             reschedule(db,1,day.isoformat(),"11:00",settings)
             self.assertEqual(list_requests(db)[0]["details"]["time"],"11:00")
             self.assertEqual(len(booking_history(db,1)),1)
+
+    def test_request_pagination_and_legacy_schema(self):
+        from export_request_server import request_page
+        from contextlib import closing
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            with closing(sqlite3.connect(db)) as conn, conn:
+                conn.execute("CREATE TABLE requests(id INTEGER PRIMARY KEY, name TEXT NOT NULL, item TEXT NOT NULL, created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+                conn.execute("INSERT INTO requests(name,item) VALUES ('Legacy','Item')")
+            self.assertEqual(request_page(db)["rows"][0]["industry"],"legacy")
+            ids=[save_request(db,"Client","Item") for _ in range(54)]
+            set_status(db,ids[0],"declined")
+            set_status(db,ids[1],"cancelled")
+            page=request_page(db)
+            self.assertEqual(page["total"],55)
+            self.assertEqual(page["counts"],{"pending":53,"declined":1,"cancelled":1})
+            self.assertEqual([r["id"] for r in page["rows"]],list(reversed(ids[4:])))
+            tail=request_page(db,"pending",50,50)
+            self.assertEqual(tail["total"],53)
+            self.assertEqual([r["id"] for r in tail["rows"]],[5,4,1])
+            self.assertEqual(request_page(db,"accepted")["rows"],[])
+            for args in (("bad",50,0),("all",101,0),("all",True,0),("all",50,-1)):
+                with self.assertRaises(ValueError):
+                    request_page(db,*args)

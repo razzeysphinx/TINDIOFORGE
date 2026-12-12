@@ -1,5 +1,6 @@
 import tempfile
 import sqlite3
+from contextlib import closing
 import unittest
 from pathlib import Path
 from export_request_server import save_request,details_for,set_status,list_requests
@@ -10,7 +11,7 @@ class RequestTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             db=Path(tmp)/"requests.db"
             self.assertEqual(save_request(db,"Customer","Item"),1)
-            with sqlite3.connect(db) as conn:
+            with closing(sqlite3.connect(db)) as conn, conn:
                 self.assertEqual(conn.execute("SELECT name,item FROM requests").fetchone(),("Customer","Item"))
             with self.assertRaises(ValueError):
                 save_request(db,"","Item")

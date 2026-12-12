@@ -81,17 +81,16 @@ def handler(root,api,password):
             csrf=hidden("csrf",session[1])
             body='<form action="/logout" method="post">'+csrf+'<button>Sign out</button></form><p>Requests require manual review. No payment or customer notification is sent.</p>'
             settings=api.project_settings()
-            requests=list(reversed(api.list_requests(db)))
             brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
             config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
             offset=(page_index-1)*50
+            request_page=api.request_page(db,state_filter,50,offset)
             cart_page=commerce.order_page(db,config,state_filter,50,offset) if config else {"rows":[],"counts":{},"total":0}
-            counts=Counter(r["status"] for r in requests)
+            counts=Counter(request_page["counts"])
             counts.update(cart_page["counts"])
             body+='<section><h2>Order and request overview</h2><p>Recorded requests, not revenue or confirmed payments.</p><ul>'+"".join('<li>'+state+': '+str(counts[state])+'</li>' for state in ("pending","accepted","declined","cancelled","fulfilled"))+'</ul><form method="get" action="/"><label>Filter request and cart status <select name="status">'+"".join('<option'+(" selected" if state==state_filter else "")+'>'+state+'</option>' for state in ("all","pending","accepted","declined","cancelled","fulfilled"))+'</select></label><button>Apply status filter</button></form></section>'
-            filtered_requests=[r for r in requests if state_filter=="all" or r["status"]==state_filter]
-            body+='<section><h2>Request inbox</h2><p>'+str(len(filtered_requests))+' matching requests</p>'
-            for r in filtered_requests[offset:offset+50]:
+            body+='<section><h2>Request inbox</h2><p>'+str(request_page["total"])+' matching requests</p>'
+            for r in request_page["rows"]:
                 item=escape(r["item"]);name=escape(r["name"]);state=r["status"]
                 body+='<article><h3>Request #'+str(r["id"])+' — '+item+'</h3><p>'+name+' · '+escape(state)+'</p><dl>'
                 for k,v in r["details"].items():
@@ -142,7 +141,7 @@ def handler(root,api,password):
             body+='<nav aria-label="Order pages"><p>Page '+str(page_index)+'</p>'
             if page_index>1:
                 body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index-1)+'">Previous page</a> '
-            if max(len(filtered_requests),cart_page["total"])>offset+50 and page_index<100000:
+            if max(request_page["total"],cart_page["total"])>offset+50 and page_index<100000:
                 body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index+1)+'">Next page</a>'
             body+='</nav>'
             self.reply(200,page("Business operator",body))

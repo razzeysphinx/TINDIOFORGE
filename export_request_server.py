@@ -3,6 +3,7 @@ import argparse
 import datetime as dt
 import json
 import sqlite3
+from contextlib import closing
 import re
 from pathlib import Path
 from http.server import HTTPServer, BaseHTTPRequestHandler
@@ -21,11 +22,13 @@ def schema(conn):
     for column,definition in (("industry","TEXT NOT NULL DEFAULT 'legacy'"),("details","TEXT NOT NULL DEFAULT '{}'"),("status","TEXT NOT NULL DEFAULT 'pending'"),("allocation","TEXT NOT NULL DEFAULT '{}'")):
         if column not in columns:
             conn.execute("ALTER TABLE requests ADD COLUMN "+column+" "+definition)
+    conn.execute("CREATE INDEX IF NOT EXISTS requests_status_id ON requests(status,id DESC)")
 
 def save_request(db,name,item,industry="legacy",details=None):
     if not isinstance(name,str) or not isinstance(item,str) or not 1<=len(name.strip())<=100 or not 1<=len(item.strip())<=200:
         raise ValueError("Invalid request")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         return conn.execute("INSERT INTO requests(name,item,industry,details) VALUES (?,?,?,?)",(name.strip(),item,industry,json.dumps(details or {},ensure_ascii=False))).lastrowid
 
@@ -39,17 +42,34 @@ def details_for(industry,data,settings=None,item=None):
     return details
 
 def list_requests(db):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         return [dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=status,created_at=created) for i,n,item,industry,details,status,created in conn.execute("SELECT id,name,item,industry,details,status,created_at FROM requests ORDER BY id")]
+
+def request_page(db,status="all",limit=50,offset=0):
+    """Bounded page with consistent status counts; original CLI list remains available."""
+    if status not in ("all","pending","accepted","declined","cancelled","fulfilled") or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+        raise ValueError("Invalid request page")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn)
+        counts=dict(conn.execute("SELECT status,count(*) FROM requests GROUP BY status"))
+        query="SELECT id,name,item,industry,details,status,created_at FROM requests"
+        params=()
+        if status!="all":
+            query+=" WHERE status=?"
+            params=(status,)
+        query+=" ORDER BY id DESC LIMIT ? OFFSET ?"
+        rows=[dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=s,created_at=created) for i,n,item,industry,details,s,created in conn.execute(query,(*params,limit,offset))]
+        return {"rows":rows,"counts":counts,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
 
 def set_status(db,id_,status,settings=None):
     if status not in {"accepted","declined","cancelled","fulfilled"}:
         raise ValueError("Invalid status")
-    with sqlite3.connect(db) as conn:
-        schema(conn)
-        conn.commit()
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
+        schema(conn)
         row=conn.execute("SELECT item,industry,details,status,allocation FROM requests WHERE id=?",(id_,)).fetchone()
         if not row:
             raise ValueError("Request not found")
@@ -69,10 +89,9 @@ def set_status(db,id_,status,settings=None):
         conn.execute("INSERT INTO request_event(request_id,previous,status) VALUES (?,?,?)",(id_,previous,status))
 
 def reschedule(db,id_,date,time,settings,provider=None):
-    with sqlite3.connect(db) as conn:
-        schema(conn)
-        conn.commit()
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
+        schema(conn)
         row=conn.execute("SELECT item,industry,details,status,allocation FROM requests WHERE id=?",(id_,)).fetchone()
         if not row or row[3] not in {"pending","accepted"}:
             raise ValueError("Active booking required")
@@ -95,7 +114,7 @@ def reschedule(db,id_,date,time,settings,provider=None):
         return new
 
 def booking_history(db,id_):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='booking_change'").fetchone():
             return []
         return [dict(previous=json.loads(a),current=json.loads(b),created_at=c) for a,b,c in conn.execute("SELECT previous,current,created_at FROM booking_change WHERE request_id=? ORDER BY id",(id_,))]
@@ -107,7 +126,7 @@ def project_settings():
 def inventory(db,settings,item=None,quantity=None):
     if not settings.get("stock"):
         raise ValueError("Stock control not configured for this project")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         initialize_stock(conn,settings)
         if item is not None:
@@ -117,7 +136,8 @@ def inventory(db,settings,item=None,quantity=None):
         return dict(conn.execute("SELECT item,quantity FROM inventory ORDER BY item"))
 
 def history(db,id_):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='request_event'").fetchone():
             return []
