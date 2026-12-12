@@ -19,6 +19,9 @@ class Inspect(HTMLParser):
         self.image_alts=[]
         self.lang=""
         self.form_actions=[]
+        self.form_methods=[]
+        self.form_overrides=[]
+        self.fragment_links=[]
         self.links=[]
         self.link=None
     def handle_starttag(self,tag,attrs):
@@ -35,10 +38,16 @@ class Inspect(HTMLParser):
         if tag in ("input","select","textarea") and not (tag=="input" and attrs.get("type","").lower()=="hidden"):
             self.controls.append((bool(self.labels or (attrs.get("aria-label") or "").strip()),attrs.get("id"),(attrs.get("aria-labelledby") or "").split()))
         if tag=="a" and "href" in attrs:
+            href=attrs.get("href")
+            if isinstance(href,str) and href.startswith("#") and len(href)>1:
+                self.fragment_links.append(href[1:])
             self.link={"text":[],"label":attrs.get("aria-label") or "","refs":(attrs.get("aria-labelledby") or "").split()}
             self.links.append(self.link)
         if tag=="form":
             self.form_actions.append(attrs.get("action",""))
+            self.form_methods.append((attrs.get("method") or "").lower())
+        if any(key in attrs for key in ("formaction","formmethod","formenctype","formtarget","formnovalidate")):
+            self.form_overrides.append(tag)
         approved_script=tag=="script" and attrs=={"src":SCRIPT,"defer":None} and SCRIPT in self.allowed and self.script_count==0
         if tag=="script":
             self.script_count+=1
@@ -89,6 +98,9 @@ def audit_page(files,name):
         ("link-names",parser.named_links()),
         ("image-alternative-text",all(parser.image_alts)),
         ("local-request-action",all(action in {"/request","/cart","/estimate"} for action in parser.form_actions)),
+        ("request-post-method",all(method=="post" for method in parser.form_methods)),
+        ("no-form-overrides",not parser.form_overrides),
+        ("local-fragment-targets",all(target in parser.ids for target in parser.fragment_links)),
         ("no-active-elements",not parser.unsafe),
         ("no-external-references",not parser.external),
         ("focus-style",":focus-visible" in css),
