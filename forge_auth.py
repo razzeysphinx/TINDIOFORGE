@@ -44,7 +44,9 @@ class Auth:
         token=secrets.token_urlsafe(32)
         with self.db:
             self.db.execute("DELETE FROM session WHERE expires<=?",(int(time.time()),))
-            self.db.execute("INSERT INTO session VALUES (?,?,?)",(self.key(token),username,int(time.time())+3600))
+            result=self.db.execute("INSERT INTO session SELECT ?,username,? FROM account WHERE username=? AND salt=? AND digest=?",(self.key(token),int(time.time())+3600,username,salt,digest))
+            if result.rowcount!=1:
+                raise PermissionError("Credentials changed")
         return token
     @staticmethod
     def key(token):
@@ -64,13 +66,16 @@ class Auth:
     def session_summary(self,token):
         username,_=self.identity(token)
         now=int(time.time())
-        count=self.db.execute("SELECT count(*) FROM session WHERE username=? AND expires>?",(username,now)).fetchone()[0]
-        expiry=self.db.execute("SELECT expires FROM session WHERE digest=?",(self.key(token),)).fetchone()[0]
-        return {"active_sessions":count,"current_expires":expiry}
+        row=self.db.execute("SELECT s.expires,(SELECT count(*) FROM session WHERE username=s.username AND expires>?) FROM session s WHERE s.digest=? AND s.username=? AND s.expires>?",(now,self.key(token),username,now)).fetchone()
+        if not row:
+            raise PermissionError("Invalid session")
+        return {"active_sessions":row[1],"current_expires":row[0]}
 
     def revoke_other_sessions(self,token):
         username,_=self.identity(token)
         with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            self.identity(token)
             result=self.db.execute("DELETE FROM session WHERE username=? AND digest<>?",(username,self.key(token)))
         return {"revoked":result.rowcount}
 
