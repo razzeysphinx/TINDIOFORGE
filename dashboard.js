@@ -1600,14 +1600,14 @@ function hoursDraft(){
  if(!object(value)||Object.keys(value).some(k=>!["weekly","exceptions","provider_weekly","step"].includes(k))||!object(value.weekly??{})||Object.entries(value.weekly??{}).some(([day,rows])=>!hoursDays.includes(day)||!Array.isArray(rows)||rows.length>8||rows.some(row=>!Array.isArray(row)||row.length!==2||!time(row[0])||!(time(row[1])||row[1]==="24:00")))||!Number.isInteger(value.step??15)||(value.step??15)<1||(value.step??15)>120)throw Error("Repair advanced hours JSON before visual editing.");
  return value;
 }
-function renderHoursEditor(){
+function renderHoursEditor(resetGrid=true){
  const list=el("hours-windows"),day=el("hours-day").value;
  list.replaceChildren();let config;
  const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module;
  let active=["appointment","reservation"].includes(module)&&!hoursBusy;
  try{config=hoursDraft();}catch(err){active=false;el("hours-editor-status").textContent=err.message;}
  for(const id of ["hours-open","hours-close","hours-add","hours-step","hours-step-apply","hours-day"])el(id).disabled=!active;
- el("hours-step").value=config?.step??15;
+ if(resetGrid)el("hours-step").value=config?.step??15;
  const rows=config?.weekly?.[day]??[];
  if(!rows.length){const li=document.createElement("li");li.textContent="No authored windows";list.append(li);}
  el("hours-add").disabled=!active||rows.length>=8;
@@ -1634,7 +1634,7 @@ async function commitHours(config){
  finally{hoursBusy=false;renderHoursEditor();}
 }
 function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};return next;}
-el("hours-day").addEventListener("change",()=>{renderHoursEditor();});
+el("hours-day").addEventListener("change",()=>{renderHoursEditor(false);});
 el("hours-add").addEventListener("click",()=>{
  try{
   const next=hoursCandidate(),day=el("hours-day").value,rows=next.weekly[day]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();

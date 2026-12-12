@@ -1,5 +1,6 @@
 """Real Chromium smoke checks; run with python browser_checks.py."""
 import subprocess
+import json
 import sys
 import tempfile
 import time
@@ -710,7 +711,6 @@ def main():
                     page.locator("#page-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(page.locator("#message")).to_have_text("Inline content applied to draft")
                     expect(page.locator("#page-inspector-summary")).to_contain_text("Edited team services")
-                    import json
                     assert json.loads(page.locator("#page-components-config").input_value())[0]["rows"][0]["value"]=="Actual details | literal separator"
                     page.get_by_label("page inline component title",exact=True).fill("Reusable team preview")
                     page.get_by_label("page inline draft preset name",exact=True).fill("Inline reusable "+str(width))
