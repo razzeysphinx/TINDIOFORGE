@@ -209,3 +209,5 @@ Customer contact directory now pages independently in SQL, preserving order stat
 Responsive positioning increment: left-edge pointer drag and Shift+Arrow keyboard snapping to bounded grid columns, temporary guide overlay, breakpoint-specific leading flow offsets, undo/redo. Existing right-edge resize preserved. No absolute pixel overlay or arbitrary CSS. Unit/browser regressions added. CI pending.
 
 Reusable sections: private revisioned snapshots of two to five authored components and their validated nested layout. Capture home/page draft, insert independent copies into home/page, preserve existing blocks and enforce component cap; no media, business records or untrusted HTML copied. Backend isolation/export tests and dashboard browser regression added. CI pending.
+
+Global design palette presets (four light schemes), separate heading typography and line height added to design token validation, saved presets, project source and dashboard. Text/link contrast tested for token pairs; browser axe checks exercise the new palettes, cross-engine export checks exercise flow offsets. Not a full manual accessibility assessment. CI pending.

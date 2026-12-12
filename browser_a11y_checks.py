@@ -25,7 +25,7 @@ def main():
         for industry,item in (("restaurant","Coffee"),("clinic","Consultation"),("retail","Shirt")):
             folder=root/industry
             folder.mkdir()
-            files=generate(name="Example "+industry,industry=industry,description="Local business",items=[item],pages=[{"slug":"about-team","title":"Team","body":"Meet our local team."}],sections=["catalog","information","request","faq"],content={"faq":[{"question":"How do I request?","answer":"Use the form."}]},component_blocks=[{"component":"feature-grid","title":"Details","rows":[{"label":"Service","value":"By request"}]}])
+            files=generate(name="Example "+industry,industry=industry,description="Local business",items=[item],design={"palette":{"restaurant":"warm","clinic":"mist","retail":"cool"}[industry],"heading_font":"editorial","line_height":"relaxed"},pages=[{"slug":"about-team","title":"Team","body":"Meet our local team."}],sections=["catalog","information","request","faq"],content={"faq":[{"question":"How do I request?","answer":"Use the form."}]},component_blocks=[{"component":"feature-grid","title":"Details","rows":[{"label":"Service","value":"By request"}]}])
             for name,value in files.items():
                 (folder/name).write_text(value,encoding="utf-8")
             size=sum(len(files[n].encode()) for n in ("index.html","style.css"))

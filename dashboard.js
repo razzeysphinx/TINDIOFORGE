@@ -107,7 +107,7 @@ el("job-refresh").addEventListener("click",async()=>{try{await loadJobs();}catch
 bind("inventory",async data=>{data.resource_id=Number(data.resource_id);el("inventory-results").textContent=JSON.stringify(await api("/inventory/scan",data),null,2);});
 el("logout").addEventListener("click",()=>{el("job-results").textContent="";el("inventory-results").textContent="";});
 
-const designDefaults={font:"system",density:"balanced",radius:"square",motion:"none",body_size:"standard",heading_size:"standard",content_width:"standard"};
+const designDefaults={palette:"paper",line_height:"standard",heading_font:"inherit",font:"system",density:"balanced",radius:"square",motion:"none",body_size:"standard",heading_size:"standard",content_width:"standard"};
 let presets=[];
 function designBrief(){return Object.fromEntries(Object.keys(designDefaults).map(k=>[k,el("design-"+k).value]));}
 function applyDesign(design){for(const [k,v] of Object.entries({...designDefaults,...design}))el("design-"+k).value=v;}

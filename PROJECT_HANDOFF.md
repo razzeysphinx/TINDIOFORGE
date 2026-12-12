@@ -32,3 +32,5 @@ Additional increment: database-level contact pagination with independent control
 Baseline 33a904a all three workflows passed (Registry 48925592501, Docker 48925592477, Browser 48925592787). New responsive position handle and leading flow offsets committed, maintaining layout validation. CI pending. Full freeform editing and multi-component section presets remain open.
 
 New reusable multi-block section library with account isolation, optimistic revision checks, layout validation, home/page insertion and five-component cap. Snapshot is copied, not a live reference. Positioning 0c123e7 Registry 48925961663 passed; browser/Docker pending at last observation. New section CI pending.
+
+Section snapshot f0da751 Registry 48926136133 passed 108 tests, Docker 48926136148 passed; Chromium builder step passed, full browser 48926136173 pending. Added global light palette, heading font and line-height controls with preserved defaults, contrast tests and browser coverage. New CI pending. Freeform arbitrary positioning, framework editing and advanced motion remain deferred.
