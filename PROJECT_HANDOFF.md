@@ -254,3 +254,5 @@ Confirmed 9ef8339 all green: Registry 48993030324, Docker 48993030275, Browser 4
 F05 searchable home/page layer trees filter labels without changing layout, preserve ancestor context, announce match counts and keep all-sibling ordering semantics. Queries are cleared on project/page load. Browser regression exercises no-match and matching layer visibility. CI pending.
 
 Confirmed f656528 fully green: Registry 48993736632, Docker 48993736561, Browser 48993736639. F05 component-only layer group removal deletes descendants atomically with index remapping and empty-group pruning; excludes groups containing default sections or page body; existing unified undo restores layout and authored content. Browser regression verifies duplicate-group removal and restoration. CI pending.
+
+F05 layer panels support individual and bulk group collapse/expand without changing layout or history. Search temporarily reveals matching descendants and ancestor context, restoring collapse state when cleared. View state is reset on project/page load. Browser coverage added. CI pending.
