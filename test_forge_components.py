@@ -124,6 +124,15 @@ class ComponentTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;unsafe&lt;/script&gt;",html)
         self.assertNotIn("<script>",html)
         self.assertLess(html.index('data-forge-block="component:1"'),html.index('data-forge-block="component:0"'))
+        themed=section_preview(snapshot,{"accent":"#123456","design":{"palette":"warm","density":"spacious","heading_font":"editorial"}})
+        self.assertEqual(themed["config"],snapshot)
+        self.assertIn("--forge-accent:#123456;",themed["html"])
+        self.assertIn("--forge-background:#faf5eb;",themed["html"])
+        self.assertIn("--forge-spacing:1.5rem;",themed["html"])
+        self.assertIn("font-family:var(--forge-heading_font)",themed["html"])
+        for theme in ({"accent":"red;url(evil)","design":{}},{"accent":"#123456","design":{"font":"url(evil)"}},{"accent":"#123456","design":{},"css":"bad"}):
+            with self.assertRaises(ValueError):
+                section_preview(snapshot,theme)
         with self.assertRaises(ValueError):
             section_preview(dict(snapshot,canvas=[dict(key="component:0",span="full"),dict(key="component:0",span="full")]))
 

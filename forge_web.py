@@ -222,6 +222,10 @@ def handler(service):
                 return block_styles.remove(self.token(),**data)
             if path.path=="/sections/preview":
                 service.auth.identity(self.token())
+                if "section" in data:
+                    if set(data)!={"section","theme"}:
+                        raise ValueError("Invalid section preview request")
+                    return section_preview(data["section"],data["theme"])
                 return section_preview(data)
             if path.path=="/sections/presets/save":
                 return section_presets.save(self.token(),**data)

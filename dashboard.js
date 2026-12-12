@@ -111,7 +111,7 @@ el("logout").addEventListener("click",()=>{el("job-results").textContent="";el("
 const designDefaults={palette:"paper",line_height:"standard",heading_font:"inherit",font:"system",density:"balanced",radius:"square",motion:"none",body_size:"standard",heading_size:"standard",content_width:"standard"};
 let presets=[];
 function designBrief(){return Object.fromEntries(Object.keys(designDefaults).map(k=>[k,el("design-"+k).value]));}
-function applyDesign(design){for(const [k,v] of Object.entries({...designDefaults,...design}))el("design-"+k).value=v;}
+function applyDesign(design){for(const [k,v] of Object.entries({...designDefaults,...design}))el("design-"+k).value=v;invalidateSectionTheme();}
 async function loadDesigns(){presets=await api("/designs");const select=el("design-presets");select.replaceChildren(new Option("Choose preset",""));for(const preset of presets)select.add(new Option(preset.name,String(preset.id)));}
 el("design-presets").addEventListener("change",()=>{const preset=presets.find(p=>String(p.id)===el("design-presets").value);if(preset){applyDesign(preset.design);el("generator").elements.namedItem("accent").value=preset.accent;el("design-name").value=preset.name;}});
 el("save-design").addEventListener("click",async()=>{try{await api("/designs/save",{name:el("design-name").value,accent:el("generator").elements.namedItem("accent").value,design:designBrief()});await loadDesigns();message("Design system saved");}catch(err){message(err.message);}});
@@ -1220,17 +1220,24 @@ function refreshSectionSelection(reset=false){
 el("section-preset-source").addEventListener("change",()=>refreshSectionSelection(true));
 el("section-preset-subset").addEventListener("change",()=>refreshSectionSelection(true));
 function chosenSection(){return reusableSections.find(row=>String(row.id)===el("section-presets").value);}
-let sectionPreviewEpoch=0;
-function clearSectionPreview(){sectionPreviewEpoch++;const frame=el("section-preview-frame");frame.hidden=true;frame.removeAttribute("srcdoc");el("section-preview-status").textContent="";}
+let sectionPreviewEpoch=0,sectionPreviewThemeKey=null;
+function sectionPreviewTheme(){return el("section-preview-project-theme").checked?{accent:el("generator").elements.namedItem("accent").value,design:designBrief()}:null;}
+function invalidateSectionTheme(){if(sectionPreviewThemeKey!==null&&sectionPreviewThemeKey!==JSON.stringify(sectionPreviewTheme())){clearSectionPreview();sectionControls();el("section-preview-status").textContent="Design changed; preview again.";}}
+el("section-preview-project-theme").addEventListener("change",invalidateSectionTheme);
+for(const event of ["input","change"])el("generator").addEventListener(event,invalidateSectionTheme);
+el("design-presets").addEventListener("change",invalidateSectionTheme);
+for(const id of ["saved-projects","restore-revision","apply-plan","apply-starter"])el(id).addEventListener(id==="saved-projects"?"change":"click",invalidateSectionTheme);
+function clearSectionPreview(){sectionPreviewEpoch++;sectionPreviewThemeKey=null;const frame=el("section-preview-frame");frame.hidden=true;frame.removeAttribute("srcdoc");el("section-preview-status").textContent="";}
 function sectionControls(){const row=chosenSection();for(const id of ["section-preset-update","section-preset-home","section-preset-page","section-preset-preview"])el(id).disabled=!row;el("section-preset-remove").disabled=!row||!el("section-preset-confirm").checked;}
 el("section-preview-width").addEventListener("change",()=>{const width=el("section-preview-width").value;el("section-preview-frame").style.width=width==="full"?"100%":width+"px";});
 el("section-preset-preview").addEventListener("click",async()=>{
  const row=chosenSection(),session=token;if(!row||!session)return;
- clearSectionPreview();const epoch=sectionPreviewEpoch,button=el("section-preset-preview");button.disabled=true;
+ clearSectionPreview();const epoch=sectionPreviewEpoch,button=el("section-preset-preview"),theme=sectionPreviewTheme();sectionPreviewThemeKey=JSON.stringify(theme);button.disabled=true;
  el("section-preview-status").textContent="Rendering saved snapshot…";
  try{
-  const result=await api("/sections/preview",structuredClone(row.section));
+  const result=await api("/sections/preview",{section:structuredClone(row.section),theme});
   if(token!==session||sectionPreviewEpoch!==epoch||chosenSection()!==row)return;
+  if(sectionPreviewThemeKey!==JSON.stringify(sectionPreviewTheme())){invalidateSectionTheme();return;}
   const frame=el("section-preview-frame");frame.srcdoc=result.html;frame.hidden=false;
   el("section-preview-status").textContent="Saved section preview ready; project unchanged.";
  }catch(err){if(token===session&&sectionPreviewEpoch===epoch)el("section-preview-status").textContent=err.message;}
@@ -1279,7 +1286,7 @@ el("section-preset-update").addEventListener("click",()=>saveSection(true));
 el("section-preset-home").addEventListener("click",()=>{try{insertSection(false);}catch(err){message(err.message);}});
 el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
 el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
-el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
+el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-project-theme").checked=false;el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
 
 
 function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}
