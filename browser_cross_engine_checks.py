@@ -11,7 +11,7 @@ def main():
         for engine in (p.firefox,p.webkit):
             folder=Path(tmp)/engine.name
             folder.mkdir()
-            plan=[{"key":"section:catalog","span":"quarter","tablet":"half","mobile":"half","group":"start"},{"key":"section:information","span":"half","group":"continue"},{"key":"section:request","span":"full"},{"key":"effect","span":"full"}]
+            plan=[{"key":"section:catalog","span":"quarter","tablet":"half","mobile":"half","column":"4","tablet_column":"7","mobile_column":"7","group":"start"},{"key":"section:information","span":"half","group":"continue"},{"key":"section:request","span":"full"},{"key":"effect","span":"full"}]
             with zipfile.ZipFile(io.BytesIO(export(name="Cross browser store",industry="retail",description="Local fixture",items=["Item"],canvas=plan,effect={"effect":"exploded-view","duration":700,"intensity":50,"color":"#16a34a","reduced":True}))) as z:
                 z.extractall(folder)
             with socket.socket() as s:
@@ -33,6 +33,8 @@ def main():
                     expect(block).to_be_visible()
                     ratio=block.evaluate("""e=>e.getBoundingClientRect().width/e.parentElement.getBoundingClientRect().width""")
                     assert low<=ratio<=high,(engine.name,width,ratio)
+                    start=block.evaluate("e=>getComputedStyle(e).gridColumnStart")
+                    assert start==("4" if width==1280 else "7"),(engine.name,width,start)
                     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(engine.name,width)
                     toggle=page.get_by_role("checkbox",name="Activate effect")
                     toggle.check()

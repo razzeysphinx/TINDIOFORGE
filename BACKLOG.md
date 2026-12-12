@@ -180,3 +180,5 @@ Preset browser run 48919921396 exercised successful save, load, project add and 
 Added read-only bounded export ZIP checksum verification with path/duplicate/symlink/encryption checks and exact manifest membership, plus actual static and framework-source archive regression tests and backup/recovery coverage for archived projects/presets. No extraction or execution, no signed authenticity claim. CI pending.
 
 Export verification also rejects Windows device-name paths, trailing-dot aliases, file/directory path collisions and duplicate JSON keys; manifest size limited to 1 MiB. Added regression tests. CI pending.
+
+Added explicit starting grid columns at desktop/tablet/mobile in home and secondary-page visual layout controls. Positions are bounded by effective span inside a 12-column parent; width changes clear impossible starts, request forms remain full width, old auto-layout plans unchanged. Added unit, Chromium map and Firefox/WebKit computed geometry assertions. CI pending. This is grid-based placement, not arbitrary absolute/freeform positioning.

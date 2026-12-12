@@ -47,3 +47,15 @@ class CanvasTests(unittest.TestCase):
         for bad in ([dict(plan[0],subgroup="continue"),*plan[1:]],[dict(plan[0],group="none"),*plan[1:]],[*plan[:2],dict(plan[2],group="continue")]):
             with self.assertRaises(ValueError):
                 generate("Store","retail","",["Item"],canvas=bad)
+
+    def test_explicit_columns_are_bounded_per_breakpoint(self):
+        plan=[{"key":"section:catalog","span":"quarter","tablet":"half","mobile":"half","column":"10","tablet_column":"7","mobile_column":"7"},{"key":"section:information","span":"full"},{"key":"section:request","span":"full","column":"1"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        self.assertIn("forge-column-10 forge-tablet-column-7 forge-mobile-column-7",files["index.html"])
+        self.assertIn("grid-column:10/span var(--forge-columns)",files["style.css"])
+        for patch in ({"column":"11"},{"tablet_column":"8"},{"mobile_column":"8"},{"column":"0"},{"column":"1; color:red"},{"column":1}):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=[dict(plan[0],**patch),*plan[1:]])
+        with self.assertRaises(ValueError):
+            generate("Store","retail","",["Item"],canvas=[*plan[:2],dict(plan[2],column="2")])

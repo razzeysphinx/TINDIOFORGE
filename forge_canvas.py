@@ -2,6 +2,8 @@
 from html import escape
 SPANS={"full":12,"half":6,"third":4,"quarter":3}
 OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel"},"group":{"none","start","continue"},"subgroup":{"none","start","continue"},"group_span":set(SPANS),"subgroup_span":set(SPANS)}
+COLUMNS={"auto"}|{str(n) for n in range(1,13)}
+OPTIONS.update({key:COLUMNS for key in ("column","tablet_column","mobile_column")})
 CSS="main.forge-canvas{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item,.forge-canvas-group{min-width:0;overflow-wrap:anywhere;box-sizing:border-box}.forge-canvas-group{grid-column:span 12;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item>section{margin:0}.forge-pad-small{padding:.5rem}.forge-pad-medium{padding:1rem}.forge-pad-large{padding:2rem}.forge-align-center{text-align:center}.forge-align-end{text-align:end}.forge-surface-panel{border:1px solid #bbb;border-radius:var(--forge-radius,8px)}"
 for name,span in SPANS.items():
     CSS+=f".forge-canvas-item.forge-span-{name},.forge-canvas-group.forge-group-span-{name}{{grid-column:span {span}}}"
@@ -9,6 +11,28 @@ CSS+="@media(max-width:900px){.forge-canvas-item.forge-span-third,.forge-canvas-
 for name,span in SPANS.items():
     CSS+=f".forge-canvas-item.forge-tablet-{name}{{grid-column:span {span}}}"
 CSS+="}@media(max-width:900px){.forge-canvas-group.forge-group-span-third,.forge-canvas-group.forge-group-span-quarter{grid-column:span 6}}@media(max-width:640px){.forge-canvas-group[class*=forge-group-span-]{grid-column:span 12}.forge-canvas-item.forge-span-full,.forge-canvas-item.forge-span-half,.forge-canvas-item.forge-span-third,.forge-canvas-item.forge-span-quarter{grid-column:span 12}.forge-canvas-item.forge-mobile-full{grid-column:span 12}.forge-canvas-item.forge-mobile-half{grid-column:span 6}}"
+
+# Explicit column positions apply only within their own breakpoint; default sparse
+# auto-placement remains unchanged for existing projects.
+for name,span in SPANS.items():
+    CSS+=f".forge-canvas-item.forge-span-{name}{{--forge-columns:{span}}}"
+CSS+="@media(min-width:641px) and (max-width:900px){.forge-canvas-item.forge-span-third,.forge-canvas-item.forge-span-quarter{--forge-columns:6}"
+for name,span in SPANS.items():
+    CSS+=f".forge-canvas-item.forge-tablet-{name}{{--forge-columns:{span}}}"
+CSS+="}@media(max-width:640px){.forge-canvas-item[class*=forge-span-]{--forge-columns:12}.forge-canvas-item.forge-mobile-half{--forge-columns:6}}"
+for query,prefix in (("(min-width:901px)","column"),("(min-width:641px) and (max-width:900px)","tablet-column"),("(max-width:640px)","mobile-column")):
+    CSS+="@media"+query+"{"
+    for n in range(1,13):
+        CSS+=f".forge-canvas-item.forge-{prefix}-{n}{{grid-column:{n}/span var(--forge-columns)}}"
+    CSS+="}"
+
+def effective_span(entry,key):
+    span=entry["span"]
+    if key=="tablet_column":
+        return SPANS[entry["tablet"]] if entry.get("tablet","auto")!="auto" else (6 if span in {"third","quarter"} else SPANS[span])
+    if key=="mobile_column":
+        return 6 if entry.get("mobile")=="half" else 12
+    return SPANS[span]
 
 def arrange(blocks,plan):
     if plan is None:
@@ -30,6 +54,10 @@ def arrange(blocks,plan):
         for option,values in OPTIONS.items():
             if option in entry and (not isinstance(entry[option],str) or entry[option] not in values):
                 raise ValueError("Invalid layout property")
+        for column in ("column","tablet_column","mobile_column"):
+            start=entry.get(column,"auto")
+            if start!="auto" and int(start)+effective_span(entry,column)-1>12:
+                raise ValueError("Column position exceeds responsive grid")
         if key=="section:request" and (span!="full" or any(entry.get(k,"auto") not in {"full","auto"} for k in ("tablet","mobile"))):
             raise ValueError("Request form must remain full width")
         group=entry.get("group","none")
@@ -77,7 +105,7 @@ def arrange(blocks,plan):
             subgrouped=True
         if blocks[e["key"]]:
             classes=["forge-canvas-item","forge-span-"+e["span"]]
-            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface")):
+            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column")):
                 if key in e:
                     classes.append("forge-"+prefix+"-"+e[key])
             result.append('<div class="'+" ".join(classes)+'" data-forge-block="'+escape(e["key"],quote=True)+'">'+blocks[e["key"]]+'</div>')

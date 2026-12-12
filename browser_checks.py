@@ -148,6 +148,8 @@ def main():
                     expect(page.get_by_label("Page span for Team services",exact=True)).to_have_value("full")
                     page.get_by_role("button",name="Redo page layout").click()
                     expect(page.get_by_label("Page span for Team services",exact=True)).to_have_value("half")
+                    page.get_by_label("Page column for Team services",exact=True).select_option("7")
+                    expect(page.get_by_role("group",name="Page layout map").get_by_role("button",name="Team services · half")).to_have_css("grid-column-start","7")
                     page.locator("#page-layout-viewport").select_option("mobile")
                     expect(page.get_by_role("group",name="Page layout map").get_by_role("button",name="Team services · full")).to_be_visible()
                     page.get_by_role("button",name="Save page",exact=True).click()
