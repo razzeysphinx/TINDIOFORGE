@@ -42,7 +42,7 @@ class Versions:
             report=self.db.execute("SELECT result,checked_at FROM vulnerability_report WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
             if report:
                 result=json.loads(report[0])
-                security={"status":"advisories-found" if result["matches"] else "no-matches-in-scanned-scope","checked_at":report[1],"coverage":result["coverage"],"matches":result["matches"]}
+                security={"status":"advisories-found" if result["matches"] else "no-matches-in-scanned-scope","checked_at":report[1],"coverage":result["coverage"],"matches":result["matches"],"graph_scope":result.get("graph_scope",{}),"unresolved_edge_count":len(result.get("unresolved_edges",[]))}
                 if exists("dependency_inventory"):
                     inventory=self.db.execute("SELECT result FROM dependency_inventory WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()
                     if inventory:

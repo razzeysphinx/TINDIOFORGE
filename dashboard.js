@@ -629,6 +629,39 @@ function renderAlignment(scope,key){
   for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also select "+labels.get(id)));panel.append(label);checks.push({id,check});
  }
  const names={3:"quarter",4:"third",6:"half",12:"full"};
+ // Explicit property patch: unset fields are never touched. Use the same
+ // enums as the existing row editor and the server's validated canvas.
+ const fields=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent="Edit selected block properties";fields.append(legend);
+ const prefix=viewport==="desktop"?"":viewport+"_";
+ const definitions=[
+  [width,"Width",viewport==="mobile"?["auto","full","half"]:viewport==="tablet"?["auto","full","half","third","quarter"]:["full","half","third","quarter"]],
+  [prefix+"padding","Padding",viewport==="desktop"?["none","small","medium","large"]:["auto","none","small","medium","large"]],
+  [viewport==="desktop"?"min_height":prefix+"height","Minimum height",viewport==="desktop"?["auto","small","medium","large"]:["inherit","auto","small","medium","large"]],
+  [prefix+"offset","Leading space",["none","small","medium","large","extra"]],
+  ["surface","Surface (all viewports)",["plain","panel","accent-line","outlined"]],
+  ["align","Text alignment (all viewports)",["start","center","end"]],
+  ["self_align","Self alignment (all viewports)",["start","center","end","stretch"]]
+ ];
+ const edits=definitions.map(([property,label,options])=>{
+  const wrap=document.createElement("label"),select=document.createElement("select");wrap.textContent=label+" ";select.setAttribute("aria-label",scope+" batch "+label);
+  select.replaceChildren(new Option("Leave unchanged",""),...options.map(v=>new Option(v,v)));
+  for(const event of ["input","change"])select.addEventListener(event,e=>e.stopPropagation());
+  wrap.append(select);fields.append(wrap);return {property,select,options};
+ });
+ const apply=document.createElement("button");apply.type="button";apply.textContent="Apply selected properties";
+ apply.addEventListener("click",()=>{
+  if(inspectorSelection[scope]!==key||!apply.isConnected)return;
+  const patch=Object.fromEntries(edits.filter(e=>e.options.includes(e.select.value)).map(e=>[e.property,e.select.value]));
+  if(!Object.keys(patch).length){message("Choose at least one property");return;}
+  const chosen=new Set([key,...checks.filter(x=>x.check.checked).map(x=>x.id)]);
+  const targets=plan.filter(b=>chosen.has(b.key));
+  const next=targets.map(b=>{const copy={...b,...patch};if(Object.hasOwn(patch,width))normalizeColumns(copy);return copy;});
+  if(next.every((b,i)=>JSON.stringify(b)===JSON.stringify(targets[i])))return;
+  (page?pageVisualSnapshot:rememberCanvas)();
+  for(let i=0;i<targets.length;i++){const b=targets[i];for(const k of Object.keys(patch))b[k]=next[i][k];if(Object.hasOwn(patch,width))for(const k of ["column","tablet_column","mobile_column"]){if(Object.hasOwn(next[i],k))b[k]=next[i][k];else delete b[k];}}
+  (page?refreshPageVisual:queuePreview)();message("Selected properties applied to "+targets.length+" block(s)");
+ });
+ fields.append(apply);panel.append(fields);
  for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"],["group","Group selected siblings"],["ungroup","Dissolve immediate group"],["match-style","Match selected block style"],["reset-style","Reset selected block styles"]]){
   const button=document.createElement("button");button.type="button";button.textContent=label;
   if(action==="responsive-reset")button.disabled=viewport==="desktop";

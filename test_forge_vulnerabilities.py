@@ -36,6 +36,19 @@ class VulnerabilityTests(unittest.TestCase):
             scanner.scan(token,rid,"a"*40,lambda q:{"results":[{},{"next_page_token":"next"}]})
         self.assertEqual(scanner.get(token,rid,"a"*40)["result"],report)
 
+    def test_unresolved_graph_edges_prevent_full_scope_label(self):
+        from forge_lockfiles import parse_npm
+        from forge_vulnerabilities import make_report,lookup
+        lock=parse_npm('{"lockfileVersion":3,"packages":{"":{"dependencies":{"missing":"^1"}},"node_modules/example":{"version":"1.0.0"}}}')
+        inventory={"manifests":{},"lockfile":lock}
+        exact,unresolved=extract(inventory)
+        self.assertEqual(unresolved,[])
+        report=make_report(inventory,lookup(exact,lambda q:{"results":[{}]}),unresolved)
+        self.assertEqual(report["coverage"],"partial")
+        self.assertEqual(report["matches"],0)
+        self.assertEqual(report["unresolved_edges"][0]["name"],"missing")
+        self.assertIn("not semver-validated",report["graph_scope"]["npm"])
+
     def test_stale_report_rejects_new_approval(self):
         import json
         from forge_versions import Versions
