@@ -1431,7 +1431,7 @@ function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id
 function businessContext(){return {industry:el("generator").elements.namedItem("industry").value,items:el("generator").elements.namedItem("items").value.split("\n").map(x=>x.trim()).filter(Boolean)};}
 function businessDraftKey(){return JSON.stringify([businessContext(),businessFields()]);}
 let observedBusinessDraft=businessDraftKey();
-function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();}
+function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();renderDurationEditor();}
 function chosenBusinessPreset(){return businessPresets.find(r=>String(r.id)===el("business-preset-select").value);}
 function businessPresetControls(){
  const row=chosenBusinessPreset(),loaded=loadedBusinessPreset;
@@ -1583,7 +1583,7 @@ for(const id of [...businessFieldIds,"industry","items"]){
   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();resetCartHistory();
   if(["commerce-config","stock-config","industry","items"].includes(id))resetCartEditor();
   else el("cart-editor-status").textContent="";
-  renderCartEditor();renderHoursEditor();
+  renderCartEditor();renderHoursEditor();renderDurationEditor();
  });
 }
 for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
@@ -1651,6 +1651,64 @@ for(const event of ["input","change"])el("hours-editor").addEventListener(event,
 el("hours-config").addEventListener("input",()=>{el("hours-editor-status").textContent="";renderHoursEditor();});
 el("logout").addEventListener("click",()=>{el("hours-open").value="";el("hours-close").value="";el("hours-editor-status").textContent="";});
 renderHoursEditor();
+
+let durationBusy=false;
+function durationDraft(){
+ const rows=Object.create(null);
+ for(const line of el("service-minutes").value.split("\n").filter(s=>s.trim())){
+  const i=line.lastIndexOf("|"),name=line.slice(0,i).trim(),raw=line.slice(i+1).trim();
+  if(i<0||!name||Object.hasOwn(rows,name)||!/^\d{1,4}$/.test(raw)||Number(raw)<1||Number(raw)>1440)throw Error("Repair advanced duration rows before visual editing.");
+  rows[name]=Number(raw);
+ }
+ return rows;
+}
+function renderDurationEditor(){
+ const select=el("duration-item"),old=select.value,list=el("duration-list"),items=applicationCatalog();
+ const options=[["","Choose catalog item"],...items.map(i=>[i,i])];
+ if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ select.value=items.includes(old)?old:"";
+ list.replaceChildren();let rows;
+ const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module,capacity=Number(el("slot-capacity").value);
+ let active=["appointment","reservation"].includes(module)&&Number.isInteger(capacity)&&capacity>=1&&capacity<=500&&!durationBusy;
+ try{rows=durationDraft();}catch(err){active=false;el("duration-status").textContent=err.message;}
+ select.disabled=!active;el("duration-minutes").disabled=!active||!select.value;el("duration-apply").disabled=!active||!select.value;
+ if(!rows)return;
+ for(const [name,minutes] of Object.entries(rows)){
+  const li=document.createElement("li"),remove=document.createElement("button");
+  li.textContent=name+" · "+minutes+" minutes ";remove.type="button";remove.textContent="Remove";remove.setAttribute("aria-label","Remove duration for "+name);remove.disabled=!active;
+  remove.addEventListener("click",()=>{const next=durationDraft();delete next[name];commitDurations(next);});li.append(remove);list.append(li);
+ }
+}
+async function commitDurations(rows){
+ if(durationBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,key=businessDraftKey();
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&key===businessDraftKey();
+ durationBusy=true;renderDurationEditor();el("duration-status").textContent="Validating service durations…";
+ try{
+  const settings=businessBrief(),raw=el("commerce-config").value.trim();settings.service_minutes=rows;
+  const result=await api("/business/validate",{...businessContext(),business_settings:settings,commerce:raw?JSON.parse(raw):null});
+  if(!unchanged())return;
+  el("service-minutes").value=Object.entries(result.business_settings.service_minutes).map(([k,v])=>k+" | "+v).join("\n");
+  el("service-minutes").dispatchEvent(new Event("input",{bubbles:true}));
+  el("duration-minutes").value="";el("duration-status").textContent="Service durations updated; no live bookings changed.";
+ }catch(err){if(unchanged())el("duration-status").textContent="Durations not changed. Check catalog, capacity and business settings. ("+err.message+")";}
+ finally{durationBusy=false;renderDurationEditor();}
+}
+el("duration-item").addEventListener("change",()=>{
+ try{el("duration-minutes").value=durationDraft()[el("duration-item").value]??"";}catch{el("duration-minutes").value="";}
+ renderDurationEditor();
+});
+el("duration-apply").addEventListener("click",()=>{
+ try{
+  const item=el("duration-item").value,raw=el("duration-minutes").value,rows=durationDraft();
+  if(!applicationCatalog().includes(item)||!/^\d{1,4}$/.test(raw)||Number(raw)<1||Number(raw)>1440)throw Error("Choose a catalog item and enter 1–1440 minutes.");
+  rows[item]=Number(raw);commitDurations(rows);
+ }catch(err){el("duration-status").textContent=err.message;}
+});
+for(const event of ["input","change"])el("duration-editor").addEventListener(event,e=>e.stopPropagation());
+el("service-minutes").addEventListener("input",()=>{el("duration-status").textContent="";renderDurationEditor();});
+el("logout").addEventListener("click",()=>{el("duration-minutes").value="";el("duration-status").textContent="";});
+renderDurationEditor();
 
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
