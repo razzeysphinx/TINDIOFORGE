@@ -16,3 +16,5 @@ Baseline 96d48b0: all four workflows passed (Registry 48921447454, Docker 489214
 Next increment: 48 first-party components, 22 layouts, responsive grid resize handles and keyboard shortcuts, current planner capability descriptions. First nesting batch 0bc01a0 registry 48924134620 and Docker 48924134693 passed, browser 48924134676 pending at observation. Latest CI pending. No production deployment or paid service enabled.
 
 Third increment: 13 pinned research records, industry starter design and first-party suggestions, stricter lockfile identity parsing and static link names. First nesting commit 0bc01a0 all 3 workflows passed. Resize commit 047de65 registry and Docker passed; browser builder and accessibility steps passed, full workflow last observed running. Verify new commit CI. No untrusted source imports, paid integrations or deployment.
+
+50242fd regression identified by Registry CI: component recommendation loop overwrote the name field. Fixed variable shadowing and added explicit assertion for empty name. Latest fix awaits CI. The resize batch 047de65 is fully green.

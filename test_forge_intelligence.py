@@ -13,6 +13,7 @@ class IntelligenceTests(unittest.TestCase):
         self.assertEqual(result["industry"],"clinic")
         self.assertEqual(result["fields"]["name"],"")
         self.assertEqual(result["fields"]["items"],[])
+        self.assertEqual(result["fields"]["name"],"")
         self.assertEqual(result["blueprint"]["layout"],"showcase")
         self.assertIn("faq",result["blueprint"]["sections"])
         self.assertIn("Not enabled",next(f["status"] for f in result["requested_features"] if f["id"]=="payment"))

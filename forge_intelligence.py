@@ -106,8 +106,8 @@ def plan(service,token,text):
                 continue
             for component in components:
                 if component not in existing and len(suggestions)<8:
-                    name,reason,_=COMPONENTS[component]
-                    suggestions.append(dict(id=component,name=name,reason=reason))
+                    component_name,reason,_=COMPONENTS[component]
+                    suggestions.append(dict(id=component,name=component_name,reason=reason))
                     existing.add(component)
         questions.extend(blueprint["required_business_information"])
         for key in ("faq","about"):
