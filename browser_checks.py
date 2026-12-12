@@ -201,6 +201,10 @@ def main():
                     page.get_by_label("home inline component title",exact=True).fill("Edited features")
                     page.locator("#home-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(page.locator("#home-inspector-summary")).to_contain_text("Edited features")
+                    page.get_by_role("button",name="Undo layout change").click()
+                    expect(page.get_by_label("home inline component title",exact=True)).to_have_value("Our features")
+                    page.get_by_role("button",name="Redo layout change").click()
+                    expect(page.get_by_label("home inline component title",exact=True)).to_have_value("Edited features")
                     page.get_by_label("home inline component title",exact=True).fill("Our features")
                     page.locator("#home-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(home_card).to_be_visible()
@@ -209,6 +213,10 @@ def main():
                     page.get_by_role("button",name="Copy component 1",exact=True).click()
                     expect(page.locator("#page-component-clipboard-status")).to_contain_text("Our features")
                     page.get_by_role("button",name="Duplicate component 1",exact=True).click()
+                    expect(component_list.locator("li")).to_have_count(initial_count+1)
+                    page.get_by_role("button",name="Undo layout change").click()
+                    expect(component_list.locator("li")).to_have_count(initial_count)
+                    page.get_by_role("button",name="Redo layout change").click()
                     expect(component_list.locator("li")).to_have_count(initial_count+1)
                     page.get_by_role("button",name="Remove component "+str(initial_count+1),exact=True).click()
                     expect(component_list.locator("li")).to_have_count(initial_count)
@@ -447,6 +455,12 @@ def main():
                     survivor=next(b for b in remaining if b["key"]=="component:0")
                     assert survivor["group"]=="start" and survivor["group_span"]=="half",survivor
                     assert survivor["span"]=="half" and survivor["column"]=="7",survivor
+                    page.get_by_role("button",name="Undo page layout").click()
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==grouped
+                    expect(page.locator("#page-component-list li")).to_have_count(2)
+                    page.get_by_role("button",name="Redo page layout").click()
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==remaining
+                    expect(page.locator("#page-component-list li")).to_have_count(1)
                     page.get_by_label("Page group for Team services",exact=True).select_option("none")
                     page.locator("#page-component-clipboard-clear").click()
                     expect(page.locator("#home-component-paste")).to_be_disabled()

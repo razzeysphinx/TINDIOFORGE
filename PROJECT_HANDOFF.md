@@ -108,3 +108,5 @@ d2e5908 Registry/Docker passed, Chromium dashboard and motion/framework checks p
 d2e5908 fully green including cross-engine. 6b4973f row editing CI pending. Component duplicate/copy/paste added with tree-safe sibling duplication and root content-only paste; new CI pending.
 
 6b4973f Registry/Docker and Chromium dashboard passed; remaining browser checks pending at observation. 18b0923 Registry/Docker passed; browser pending. Group-start-safe component deletion committed with regression; latest CI pending.
+
+dd170f0 Registry/Docker passed; Chromium group deletion regression passed, final cross-engine pending. Unified component/layout undo/redo committed, with stale legacy component edit guards and structural restore checks. CI pending.

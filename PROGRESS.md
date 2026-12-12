@@ -169,3 +169,5 @@ d6bf711 Registry 48929325412 (118 tests), Docker 48929325506, Browser 4892932553
 d2e5908 Registry 48937552594, Docker 48937552584 passed; Browser 48937552539 Chromium dashboard passed, final cross-engine pending at observation. Visual row editing increment pending CI.
 
 d2e5908 all workflows green (Registry 48937552594, Docker 48937552584, Browser 48937552539). 6b4973f Registry 48937891371, Docker 48937891460 passed; Chromium dashboard step passed in Browser 48937891331. 18b0923 Registry 48938009485 and Docker 48938009452 passed, Browser 48938009463 pending. Group deletion correction pending CI.
+
+dd170f0 Registry 48938138609 (127 tests), Docker 48938138587 passed; Browser 48938138618 Chromium dashboard passed, final checks pending at observation. Unified builder history pending CI.

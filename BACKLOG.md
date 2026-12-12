@@ -285,3 +285,5 @@ Visual component rows: add, duplicate, remove, reorder in inline draft; one–12
 Component duplication uses tree sibling insertion with copied validated geometry and independent content; cross-page clipboard pastes only authored content as root full-width block, cap five, session-only, logout clearing. Structural changes clear layout-only undo history to prevent stale block keys; no cross-account copying. Browser tests pending.
 
 Component deletion now prunes the layout tree rather than removing a flat group-start marker. Surviving groups retain widths and nesting; empty groups removed, component keys remapped. Browser regression duplicates a grouped page block then removes its original start. CI pending.
+
+Unified builder history: bounded 30-step authored component and layout snapshots including enabled state and inspector selection, supports content edits, add/remove/duplicate/paste, section insertion, geometry, layout toggle. Separate home/page draft histories; reset on project/page switch and home external block changes. Not a global project transaction history. Browser regression pending.
