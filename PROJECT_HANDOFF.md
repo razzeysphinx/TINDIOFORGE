@@ -20,3 +20,5 @@ Third increment: 13 pinned research records, industry starter design and first-p
 50242fd regression identified by Registry CI: component recommendation loop overwrote the name field. Fixed variable shadowing and added explicit assertion for empty name. Latest fix awaits CI. The resize batch 047de65 is fully green.
 
 Corrective c8591b7 registry 48924751704 (103 tests) and Docker 48924751718 passed, browser pending at last observation. New increment closes commerce SQLite connections and adds bounded SQL cart inbox pagination, including status counts. Existing legacy request and contact list reads remain unbounded. CI pending.
+
+Next increment: sibling-safe hierarchical layer panels for home and secondary pages; complete group moves and individual sibling moves preserve nested widths and use existing layout undo/redo. Browser tests pending. Prior de5cd1e registry 48924925247 (104 tests) and Docker 48924925202 passed, browser 48924925213 last observed running.
