@@ -56,7 +56,7 @@ el("saved-projects").addEventListener("change",async()=>{currentProject=savedPro
 el("save-project").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const data={brief:brief()};if(currentProject){data.project_id=currentProject.id;data.revision=currentProject.revision;}currentProject=await api("/projects/save",data);await loadProjects();message("Project saved");}catch(err){message(err.message);}});
 
 let historyEpoch=0,historyOffset=0;
-function clearRevisionComparison(){el("revision-comparison").textContent="";}
+function clearRevisionComparison(){el("revision-comparison").textContent="";el("application-suite-history-result").textContent="";}
 function clearHistory(){historyEpoch++;historyOffset=0;const select=el("revision-history");select.replaceChildren();select.disabled=true;for(const id of ["restore-revision","compare-revision","history-newer","history-older"])el(id).disabled=true;el("history-status").textContent="";clearRevisionComparison();}
 async function loadHistory(offset=0){
  clearHistory();const epoch=historyEpoch,session=token,project=currentProject;
@@ -1213,12 +1213,13 @@ function suiteControls(){
  el("application-suite-remove").disabled=suiteBusy||!row||!el("application-suite-confirm").checked;
  el("application-suite-save").disabled=suiteBusy;
  el("application-suite-refresh").disabled=suiteBusy;
+ el("application-suite-history-run").disabled=suiteBusy||!row;
 }
 async function refreshScenarioSuites(preferred=null){
  const session=token,epoch=++suiteEpoch,select=el("application-suite-select"),selected=preferred===null?select.value:String(preferred);
  const rows=await api("/application/suites");
  if(!session||session!==token||epoch!==suiteEpoch)return;
- scenarioSuites=rows;select.replaceChildren(new Option("Choose a suite",""),...rows.map(row=>new Option(row.name+" · "+row.currency+" · r"+row.revision,String(row.id))));
+ scenarioSuites=rows;el("application-suite-history-result").textContent="";select.replaceChildren(new Option("Choose a suite",""),...rows.map(row=>new Option(row.name+" · "+row.currency+" · r"+row.revision,String(row.id))));
  select.value=rows.some(row=>String(row.id)===selected)?selected:"";
  suiteControls();
 }
@@ -1259,10 +1260,24 @@ async function suiteAction(action){
 }
 for(const action of ["load","save","update","remove"])el("application-suite-"+action).addEventListener("click",()=>suiteAction(action));
 el("application-suite-refresh").addEventListener("click",()=>refreshScenarioSuites().catch(err=>message(err.message)));
-el("application-suite-select").addEventListener("change",()=>{el("application-suite-confirm").checked=false;suiteControls();});
+el("application-suite-select").addEventListener("change",()=>{el("application-suite-confirm").checked=false;el("application-suite-history-result").textContent="";suiteControls();});
+el("application-suite-history-run").addEventListener("click",async()=>{
+ const row=selectedScenarioSuite(),project=currentProject,revision=Number(el("revision-history").value),session=token,epoch=historyEpoch,output=el("application-suite-history-result");
+ if(suiteBusy||!row)return;
+ if(!project||!revision){output.textContent="Save a project and select a saved revision first.";return;}
+ const unchanged=()=>session===token&&project===currentProject&&epoch===historyEpoch&&revision===Number(el("revision-history").value)&&row===selectedScenarioSuite();
+ suiteBusy=true;suiteControls();output.textContent="Testing saved revision…";
+ try{
+  const report=await api("/projects/history/application-tests",{project_id:project.id,project_revision:revision,suite_id:row.id,suite_revision:row.revision});
+  if(!unchanged())return;
+  const money=value=>value===null?"Rejected":report.currency+" "+Math.floor(value/100)+"."+String(value%100).padStart(2,"0");
+  output.textContent="Saved project revision "+report.project_revision+" · "+report.suite_name+" r"+report.suite_revision+"\n"+report.passed+" of "+report.total+" authored tests passed.\n"+report.cases.map(c=>c.name+": "+(c.passed?"Pass":"Fail")+" · expected "+money(c.expected_total_minor)+" · actual "+money(c.actual_total_minor)).join("\n");
+ }catch(err){if(unchanged())output.textContent="Saved tests not run. Check revision and suite currency. ("+err.message+")";}
+ finally{suiteBusy=false;suiteControls();}
+});
 el("application-suite-confirm").addEventListener("change",suiteControls);
 for(const event of ["input","change"])el("application-suite-controls").addEventListener(event,e=>e.stopPropagation());
-el("logout").addEventListener("click",()=>{suiteEpoch++;scenarioSuites=[];loadedScenarioSuite=null;el("application-suite-select").replaceChildren(new Option("Choose a suite",""));el("application-suite-name").value="";el("application-suite-status").textContent="";el("application-suite-confirm").checked=false;suiteControls();});
+el("logout").addEventListener("click",()=>{suiteEpoch++;scenarioSuites=[];loadedScenarioSuite=null;el("application-suite-select").replaceChildren(new Option("Choose a suite",""));el("application-suite-name").value="";el("application-suite-status").textContent="";el("application-suite-history-result").textContent="";el("application-suite-confirm").checked=false;suiteControls();});
 suiteControls();
 let scenarioCaseIndex=-1,scenarioCaseSource="";
 function readScenarioCases(){

@@ -32,6 +32,38 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(p.list(a)[0]["brief"]["name"],"Shop")
         self.assertEqual(len(p.history(a,saved["id"])),3)
 
+    def test_saved_application_revision_tests_are_read_only_and_owner_scoped(self):
+        from forge_application import ScenarioSuites
+        from test_forge_application import CONFIG
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for name in ("a","b"):
+            s.auth.create_account(name,"long-password-1")
+        a=s.auth.login("a","long-password-1")
+        b=s.auth.login("b","long-password-1")
+        p=Projects(s)
+        suites=ScenarioSuites(s)
+        brief=dict(name="Shop",industry="retail",description="",items=["Coffee"],application=CONFIG)
+        pid=p.save(a,brief)["id"]
+        p.save(a,dict(brief,application=dict(CONFIG,rates=[{"item":"Coffee","price_minor":10000}])),pid,1)
+        cases=[dict(name="Original price",values={"item":"Coffee","quantity":"1"},expected_total_minor=12500)]
+        suite=suites.save(a,"Price checks","PHP",cases)
+        sid=suite["id"]
+        self.assertEqual(p.test_saved_application(a,pid,1,sid,1)["passed"],1)
+        self.assertEqual(p.test_saved_application(a,pid,2,sid,1)["passed"],0)
+        self.assertEqual(p.list(a)[0]["revision"],2)
+        self.assertEqual(len(p.history(a,pid)),2)
+        with self.assertRaises(ValueError):
+            p.test_saved_application(b,pid,1,sid,1)
+        other=p.save(b,brief)["id"]
+        with self.assertRaises(LookupError):
+            p.test_saved_application(b,other,1,sid,1)
+        suites.save(a,"Price checks","USD",cases,sid,1)
+        for version in (1,2):
+            with self.assertRaises(ValueError):
+                p.test_saved_application(a,pid,1,sid,version)
+
     def test_bounded_revision_summary_and_comparison(self):
         r=Registry(":memory:")
         self.addCleanup(r.close)

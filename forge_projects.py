@@ -50,6 +50,20 @@ class Projects:
                 changes.append({"field":key,"change":"changed"})
         return {"from_revision":from_revision,"to_revision":to_revision,"changes":changes}
 
+    def test_saved_application(self,token,project_id,project_revision,suite_id,suite_revision):
+        from forge_application import ScenarioSuites,normalize,scenario_report
+        owner,_=self.service.auth.identity(token)
+        if not ScenarioSuites.valid_id(suite_revision):
+            raise ValueError("Invalid suite revision")
+        brief=self._revision(owner,project_id,project_revision)
+        suite=ScenarioSuites(self.service).read(token,suite_id)
+        if suite["revision"]!=suite_revision:
+            raise ValueError("Suite revision conflict; refresh and select again")
+        application=normalize(brief.get("application"),brief["items"])
+        if application is None or application["currency"]!=suite["currency"]:
+            raise ValueError("Saved revision requires an estimate application matching the suite currency")
+        return {"project_id":project_id,"project_revision":project_revision,"suite_id":suite_id,"suite_revision":suite_revision,"suite_name":suite["name"],**scenario_report(application,suite["cases"])}
+
     def restore(self, token, project_id, revision, target_revision):
         owner,_=self.service.auth.identity(token)
         return self.save(token,self._revision(owner,project_id,target_revision),project_id,revision)

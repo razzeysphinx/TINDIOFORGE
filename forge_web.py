@@ -332,6 +332,8 @@ def handler(service):
                 return normalize_pages([data["page"]])[0]
             if path.path=="/projects/history/page":
                 return projects.history_page(self.token(),**data)
+            if path.path=="/projects/history/application-tests":
+                return projects.test_saved_application(self.token(),**data)
             if path.path=="/projects/history/compare":
                 return projects.compare(self.token(),**data)
             if path.path=="/projects/history":
