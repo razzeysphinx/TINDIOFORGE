@@ -77,6 +77,27 @@ class ApplicationTests(unittest.TestCase):
         for target in ("react-client","vue-client","next-client"):
             self.assertEqual(json.loads(adapt(files,target)["framework/public-project.json"])["application"],config)
 
+    def test_multiple_addons(self):
+        extra={"id":"delivery","label":"Delivery","price_minor":5000,"minimum_quantity":2}
+        other={"id":"pack","label":"Packaging","price_minor":1000,"billing":"per-unit"}
+        configured=dict(CONFIG,extra_addons=[extra,other])
+        config=normalize(configured,["Coffee"])
+        self.assertEqual(normalize(config,["Coffee"]),config)
+        result=calculate(config,{"item":"Coffee","quantity":"3","addon":"yes","addon-delivery":"yes","addon-pack":"yes"})
+        self.assertEqual(result["total_minor"],48000)
+        self.assertEqual([line["amount_minor"] for line in result["addon_lines"]],[2500,5000,3000])
+        for values in ({"item":"Coffee","quantity":"1","addon-delivery":"yes"},{"item":"Coffee","quantity":"3","addon-unknown":"yes"},{"item":"Coffee","quantity":"3","addon-pack":"no"}):
+            with self.assertRaises(ValueError):
+                calculate(config,values)
+        for extras in (None,[extra,extra],[dict(extra,id="BAD")],[dict(extra,price_minor=True)],[dict(extra,eligible_items=["Missing"])],[dict(extra,id="x"+str(i)) for i in range(4)]):
+            with self.assertRaises(ValueError):
+                normalize(dict(CONFIG,extra_addons=extras),["Coffee"])
+        files=generate("Cafe","restaurant","",["Coffee"],application=configured)
+        self.assertIn('name="addon-delivery"',files["index.html"])
+        from forge_framework import adapt
+        for target in ("react-client","vue-client","next-client"):
+            self.assertEqual(json.loads(adapt(files,target)["framework/public-project.json"])["application"],config)
+
     def test_standalone_native_and_json_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

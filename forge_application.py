@@ -2,13 +2,24 @@
 import re
 from html import escape
 
+def normalize_addon(addon,items,max_quantity):
+    if not isinstance(addon,dict) or not {"label","price_minor"}<=set(addon)<={"label","price_minor","minimum_quantity","eligible_items","billing"} or not isinstance(addon["label"],str) or not 1<=len(addon["label"].strip())<=100 or type(addon["price_minor"]) is not int or not 0<=addon["price_minor"]<=100000000:
+        raise ValueError("Invalid application add-on")
+    minimum=addon.get("minimum_quantity",1)
+    eligible=addon.get("eligible_items",items)
+    if type(minimum) is not int or not 1<=minimum<=max_quantity or not isinstance(eligible,list) or not 1<=len(eligible)<=20 or any(not isinstance(i,str) or i not in items for i in eligible) or len(set(eligible))!=len(eligible):
+        raise ValueError("Invalid add-on condition")
+    billing=addon.get("billing","fixed")
+    if billing not in ("fixed","per-unit"):
+        raise ValueError("Invalid add-on billing")
+    return dict(label=addon["label"].strip(),price_minor=addon["price_minor"],minimum_quantity=minimum,eligible_items=list(eligible),billing=billing)
 def normalize(config,items):
     if config is None:
         return None
     if not isinstance(items,list) or len(items)>100 or any(not isinstance(item,str) or not 1<=len(item.strip())<=200 for item in items):
         raise ValueError("Invalid application catalog")
     required={"version","kind","title","currency","max_quantity","rates","addon"}
-    if not isinstance(config,dict) or not required<=set(config)<=required|{"tiers"} or type(config["version"]) is not int or config["version"]!=1 or config["kind"]!="quantity-estimate":
+    if not isinstance(config,dict) or not required<=set(config)<=required|{"tiers","extra_addons"} or type(config["version"]) is not int or config["version"]!=1 or config["kind"]!="quantity-estimate":
         raise ValueError("Invalid application configuration")
     title=config["title"]
     if not isinstance(title,str) or not 1<=len(title.strip())<=100 or config["currency"] not in ("PHP","USD","EUR") or type(config["max_quantity"]) is not int or not 1<=config["max_quantity"]<=100:
@@ -23,18 +34,19 @@ def normalize(config,items):
             raise ValueError("Invalid application rate")
         seen.add(row["item"])
         result.append(dict(row))
-    addon=config["addon"]
-    if addon is not None:
-        if not isinstance(addon,dict) or not {"label","price_minor"}<=set(addon)<={"label","price_minor","minimum_quantity","eligible_items","billing"} or not isinstance(addon["label"],str) or not 1<=len(addon["label"].strip())<=100 or type(addon["price_minor"]) is not int or not 0<=addon["price_minor"]<=100000000:
-            raise ValueError("Invalid application add-on")
-        minimum=addon.get("minimum_quantity",1)
-        eligible=addon.get("eligible_items",[r["item"] for r in result])
-        if type(minimum) is not int or not 1<=minimum<=config["max_quantity"] or not isinstance(eligible,list) or not 1<=len(eligible)<=20 or any(not isinstance(i,str) or i not in seen for i in eligible) or len(set(eligible))!=len(eligible):
-            raise ValueError("Invalid add-on condition")
-        billing=addon.get("billing","fixed")
-        if billing not in ("fixed","per-unit"):
-            raise ValueError("Invalid add-on billing")
-        addon=dict(label=addon["label"].strip(),price_minor=addon["price_minor"],minimum_quantity=minimum,eligible_items=list(eligible),billing=billing)
+    priced=[r["item"] for r in result]
+    addon=normalize_addon(config["addon"],priced,config["max_quantity"]) if config["addon"] is not None else None
+    extras=config.get("extra_addons",[])
+    if not isinstance(extras,list) or len(extras)>3:
+        raise ValueError("Choose at most three additional add-ons")
+    ids=set()
+    checked_extras=[]
+    for extra in extras:
+        if not isinstance(extra,dict) or "id" not in extra or not isinstance(extra["id"],str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,31}",extra["id"]) or extra["id"] in ids:
+            raise ValueError("Invalid or duplicate add-on id")
+        ids.add(extra["id"])
+        rule=normalize_addon({k:v for k,v in extra.items() if k!="id"},priced,config["max_quantity"])
+        checked_extras.append(dict(id=extra["id"],**rule))
     tiers=config.get("tiers",[])
     if not isinstance(tiers,list) or len(tiers)>60:
         raise ValueError("Invalid quantity tiers")
@@ -51,13 +63,21 @@ def normalize(config,items):
         thresholds.add(key)
         checked.append(dict(tier))
     normalized=dict(version=1,kind="quantity-estimate",title=title.strip(),currency=config["currency"],max_quantity=config["max_quantity"],rates=result,addon=addon)
+    if checked_extras:
+        normalized["extra_addons"]=checked_extras
     if checked:
         order={row["item"]:i for i,row in enumerate(result)}
         normalized["tiers"]=sorted(checked,key=lambda row:(order[row["item"]],row["minimum_quantity"]))
     return normalized
 
 def calculate(config,values):
-    if config is None or not isinstance(values,dict) or not {"item","quantity"}<=set(values)<= {"item","quantity","addon"}:
+    if config is None or not isinstance(values,dict):
+        raise ValueError("Invalid estimate input")
+    rules={}
+    if config["addon"] is not None:
+        rules["addon"]=config["addon"]
+    rules.update(("addon-"+rule["id"],rule) for rule in config.get("extra_addons",[]))
+    if not {"item","quantity"}<=set(values)<= {"item","quantity"}|set(rules):
         raise ValueError("Invalid estimate input")
     item=values["item"]
     quantity=values["quantity"]
@@ -65,17 +85,24 @@ def calculate(config,values):
         raise ValueError("Invalid quantity")
     quantity=int(quantity)
     rate=next((r for r in config["rates"] if r["item"]==item),None)
-    if rate is None or ("addon" in values and (values["addon"]!="yes" or config["addon"] is None)):
+    if rate is None:
         raise ValueError("Unknown estimate option")
-    if "addon" in values and (quantity<config["addon"]["minimum_quantity"] or item not in config["addon"]["eligible_items"]):
-        raise ValueError("Add-on condition not satisfied")
-    extra=config["addon"]["price_minor"] if "addon" in values else 0
-    if "addon" in values and config["addon"].get("billing","fixed")=="per-unit":
-        extra*=quantity
+    lines=[]
+    for key,rule in rules.items():
+        if key not in values:
+            continue
+        if values[key]!="yes" or quantity<rule["minimum_quantity"] or item not in rule["eligible_items"]:
+            raise ValueError("Add-on condition not satisfied")
+        amount=rule["price_minor"]*(quantity if rule.get("billing","fixed")=="per-unit" else 1)
+        lines.append(dict(id=key,label=rule["label"],amount_minor=amount))
+    extra=sum(line["amount_minor"] for line in lines)
     applicable=[tier for tier in config.get("tiers",[]) if tier["item"]==item and tier["minimum_quantity"]<=quantity]
     unit=max(applicable,key=lambda tier:tier["minimum_quantity"])["price_minor"] if applicable else rate["price_minor"]
     subtotal=quantity*unit
-    return dict(item=item,quantity=quantity,unit_minor=unit,subtotal_minor=subtotal,addon_minor=extra,total_minor=subtotal+extra,currency=config["currency"])
+    result=dict(item=item,quantity=quantity,unit_minor=unit,subtotal_minor=subtotal,addon_minor=extra,total_minor=subtotal+extra,currency=config["currency"])
+    if config.get("extra_addons"):
+        result["addon_lines"]=lines
+    return result
 
 def money(amount,currency):
     return currency+" "+str(amount//100)+"."+str(amount%100).zfill(2)
@@ -87,11 +114,14 @@ def render(config):
         rows="".join("<li>"+escape(tier["item"])+": "+str(tier["minimum_quantity"])+"+ units — "+money(tier["price_minor"],config["currency"])+" / unit</li>" for tier in config["tiers"])
         tier_note='<div><h3>Quantity pricing</h3><p>The highest qualifying quantity threshold sets the price for every unit of the selected item. Otherwise the listed base price applies.</p><ul>'+rows+'</ul></div>'
     addon=""
-    if config["addon"]:
-        rule=config["addon"]
-        addon='<div data-estimate-addon="true"><label><input type="checkbox" name="addon" value="yes"> '+escape(rule["label"])+'</label><p>Add-on price: '+money(rule["price_minor"],config["currency"])+(' per unit.' if rule.get("billing","fixed")=="per-unit" else ' per estimate.')+'</p><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
+    rules=[("addon",config["addon"])] if config["addon"] else []
+    rules.extend(("addon-"+rule["id"],rule) for rule in config.get("extra_addons",[]))
+    for key,rule in rules:
+        addon+='<div data-estimate-addon="true"><label><input type="checkbox" name="'+escape(key,quote=True)+'" value="yes"> '+escape(rule["label"])+'</label><p>Add-on price: '+money(rule["price_minor"],config["currency"])+(' per unit.' if rule.get("billing","fixed")=="per-unit" else ' per estimate.')+'</p><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
     return '<section aria-label="Estimate application"><h2>'+escape(config["title"])+'</h2><form action="/estimate" method="post"><label>Estimate item <select name="item" aria-label="Estimate item" required>'+options+'</select></label>'+tier_note+'<label>Estimate quantity <input type="number" name="quantity" min="1" max="'+str(config["max_quantity"])+'" value="1" required></label>'+addon+'<button type="submit">Calculate estimate</button></form><p>Estimate only. No order, booking, payment or stock reservation is created.</p></section>'
 
 def result_page(result):
     total=money(result["total_minor"],result["currency"])
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estimate result</title><link rel="stylesheet" href="/style.css"></head><body><main><h1>Estimate result</h1><p>'+escape(result["item"])+' × '+str(result["quantity"])+'</p><p>Unit price: '+money(result["unit_minor"],result["currency"])+'</p><p>Items subtotal: '+money(result["subtotal_minor"],result["currency"])+'</p><p>Add-on: '+money(result["addon_minor"],result["currency"])+'</p><p>Estimated total: '+total+'</p><p>Estimate only. No order or payment created.</p><a href="/">Return to website</a></main></body></html>'
+    lines=result.get("addon_lines",[])
+    breakdown='<ul aria-label="Selected add-ons">'+"".join("<li>"+escape(line["label"])+": "+money(line["amount_minor"],result["currency"])+"</li>" for line in lines)+"</ul>" if lines else ""
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estimate result</title><link rel="stylesheet" href="/style.css"></head><body><main><h1>Estimate result</h1><p>'+escape(result["item"])+' × '+str(result["quantity"])+'</p><p>Unit price: '+money(result["unit_minor"],result["currency"])+'</p><p>Items subtotal: '+money(result["subtotal_minor"],result["currency"])+'</p><p>Add-on: '+money(result["addon_minor"],result["currency"])+'</p>'+breakdown+'<p>Estimated total: '+total+'</p><p>Estimate only. No order or payment created.</p><a href="/">Return to website</a></main></body></html>'

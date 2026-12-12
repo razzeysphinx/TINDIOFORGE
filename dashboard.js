@@ -822,12 +822,13 @@ el("application-tier-min").addEventListener("change",()=>{const row=applicationT
 for(const id of ["application-tiers","application-rates","application-max","application-enabled"]){el(id).addEventListener("input",()=>renderApplicationTiers());el(id).addEventListener("change",()=>renderApplicationTiers());}
 el("generator").elements.namedItem("items").addEventListener("input",()=>renderApplicationTiers());
 renderApplicationTiers(true);
-function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=applicationMinor;const rates=applicationRates();const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,tiers:applicationTiers(),addon:label||price?{label,price_minor:minor(price),billing:el("application-addon-billing").value,minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
+function applicationExtraAddons(){const raw=el("application-extra-addons").value.trim();if(!raw)return [];try{return JSON.parse(raw);}catch{return null;}}
+function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=applicationMinor;const rates=applicationRates();const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,tiers:applicationTiers(),extra_addons:applicationExtraAddons(),addon:label||price?{label,price_minor:minor(price),billing:el("application-addon-billing").value,minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
 let applicationTestGeneration=0;
 function clearApplicationTest(reset=false){
  applicationTestGeneration++;
  el("application-test-result").textContent="";
- if(reset){el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;}
+ if(reset){el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
 }
 for(const event of ["input","change"]){
  el("generator").addEventListener(event,()=>clearApplicationTest());
@@ -836,6 +837,7 @@ for(const event of ["input","change"]){
 function applicationTestPayload(){
  const values={item:el("application-test-item").value.trim(),quantity:el("application-test-quantity").value.trim()};
  if(el("application-test-addon").checked)values.addon="yes";
+ for(const id of el("application-test-extra").value.split("\n").map(s=>s.trim()).filter(Boolean))values["addon-"+id]="yes";
  return {application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),values};
 }
 el("application-test-run").addEventListener("click",async()=>{
@@ -851,7 +853,7 @@ el("application-test-run").addEventListener("click",async()=>{
   }
  }catch(err){if(current())output.textContent="Test rejected. Check rates, quantity and add-on eligibility ("+err.message+").";}
 });
-function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();renderApplicationTiers(true);}
+function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-extra-addons").value=config?.extra_addons?.length?JSON.stringify(config.extra_addons,null,2):"";el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();renderApplicationTiers(true);}
 el("application-check").addEventListener("click",async()=>{const session=token,project=currentProject,config=applicationBrief(),items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),snapshot=JSON.stringify({application:config,items});const unchanged=()=>token===session&&currentProject===project&&snapshot===JSON.stringify({application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean)});try{if(!config)throw Error("Enable estimate application first");await api("/application/validate",{application:config,items});if(unchanged())message("Estimate application settings validated");}catch(err){if(unchanged())message(err.message);}});
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
 
