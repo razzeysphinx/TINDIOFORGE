@@ -248,7 +248,51 @@ el("motion-effect").addEventListener("change",motionControls);
 
 let projectPages=[];
 let pageEditIndex=-1;
-function renderPages(){const list=el("project-pages"),picker=el("preview-page"),selected=picker.value;list.replaceChildren();picker.replaceChildren(new Option("Home","index.html"));projectPages.forEach((page,i)=>{picker.add(new Option(page.title,page.slug+".html"));const li=document.createElement("li");li.append(document.createTextNode(page.title+" / "+page.slug+" "));for(const action of ["Edit","Move up","Move down","Remove"]){const b=document.createElement("button");b.type="button";b.textContent=action;b.setAttribute("aria-label",action+" page "+page.title);b.disabled=(action==="Move up"&&i===0)||(action==="Move down"&&i===projectPages.length-1);b.addEventListener("click",()=>{if(action==="Edit"){pageEditIndex=i;for(const k of ["slug","title","body"])el("page-editor").elements.namedItem(k).value=page[k];el("page-nav-label").value=page.nav_label||"";el("page-description").value=page.description||"";el("page-show-nav").checked=page.show_in_nav!==false;el("page-components-config").value=page.component_blocks?JSON.stringify(page.component_blocks,null,2):"";el("page-canvas-config").value=page.canvas?JSON.stringify(page.canvas,null,2):"";loadPageVisual(page);}else{if(action==="Remove")projectPages.splice(i,1);else{const target=i+(action==="Move up"?-1:1);[projectPages[i],projectPages[target]]=[projectPages[target],projectPages[i]];}pageEditIndex=-1;el("page-editor").reset();loadPageVisual(null);renderPages();queuePreview();}});li.append(b);}list.append(li);});picker.value=Array.from(picker.options).some(o=>o.value===selected)?selected:"index.html";}
+let navDraft=[],navSource=null,navBusy=false;
+function navRows(pages){return pages.map(p=>({slug:p.slug,nav_label:p.nav_label||"",show_in_nav:p.show_in_nav!==false}));}
+function navChanged(){return JSON.stringify(navDraft)!==JSON.stringify(navRows(projectPages));}
+function refreshNavPreview(){
+ const preview=el("navigation-preview");preview.replaceChildren();
+ for(const name of ["Home",...navDraft.filter(r=>r.show_in_nav).map(r=>r.nav_label.trim()||projectPages.find(p=>p.slug===r.slug)?.title||r.slug)]){
+  const li=document.createElement("li");li.textContent=name;preview.append(li);
+ }
+ el("navigation-apply").disabled=navBusy||!navChanged();el("navigation-discard").disabled=navBusy||!navChanged();
+}
+function renderNavigation(){
+ const list=el("navigation-editor");list.replaceChildren();
+ navDraft.forEach((row,i)=>{
+  const page=projectPages.find(p=>p.slug===row.slug),group=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent=page?.title||row.slug;group.append(legend);
+  const label=document.createElement("label"),input=document.createElement("input");label.textContent="Link label ";input.value=row.nav_label;input.maxLength=60;input.setAttribute("aria-label","Navigation label for "+row.slug);input.disabled=navBusy;label.append(input);group.append(label);
+  const visibility=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.checked=row.show_in_nav;check.disabled=navBusy;check.setAttribute("aria-label","Show navigation link for "+row.slug);visibility.append(check,document.createTextNode(" Show link"));group.append(visibility);
+  for(const control of [input,check])for(const event of ["input","change"])control.addEventListener(event,e=>e.stopPropagation());
+  input.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();});
+  input.addEventListener("input",()=>{row.nav_label=input.value;refreshNavPreview();});
+  check.addEventListener("change",()=>{row.show_in_nav=check.checked;refreshNavPreview();});
+  for(const delta of [-1,1]){
+   const b=document.createElement("button");b.type="button";b.textContent=delta<0?"Move up":"Move down";b.setAttribute("aria-label",b.textContent+" navigation link "+row.slug);b.disabled=navBusy||i+delta<0||i+delta>=navDraft.length;
+   b.addEventListener("click",()=>{[navDraft[i],navDraft[i+delta]]=[navDraft[i+delta],navDraft[i]];renderNavigation();Array.from(list.querySelectorAll("button")).find(x=>x.getAttribute("aria-label")===b.getAttribute("aria-label")&&!x.disabled)?.focus();});group.append(b);
+  }
+  list.append(group);
+ });
+ refreshNavPreview();
+}
+function resetNavigation(){navSource=projectPages;navDraft=navRows(projectPages);renderNavigation();}
+el("navigation-discard").addEventListener("click",resetNavigation);
+el("navigation-apply").addEventListener("click",async()=>{
+ if(navBusy||!navChanged())return;
+ const session=token,source=navSource,original=JSON.stringify(projectPages),draft=structuredClone(navDraft);
+ if(pageEditIndex>=0){message("Save or close the current page edit first");return;}
+ navBusy=true;renderNavigation();
+ try{
+  const checked=await api("/pages/navigation/validate",{pages:draft});
+  if(!token||session!==token||source!==projectPages||original!==JSON.stringify(projectPages)||pageEditIndex>=0)return;
+  if(checked.length!==projectPages.length||checked.some(r=>!projectPages.some(p=>p.slug===r.slug)))throw Error("Navigation pages changed");
+  projectPages=checked.map(r=>({...projectPages.find(p=>p.slug===r.slug),nav_label:r.nav_label,show_in_nav:r.show_in_nav}));
+  renderPages();queuePreview();message("Navigation changes applied to draft");
+ }catch(err){if(session===token)message(err.message);}
+ finally{navBusy=false;renderNavigation();}
+});
+function renderPages(){const list=el("project-pages"),picker=el("preview-page"),selected=picker.value;list.replaceChildren();picker.replaceChildren(new Option("Home","index.html"));projectPages.forEach((page,i)=>{picker.add(new Option(page.title,page.slug+".html"));const li=document.createElement("li");li.append(document.createTextNode(page.title+" / "+page.slug+" "));for(const action of ["Edit","Move up","Move down","Remove"]){const b=document.createElement("button");b.type="button";b.textContent=action;b.setAttribute("aria-label",action+" page "+page.title);b.disabled=(action==="Move up"&&i===0)||(action==="Move down"&&i===projectPages.length-1);b.addEventListener("click",()=>{if(action==="Edit"){pageEditIndex=i;for(const k of ["slug","title","body"])el("page-editor").elements.namedItem(k).value=page[k];el("page-nav-label").value=page.nav_label||"";el("page-description").value=page.description||"";el("page-show-nav").checked=page.show_in_nav!==false;el("page-components-config").value=page.component_blocks?JSON.stringify(page.component_blocks,null,2):"";el("page-canvas-config").value=page.canvas?JSON.stringify(page.canvas,null,2):"";loadPageVisual(page);}else{if(action==="Remove")projectPages.splice(i,1);else{const target=i+(action==="Move up"?-1:1);[projectPages[i],projectPages[target]]=[projectPages[target],projectPages[i]];}pageEditIndex=-1;el("page-editor").reset();loadPageVisual(null);renderPages();queuePreview();}});li.append(b);}list.append(li);});picker.value=Array.from(picker.options).some(o=>o.value===selected)?selected:"index.html";resetNavigation();}
 function applyPages(pages){projectPages=Array.isArray(pages)?structuredClone(pages):[];pageEditIndex=-1;el("page-editor").reset();loadPageVisual(null);el("preview-page").value="index.html";renderPages();}
 bind("page-editor",async data=>{if(pageEditIndex<0&&projectPages.length>=6)throw Error("Maximum six pages");if(projectPages.some((p,i)=>p.slug===data.slug&&i!==pageEditIndex)||["index","style","server","request","project","tokens","quality","motion","components","licenses"].includes(data.slug))throw Error("Choose a unique non-reserved slug");data.nav_label=el("page-nav-label").value.trim();data.description=el("page-description").value.trim();data.show_in_nav=el("page-show-nav").checked;const components=el("page-components-config").value.trim(),canvas=el("page-canvas-config").value.trim();if(components)data.component_blocks=JSON.parse(components);if(canvas)data.canvas=JSON.parse(canvas);const checked=await api("/pages/validate",{page:data});if(pageEditIndex<0)projectPages.push(checked);else projectPages[pageEditIndex]=checked;pageEditIndex=-1;el("page-editor").reset();renderPages();queuePreview();message("Page saved to current draft");});
 el("new-page").addEventListener("click",()=>{pageEditIndex=-1;el("page-editor").reset();loadPageVisual(null);});

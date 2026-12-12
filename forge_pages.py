@@ -41,6 +41,24 @@ def normalize(pages=None):
         result.append(page)
     return result
 
+def normalize_navigation(rows):
+    """Validate only local page identifiers and navigation metadata."""
+    if not isinstance(rows,list) or len(rows)>6:
+        raise ValueError("Maximum six page navigation entries")
+    result=[]
+    seen=set()
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={"slug","nav_label","show_in_nav"}:
+            raise ValueError("Invalid navigation entry")
+        slug,label,visible=row["slug"],row["nav_label"],row["show_in_nav"]
+        if not isinstance(slug,str) or not 1<=len(slug)<=48 or not SLUG.fullmatch(slug) or slug in RESERVED or slug in seen:
+            raise ValueError("Unique local page slug required")
+        if not isinstance(label,str) or len(label)>60 or type(visible) is not bool:
+            raise ValueError("Invalid navigation metadata")
+        seen.add(slug)
+        result.append(dict(slug=slug,nav_label=label.strip(),show_in_nav=visible))
+    return result
+
 def nav(pages,current="index"):
     if not pages:
         return ""

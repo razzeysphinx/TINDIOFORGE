@@ -34,3 +34,17 @@ class PagesTests(unittest.TestCase):
         for bad in (dict(page,show_in_nav="false"),dict(page,canvas=[{"key":"body","span":"full"}])):
             with self.assertRaises(ValueError):
                 generate("Business","retail","",["Item"],pages=[bad])
+
+    def test_navigation_metadata_validation_and_order(self):
+        from forge_pages import normalize_navigation
+        rows=[{"slug":"contact","nav_label":" Contact us ","show_in_nav":True},{"slug":"team","nav_label":"Team","show_in_nav":False}]
+        checked=normalize_navigation(rows)
+        self.assertEqual(checked[0]["nav_label"],"Contact us")
+        pages=[dict(r,title=r["slug"],body="Authored body") for r in checked]
+        files=generate("Business","retail","",["Item"],pages=pages)
+        self.assertIn("Contact us",files["index.html"])
+        self.assertNotIn('href="team.html"',files["index.html"])
+        self.assertIn("team.html",files)
+        for bad in ([rows[0],rows[0]],[dict(rows[0],slug="../secret")],[dict(rows[0],show_in_nav="false")],[dict(rows[0],nav_label="x"*61)],[dict(rows[0],href="https://example.invalid")],None):
+            with self.assertRaises(ValueError):
+                normalize_navigation(bad)

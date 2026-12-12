@@ -35,7 +35,7 @@ from forge_components import catalog as component_catalog,preview as component_p
 from forge_seed import seed
 from forge_starters import catalog as starter_catalog
 from forge_audit_catalog import catalog as audit_catalog,register as register_audited
-from forge_pages import preview_navigation,normalize as normalize_pages
+from forge_pages import preview_navigation,normalize as normalize_pages,normalize_navigation
 from forge_site_motion import TAG as CANVAS_SCRIPT_TAG,normalize as normalize_site_motion
 from forge_media import Media
 import time
@@ -252,6 +252,9 @@ def handler(service):
                 return upstream.preview(self.token(),data["fragment_id"])
             if path.path=="/resource-preview":
                 return resource_preview(service,self.token(),**data)
+            if path.path=="/pages/navigation/validate":
+                service.auth.identity(self.token())
+                return normalize_navigation(data["pages"])
             if path.path=="/pages/validate":
                 service.auth.identity(self.token())
                 return normalize_pages([data["page"]])[0]
