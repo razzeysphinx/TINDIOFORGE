@@ -229,3 +229,5 @@ Original catalog now 72 configurable component entries and 34 layouts; fact-tile
 Read-only operator cart retention review added with 30/90/180/365/730 day thresholds, actual terminal status timestamp (not creation), account-linked/unlinked distinction, active and unknown date exclusions, and bounded oldest 25 IDs. No names/emails or automatic erasure; SQLite read-only connection. Unit/browser tests pending.
 
 Motion expansion: original mosaic fragment shader and 36-vertex perspective textured cube with depth test, fixed shader source and bounded controls, Canvas 2D fallbacks. No model loader, user shader source or arbitrary geometry. Software WebGL, changed cube pixels and forced fallback checks added. CI pending.
+
+Builder property increment: responsive padding overrides, bounded minimum heights per breakpoint (never fixed clipping heights), grid self alignment, outlined/accent-line surfaces. Validated class-only CSS, home/page schematic and undo/redo; exact Firefox/WebKit computed style assertions added. CI pending.

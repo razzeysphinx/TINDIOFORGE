@@ -1,12 +1,15 @@
 """Validated responsive block layout. No arbitrary CSS or HTML in briefs."""
 from html import escape
 SPANS={"full":12,"half":6,"third":4,"quarter":3}
-OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel"},"group":{"none","start","continue"},"subgroup":{"none","start","continue"},"group_span":set(SPANS),"subgroup_span":set(SPANS)}
+OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel","accent-line","outlined"},"group":{"none","start","continue"},"subgroup":{"none","start","continue"},"group_span":set(SPANS),"subgroup_span":set(SPANS)}
 MAX_EXTRA_DEPTH=6
 COLUMNS={"auto"}|{str(n) for n in range(1,13)}
 OPTIONS.update({key:COLUMNS for key in ("column","tablet_column","mobile_column")})
 GAPS={"none":"0","small":".5rem","medium":"1rem","large":"2rem","extra":"4rem"}
 OPTIONS.update({key:set(GAPS) for key in ("offset","tablet_offset","mobile_offset")})
+PADDING={"none":"0","small":".5rem","medium":"1rem","large":"2rem"}
+HEIGHTS={"auto":"0","small":"8rem","medium":"14rem","large":"20rem"}
+OPTIONS.update({"tablet_padding":set(PADDING)|{"auto"},"mobile_padding":set(PADDING)|{"auto"},"min_height":set(HEIGHTS),"tablet_height":set(HEIGHTS)|{"inherit"},"mobile_height":set(HEIGHTS)|{"inherit"},"self_align":{"start","center","end","stretch"}})
 CSS="main.forge-canvas{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item,.forge-canvas-group{min-width:0;overflow-wrap:anywhere;box-sizing:border-box}.forge-canvas-group{grid-column:span 12;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item>section{margin:0}.forge-pad-small{padding:.5rem}.forge-pad-medium{padding:1rem}.forge-pad-large{padding:2rem}.forge-align-center{text-align:center}.forge-align-end{text-align:end}.forge-surface-panel{border:1px solid #bbb;border-radius:var(--forge-radius,8px)}"
 for name,span in SPANS.items():
     CSS+=f".forge-canvas-item.forge-span-{name},.forge-canvas-group.forge-group-span-{name}{{grid-column:span {span}}}"
@@ -35,6 +38,20 @@ for query,prefix in (("(min-width:901px)","offset"),("(min-width:641px) and (max
     for name,value in GAPS.items():
         CSS+=f".forge-canvas-item.forge-{prefix}-{name}{{margin-block-start:{value}}}"
     CSS+="}"
+
+# Explicit responsive padding and minimum heights never clip content or alter DOM order.
+for name,value in HEIGHTS.items():
+    CSS+=f".forge-canvas-item.forge-height-{name}{{min-height:{value}}}"
+for query,prefix in (("(min-width:641px) and (max-width:900px)","tablet"),("(max-width:640px)","mobile")):
+    CSS+="@media"+query+"{"
+    for name,value in PADDING.items():
+        CSS+=f".forge-canvas-item.forge-{prefix}-pad-{name}{{padding:{value}}}"
+    for name,value in HEIGHTS.items():
+        CSS+=f".forge-canvas-item.forge-{prefix}-height-{name}{{min-height:{value}}}"
+    CSS+="}"
+for name in ("start","center","end","stretch"):
+    CSS+=f".forge-canvas-item.forge-self-{name}{{align-self:{name}}}"
+CSS+=".forge-canvas-item.forge-surface-accent-line{border-inline-start:3px solid var(--forge-accent,#555)}.forge-canvas-item.forge-surface-outlined{border:1px solid var(--forge-foreground,#17212b);border-radius:var(--forge-radius,8px)}"
 
 def effective_span(entry,key):
     span=entry["span"]
@@ -144,7 +161,7 @@ def arrange(blocks,plan):
             depth+=1
         if blocks[e["key"]]:
             classes=["forge-canvas-item","forge-span-"+e["span"]]
-            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column"),("offset","offset"),("tablet_offset","tablet-offset"),("mobile_offset","mobile-offset")):
+            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column"),("offset","offset"),("tablet_offset","tablet-offset"),("mobile_offset","mobile-offset"),("tablet_padding","tablet-pad"),("mobile_padding","mobile-pad"),("min_height","height"),("tablet_height","tablet-height"),("mobile_height","mobile-height"),("self_align","self")):
                 if key in e:
                     classes.append("forge-"+prefix+"-"+e[key])
             result.append('<div class="'+" ".join(classes)+'" data-forge-block="'+escape(e["key"],quote=True)+'">'+blocks[e["key"]]+'</div>')

@@ -110,3 +110,16 @@ class CanvasTests(unittest.TestCase):
                 generate("Store","retail","",["Item"],canvas=[dict(plan[0],offset=bad),*plan[1:]])
         page={"slug":"team","title":"Team","body":"Real content","canvas":[{"key":"body","span":"full","mobile_offset":"extra"}]}
         self.assertIn("forge-mobile-offset-extra",generate("Store","retail","",["Item"],pages=[page])["team.html"])
+
+    def test_responsive_block_style_controls(self):
+        plan=[{"key":"section:catalog","span":"half","padding":"medium","tablet_padding":"small","mobile_padding":"none","min_height":"large","tablet_height":"medium","mobile_height":"auto","self_align":"stretch","surface":"accent-line"},{"key":"section:information","span":"half","surface":"outlined"},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        for marker in ("forge-tablet-pad-small","forge-mobile-pad-none","forge-height-large","forge-tablet-height-medium","forge-mobile-height-auto","forge-self-stretch","forge-surface-accent-line","forge-surface-outlined"):
+            self.assertIn(marker,files["index.html"])
+        self.assertIn(".forge-canvas-item.forge-mobile-height-auto{min-height:0}",files["style.css"])
+        for patch in ({"tablet_padding":"url(evil)"},{"mobile_height":"100vh"},{"min_height":10},{"surface":"background:red"},{"self_align":"unsafe end"}):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=[dict(plan[0],**patch),*plan[1:]])
+        page={"slug":"team","title":"Team","body":"Real content","canvas":[{"key":"body","span":"full","min_height":"small","surface":"outlined"}]}
+        self.assertIn("forge-height-small",generate("Store","retail","",["Item"],pages=[page])["team.html"])
