@@ -3,7 +3,7 @@ import json
 from urllib.error import HTTPError
 from forge_discover import fetch,require_public
 from forge_upstream import decode_file
-from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,parse_gomod,sbom,unique_keys
+from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,parse_gomod,parse_nuget,sbom,unique_keys
 
 class Inventory:
     def __init__(self,service):
@@ -52,7 +52,7 @@ class Inventory:
             self.db.execute("BEGIN IMMEDIATE")
             previous=self.get(token,resource_id,sha)
             if previous["status"]=="scanned":
-                for key in ("lockfile","python_lockfile","cargo_lockfile","go_manifest"):
+                for key in ("lockfile","python_lockfile","cargo_lockfile","nuget_lockfile","go_manifest"):
                     if key in previous["result"]:
                         result[key]=previous["result"][key]
             self.db.execute("INSERT INTO dependency_inventory(resource_id,sha,result) VALUES (?,?,?) ON CONFLICT(resource_id,sha) DO UPDATE SET result=excluded.result,checked_at=CURRENT_TIMESTAMP",(resource_id,sha,json.dumps(result)))
@@ -69,13 +69,13 @@ class Inventory:
             raise ValueError("Read dependency declarations first")
         if reader is fetch:
             require_public(row[0])
-        if kind not in {"npm","pipfile","cargo"}:
+        if kind not in {"npm","pipfile","cargo","nuget"}:
             raise ValueError("Unsupported lockfile kind")
-        path={"npm":"package-lock.json","pipfile":"Pipfile.lock","cargo":"Cargo.lock"}[kind]
+        path={"npm":"package-lock.json","pipfile":"Pipfile.lock","cargo":"Cargo.lock","nuget":"packages.lock.json"}[kind]
         data=reader("/repos/"+row[0]+"/contents/"+path+"?ref="+sha)
         if data.get("path")!=path:
             raise ValueError("Lockfile path mismatch")
-        lock={"npm":parse_npm,"pipfile":parse_pipfile,"cargo":parse_cargo}[kind](decode_file(data,524288))
+        lock={"npm":parse_npm,"pipfile":parse_pipfile,"cargo":parse_cargo,"nuget":parse_nuget}[kind](decode_file(data,524288))
         # Fetch outside the transaction, merge into the latest inventory inside it.
         # A concurrent scan of another ecosystem must not disappear.
         with self.db:
@@ -84,7 +84,7 @@ class Inventory:
             if latest["status"]!="scanned":
                 raise ValueError("Dependency inventory no longer available")
             result=latest["result"]
-            result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile"}[kind]]=lock
+            result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile","nuget":"nuget_lockfile"}[kind]]=lock
             self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
         return lock
     def go_manifest(self,token,resource_id,sha,reader=fetch):
@@ -113,10 +113,10 @@ class Inventory:
         return manifest
     def sbom(self,token,resource_id,sha):
         inventory=self.get(token,resource_id,sha)
-        if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile","cargo_lockfile")):
+        if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile","cargo_lockfile","nuget_lockfile")):
             raise ValueError("Read a supported pinned lockfile first")
         name=self.db.execute("SELECT name FROM resource WHERE id=?",(resource_id,)).fetchone()[0]
-        return sbom(name,sha,inventory["result"].get("lockfile"),inventory["result"].get("python_lockfile"),inventory["result"].get("cargo_lockfile"))
+        return sbom(name,sha,inventory["result"].get("lockfile"),inventory["result"].get("python_lockfile"),inventory["result"].get("cargo_lockfile"),inventory["result"].get("nuget_lockfile"))
     def get(self,token,resource_id,sha):
         self.service.auth.identity(token)
         row=self.db.execute("SELECT result,checked_at FROM dependency_inventory WHERE resource_id=? AND sha=?",(resource_id,sha)).fetchone()

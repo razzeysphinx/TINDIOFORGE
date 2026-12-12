@@ -43,6 +43,13 @@ def extract(inventory,limit=LIMIT):
     if cargo_lock:
         exact.update((p["ecosystem"],p["name"],p["version"]) for p in cargo_lock["packages"])
         unresolved.extend(dict(item,ecosystem="crates.io") for item in cargo_lock["unresolved"])
+    nuget_lock=inventory.get("nuget_lockfile")
+    if nuget_lock:
+        # Source feeds are not recorded by packages.lock.json. Do not send
+        # unverified package identities to a public advisory provider.
+        unresolved.extend(dict(item,ecosystem="NuGet") for item in nuget_lock["unresolved"])
+        unresolved.extend(dict(ecosystem="NuGet",name=p["name"],declaration=p["version"],path=p["path"],reason="Package feed unverified; excluded from OSV") for p in nuget_lock["packages"])
+        unresolved.append(dict(ecosystem="NuGet",reason="Lockfile feed provenance and build selection unverified"))
     go_manifest=inventory.get("go_manifest")
     if go_manifest:
         exact.update((p["ecosystem"],p["name"],p["version"]) for p in go_manifest["packages"])
@@ -87,14 +94,15 @@ def make_report(inventory,results,unresolved):
     # Package identity coverage and dependency graph coverage are distinct.
     # Recompute from the frozen inventory, including jobs queued before this release.
     graph_gaps=[]
-    for ecosystem,data in (("npm",lock),("crates.io",cargo_lock)):
+    for ecosystem,data in (("npm",lock),("crates.io",cargo_lock),("NuGet",inventory.get("nuget_lockfile"))):
         if data:
             graph_gaps.extend(dict(edge,ecosystem=ecosystem,reason=edge.get("reason","Unresolved dependency edge")) for edge in data.get("unresolved_edges",[]))
     graph_scope={"npm":"inferred installed paths, not semver-validated" if lock else "not inventoried",
                  "PyPI":"graph unavailable" if python_lock else "not inventoried",
                  "crates.io":"unambiguous public lockfile edges only; workspace and feature activation unresolved" if cargo_lock else "not inventoried",
-                 "Go":"declared minimum versions only" if inventory.get("go_manifest") else "not inventoried"}
-    return {"graph_scope":graph_scope,"unresolved_edges":graph_gaps,"go_manifest_sha256":inventory.get("go_manifest",{}).get("sha256"),"cargo_lockfile_sha256":cargo_lock["sha256"] if cargo_lock else None,"python_lockfile_sha256":python_lock["sha256"] if python_lock else None,"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned lockfile entries; no completeness or security certification" if lock or python_lock or cargo_lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or graph_gaps or not results else ("multi-lockfile-and-direct" if sum(x is not None for x in (lock,python_lock,cargo_lock))>1 else "cargo-lockfile-and-direct" if cargo_lock else "python-lockfile-and-direct" if python_lock else "npm-lockfile-and-direct" if lock else "direct-exact-only")}
+                 "Go":"declared minimum versions only" if inventory.get("go_manifest") else "not inventoried",
+                 "NuGet":"declared same-target edges; feed and restore selection unverified; not queried" if inventory.get("nuget_lockfile") else "not inventoried"}
+    return {"nuget_lockfile_sha256":inventory.get("nuget_lockfile",{}).get("sha256"),"graph_scope":graph_scope,"unresolved_edges":graph_gaps,"go_manifest_sha256":inventory.get("go_manifest",{}).get("sha256"),"cargo_lockfile_sha256":cargo_lock["sha256"] if cargo_lock else None,"python_lockfile_sha256":python_lock["sha256"] if python_lock else None,"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned lockfile entries; no completeness or security certification" if lock or python_lock or cargo_lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or graph_gaps or not results else ("multi-lockfile-and-direct" if sum(x is not None for x in (lock,python_lock,cargo_lock))>1 else "cargo-lockfile-and-direct" if cargo_lock else "python-lockfile-and-direct" if python_lock else "npm-lockfile-and-direct" if lock else "direct-exact-only")}
 
 class Vulnerabilities:
     def __init__(self,service):

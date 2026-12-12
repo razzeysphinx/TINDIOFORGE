@@ -241,10 +241,58 @@ def parse_cargo(source):
                 continue
             edges.append({"from":key,"to":target_key,"group":"locked"})
     return {"status":"read","lockfile_version":doc["version"],"packages":rows,"unresolved":unresolved,"edges":edges,"unresolved_edges":missing,"sha256":hashlib.sha256(source.encode()).hexdigest()}
-def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
-    locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock),("cargo",cargo_lock)) if v is not None]
+def parse_nuget(source):
+    """Read root packages.lock.json only; source feeds and selected build unverified."""
+    doc=json.loads(source,object_pairs_hook=unique_keys)
+    if not isinstance(doc,dict) or type(doc.get("version")) is not int or doc["version"] not in (1,2) or not isinstance(doc.get("dependencies"),dict) or len(doc["dependencies"])>64:
+        raise ValueError("Unsupported NuGet lockfile")
+    rows,unresolved,edges,missing=[],[],[],[]
+    count=0
+    def package_name(name):
+        return isinstance(name,str) and bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}",name))
+    for framework,entries in sorted(doc["dependencies"].items()):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.,=+_/-]{0,199}",framework) or not isinstance(entries,dict):
+            raise ValueError("Invalid NuGet target")
+        count+=len(entries)
+        if count>2000:
+            raise ValueError("NuGet lockfile exceeds 2000 entries")
+        seen=set()
+        accepted={}
+        for name,entry in sorted(entries.items()):
+            if not package_name(name) or not isinstance(entry,dict) or name.lower() in seen:
+                raise ValueError("Invalid or duplicate NuGet package identity")
+            canonical=name.lower()
+            seen.add(canonical)
+            path=framework+"/"+canonical
+            version=entry.get("resolved")
+            kind=entry.get("type")
+            if kind not in ("Direct","Transitive","CentralTransitive") or not valid_semver(version) or "+" in version:
+                unresolved.append(dict(path=path,reason="Project, unsupported package type or non-normalized version"))
+                continue
+            rows.append(dict(ecosystem="NuGet",name=canonical,version=version.lower(),path=path,framework=framework,kind=kind,source_verified=False))
+            accepted[canonical]=entry
+        for name,entry in sorted(accepted.items()):
+            dependencies=entry.get("dependencies",{})
+            if not isinstance(dependencies,dict):
+                raise ValueError("Invalid NuGet dependency map")
+            seen_dependencies=set()
+            for target,declaration in dependencies.items():
+                if len(edges)+len(missing)>=MAX_GRAPH_EDGES:
+                    raise ValueError("NuGet graph exceeds edge limit")
+                if not package_name(target) or not isinstance(declaration,str) or target.lower() in seen_dependencies:
+                    raise ValueError("Invalid or duplicate NuGet dependency")
+                target=target.lower()
+                seen_dependencies.add(target)
+                if target in accepted:
+                    edges.append({"from":framework+"/"+name,"to":framework+"/"+target,"group":"locked-target"})
+                else:
+                    missing.append({"from":framework+"/"+name,"name":target,"reason":"Absent or excluded target package"})
+    return dict(status="read",lockfile_version=doc["version"],packages=rows,unresolved=unresolved,edges=edges,unresolved_edges=missing,sha256=hashlib.sha256(source.encode()).hexdigest(),scope="Declared target-specific packages and same-target edges only; feed origin, version constraints, content hashes, project references and restore selection not verified")
+
+def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None,nuget_lock=None):
+    locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock),("cargo",cargo_lock),("nuget",nuget_lock)) if v is not None]
     def purl(p):
-        return "pkg:"+{"npm":"npm","PyPI":"pypi","crates.io":"cargo"}[p["ecosystem"]]+"/"+quote(p["name"],safe="/")+"@"+quote(p["version"],safe="")
+        return "pkg:"+{"npm":"npm","PyPI":"pypi","crates.io":"cargo","NuGet":"nuget"}[p["ecosystem"]]+"/"+quote(p["name"],safe="/")+"@"+quote(p["version"],safe="")
     components={}
     graph={}
     root="forge:root:"+sha
@@ -253,11 +301,13 @@ def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
         for p in data["packages"]:
             ref=purl(p)
             components[ref]={"type":"library","name":p["name"],"version":p["version"],"purl":ref,"bom-ref":ref}
+            if key=="nuget":
+                components[ref]["properties"]=[{"name":"forge:source","value":"declared-only; feed unverified"}]
         for edge in data.get("edges",[]):
             a=root if edge["from"]=="root" else by_path[edge["from"]]
             b=by_path[edge["to"]]
             graph.setdefault(a,set()).add(b)
-    properties=[{"name":"forge:scope","value":"Supported pinned npm, Pipfile and Cargo registry entries; npm installed-path edges inferred, not semver-validated; Cargo public package edges resolved only from unique lockfile identities, workspace roots and feature/target activation not resolved; Python graph unavailable; unresolved entries excluded"}]
+    properties=[{"name":"forge:scope","value":"Supported pinned npm, Pipfile and Cargo registry entries; npm installed-path edges inferred, not semver-validated; Cargo public package edges resolved only from unique lockfile identities, workspace roots and feature/target activation not resolved; Python graph unavailable; NuGet declarations and same-target edges only, feed origin and restore selection unverified; unresolved entries excluded"}]
     for key,data in locks:
         properties.extend([{"name":"forge:"+key+":sha256","value":data["sha256"]},{"name":"forge:"+key+":unresolved","value":str(len(data["unresolved"])+len(data.get("unresolved_edges",[])))}])
     result={"bomFormat":"CycloneDX","specVersion":"1.6","version":1,"metadata":{"component":{"type":"application","name":repository,"version":sha,"bom-ref":root},"properties":properties},"components":[components[k] for k in sorted(components)]}

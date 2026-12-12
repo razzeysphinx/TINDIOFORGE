@@ -202,6 +202,44 @@ source = "git+https://example.invalid/repo"
         self.assertEqual(exact,[("npm","good","1.2.3")])
         self.assertEqual(len(unresolved),2)
 
+    def test_nuget_target_inventory_and_unverified_feed_scope(self):
+        from forge_lockfiles import parse_nuget,sbom
+        from forge_vulnerabilities import extract,make_report
+        doc={"version":2,"dependencies":{"net8.0":{"Example":{"type":"Direct","resolved":"1.2.3","dependencies":{"Other":"2.0.0","Local":"1.0.0"}},"Other":{"type":"Transitive","resolved":"2.0.0"},"Local":{"type":"Project"}},"net9.0":{"Other":{"type":"CentralTransitive","resolved":"3.0.0"}}}}
+        source=json.dumps(doc)
+        lock=parse_nuget(source)
+        self.assertEqual(len(lock["packages"]),3)
+        self.assertEqual(lock["edges"],[{"from":"net8.0/example","to":"net8.0/other","group":"locked-target"}])
+        self.assertEqual(len(lock["unresolved"]),1)
+        self.assertEqual(len(lock["unresolved_edges"]),1)
+        bom=sbom("owner/repo","a"*40,nuget_lock=lock)
+        self.assertEqual(len(bom["components"]),3)
+        self.assertIn({"ref":"pkg:nuget/example@1.2.3","dependsOn":["pkg:nuget/other@2.0.0"]},bom["dependencies"])
+        self.assertEqual(bom["components"][0]["properties"][0]["value"],"declared-only; feed unverified")
+        inventory={"manifests":{},"nuget_lockfile":lock}
+        exact,unresolved=extract(inventory)
+        self.assertEqual(exact,[])
+        report=make_report(inventory,[],unresolved)
+        self.assertEqual(report["coverage"],"partial")
+        self.assertEqual(report["nuget_lockfile_sha256"],lock["sha256"])
+        with self.assertRaises(ValueError):
+            parse_nuget('{"version":1,"dependencies":{"net8.0":{"A":{},"a":{}}}}')
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        token=s.auth.login("admin","long-password-1")
+        rid=s.register(token,"owner/repo","research","a"*40,"MIT")
+        inv=Inventory(s)
+        def reader(path):
+            if "/packages.lock.json?" in path:
+                return blob(source,"packages.lock.json")
+            raise HTTPError(path,404,"missing",{},None)
+        inv.scan(token,rid,"a"*40,reader)
+        self.assertEqual(inv.lockfile(token,rid,"a"*40,reader,kind="nuget"),lock)
+        inv.scan(token,rid,"a"*40,reader)
+        self.assertEqual(inv.sbom(token,rid,"a"*40)["components"],bom["components"])
+
     def test_go_manifest_inventory_and_partial_advisory_scope(self):
         from forge_lockfiles import parse_gomod
         from forge_vulnerabilities import extract,make_report
