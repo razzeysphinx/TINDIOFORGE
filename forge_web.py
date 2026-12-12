@@ -256,6 +256,12 @@ def handler(service):
                 service.auth.identity(self.token())
                 from forge_application import normalize as normalize_application
                 return normalize_application(data['application'],data['items'])
+            if path.path=="/application/test":
+                service.auth.identity(self.token())
+                from forge_application import normalize,calculate
+                if set(data)!={"application","items","values"}:
+                    raise ValueError("Invalid application test")
+                return calculate(normalize(data["application"],data["items"]),data["values"])
             if path.path=="/pages/navigation/validate":
                 service.auth.identity(self.token())
                 return normalize_navigation(data["pages"])

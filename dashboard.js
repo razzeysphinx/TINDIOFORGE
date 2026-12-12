@@ -744,7 +744,35 @@ el("application-enabled").addEventListener("change",()=>renderApplicationRates()
 el("generator").elements.namedItem("items").addEventListener("input",()=>renderApplicationRates());
 renderApplicationRates(true);
 function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=applicationMinor;const rates=applicationRates();const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,addon:label||price?{label,price_minor:minor(price),minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
-function applyApplication(config){el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);}
+let applicationTestGeneration=0;
+function clearApplicationTest(reset=false){
+ applicationTestGeneration++;
+ el("application-test-result").textContent="";
+ if(reset){el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;}
+}
+for(const event of ["input","change"]){
+ el("generator").addEventListener(event,()=>clearApplicationTest());
+ el("application-test").addEventListener(event,e=>{e.stopPropagation();clearApplicationTest();});
+}
+function applicationTestPayload(){
+ const values={item:el("application-test-item").value.trim(),quantity:el("application-test-quantity").value.trim()};
+ if(el("application-test-addon").checked)values.addon="yes";
+ return {application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),values};
+}
+el("application-test-run").addEventListener("click",async()=>{
+ const generation=++applicationTestGeneration,session=token,project=currentProject,payload=applicationTestPayload(),snapshot=JSON.stringify(payload),output=el("application-test-result");
+ const current=()=>generation===applicationTestGeneration&&session===token&&project===currentProject&&snapshot===JSON.stringify(applicationTestPayload());
+ if(!payload.application){output.textContent="Enable estimate application first.";return;}
+ output.textContent="Calculating test estimate…";
+ try{
+  const result=await api("/application/test",payload);
+  if(current()){
+   const money=amount=>result.currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");
+   output.textContent="Estimated total: "+money(result.total_minor)+" · Items subtotal: "+money(result.subtotal_minor)+" · Add-on: "+money(result.addon_minor);
+  }
+ }catch(err){if(current())output.textContent="Test rejected. Check rates, quantity and add-on eligibility ("+err.message+").";}
+});
+function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);}
 el("application-check").addEventListener("click",async()=>{const session=token,project=currentProject,config=applicationBrief(),items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),snapshot=JSON.stringify({application:config,items});const unchanged=()=>token===session&&currentProject===project&&snapshot===JSON.stringify({application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean)});try{if(!config)throw Error("Enable estimate application first");await api("/application/validate",{application:config,items});if(unchanged())message("Estimate application settings validated");}catch(err){if(unchanged())message(err.message);}});
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
 

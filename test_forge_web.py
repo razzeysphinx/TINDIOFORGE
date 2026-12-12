@@ -57,6 +57,18 @@ class WebTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as error:
             request("/application/validate",{"application":CONFIG,"items":None},token)
         self.assertEqual(error.exception.code,400)
+        test_payload={"application":CONFIG,"items":["Coffee"],"values":{"item":"Coffee","quantity":"3","addon":"yes"}}
+        with self.assertRaises(HTTPError) as error:
+            request("/application/test",test_payload)
+        self.assertEqual(error.exception.code,403)
+        result=request("/application/test",test_payload,token)
+        self.assertEqual(result["total_minor"],40000)
+        self.assertEqual(result["addon_minor"],2500)
+        for bad in (dict(test_payload,values={"item":"Coffee","quantity":"0"}),dict(test_payload,values={"item":"Coffee","quantity":"3","price_minor":"0"}),dict(test_payload,application=None),dict(test_payload,extra=True),dict(test_payload,application=dict(CONFIG,addon=dict(CONFIG["addon"],minimum_quantity=4)))):
+            with self.assertRaises(HTTPError) as error:
+                request("/application/test",bad,token)
+            self.assertEqual(error.exception.code,400)
+        self.assertEqual(request("/projects",token=token),[])
         from test_forge_site_motion import OBJ_FIXTURE
         model=dict(mode="obj-mesh-viewer",title="Imported geometry",asset_ids=[],intensity=60,progress=50,duration=1200,obj=OBJ_FIXTURE,description="Actual mesh",authorized=True)
         with self.assertRaises(HTTPError) as error:
