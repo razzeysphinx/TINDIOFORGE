@@ -279,3 +279,5 @@ Selected-block alignment panel: per-viewport start/center/end/auto and explicit 
 Inline browser test correction reads actual textarea value as JSON (not textContent); title Enter prevented from submitting outer form and page edit identity checked on asynchronous completion. CI pending.
 
 Alignment checkbox fix: suppress both input and change bubbling to generator so live preview does not recreate the selection panel before the user applies a batch. Browser rerun pending.
+
+Visual component rows: add, duplicate, remove, reorder in inline draft; one–12 rows, explicit apply/discard, controls frozen during server validation, no implicit generator submission. Browser regression pending.

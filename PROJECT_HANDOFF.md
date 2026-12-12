@@ -102,3 +102,5 @@ Daily schedule increment added after browser correction 43f1001. Accepted/fulfil
 dff12a7 Registry/Docker passed; browser 48937265314 reached successful inline content application but failed on textarea textContent assertion. Follow-up checks serialized row value directly; alignment CI pending.
 
 9996f51 Registry/Docker passed; browser 48937353098 failed checking sibling selection because generator input rerendered panel. Stop both input/change events in selection controls; latest CI pending.
+
+d2e5908 Registry/Docker passed, Chromium dashboard and motion/framework checks passed; cross-engine pending at observation. Visual row editing added on home/page inspector with bounded draft and validation. New CI pending.

@@ -361,24 +361,50 @@ function renderInlineContent(scope,key){
  inlineDrafts[scope]=draft;panel.replaceChildren();
  const title=document.createElement("h4");title.textContent="Edit selected content";panel.append(title);
  const note=document.createElement("p");note.textContent=scope==="page"?"Apply changes here, then save the page to the project draft.":"Apply changes to the project draft; save the project separately.";panel.append(note);
- function field(label,value,max,multiline=false){
+ function field(label,value,max,multiline=false,parent=panel){
   const wrap=document.createElement("label"),input=document.createElement(multiline?"textarea":"input");
   wrap.textContent=label+" ";input.value=value;input.maxLength=max;input.setAttribute("aria-label",scope+" inline "+label);if(multiline)input.rows=2;
   // Avoid causing the parent generator's live preview to run before Apply.
   for(const event of ["input","change"])input.addEventListener(event,e=>e.stopPropagation());
   if(!multiline)input.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();});
-  wrap.append(input);panel.append(wrap);return input;
+  wrap.append(input);parent.append(wrap);return input;
  }
  const heading=field("component title",target.block.title,120);
- const rows=target.block.rows.map((r,i)=>({label:field("row "+(i+1)+" label",r.label,160),value:field("row "+(i+1)+" value",r.value,500,true)}));
+ const rows=structuredClone(target.block.rows),rowList=document.createElement("div"),add=document.createElement("button"),count=document.createElement("p");
+ add.type="button";add.textContent="Add content row";count.setAttribute("role","status");panel.append(count,rowList,add);
+ let busy=false;
+ function renderRows(focusIndex=null,focusAction="label"){
+  rowList.replaceChildren();count.textContent=rows.length+" of 12 content rows";add.disabled=busy||rows.length>=12;
+  rows.forEach((row,i)=>{
+   const group=document.createElement("fieldset"),legend=document.createElement("legend");legend.textContent="Content row "+(i+1);group.append(legend);rowList.append(group);
+   const label=field("row "+(i+1)+" label",row.label,160,false,group),value=field("row "+(i+1)+" value",row.value,500,true,group);
+   label.disabled=value.disabled=busy;
+   label.addEventListener("input",()=>row.label=label.value);value.addEventListener("input",()=>row.value=value.value);
+   for(const [action,caption] of [["up","Move up"],["down","Move down"],["duplicate","Duplicate"],["remove","Remove"]]){
+    const button=document.createElement("button");button.type="button";button.textContent=caption;button.setAttribute("aria-label",scope+" "+caption.toLowerCase()+" row "+(i+1));
+    button.disabled=busy||(action==="up"&&i===0)||(action==="down"&&i===rows.length-1)||(action==="remove"&&rows.length===1)||(action==="duplicate"&&rows.length===12);
+    button.addEventListener("click",()=>{
+     if(busy)return;
+     if(action==="duplicate"){rows.splice(i+1,0,{...row});renderRows(i+1);}
+     else if(action==="remove"){rows.splice(i,1);renderRows(Math.min(i,rows.length-1));}
+     else{const j=i+(action==="up"?-1:1);[rows[i],rows[j]]=[rows[j],rows[i]];renderRows(j,action);}
+    });
+    group.append(button);
+    if(i===focusIndex&&action===focusAction&&!button.disabled)button.focus();
+   }
+   if(i===focusIndex&&(focusAction==="label"||!group.contains(document.activeElement)))label.focus();
+  });
+ }
+ add.addEventListener("click",()=>{if(!busy&&rows.length<12){rows.push({label:"",value:""});renderRows(rows.length-1);}});
+ renderRows();
  const actions=document.createElement("div"),save=document.createElement("button"),discard=document.createElement("button");
  save.type=discard.type="button";save.textContent="Apply inline content";discard.textContent="Discard inline changes";
  actions.append(save,discard);panel.append(actions);
  discard.addEventListener("click",()=>{inlineDrafts[scope]=null;renderInlineContent(scope,key);});
  save.addEventListener("click",async()=>{
-  if(save.disabled)return;save.disabled=true;discard.disabled=true;
+  if(save.disabled)return;save.disabled=true;discard.disabled=true;busy=true;heading.disabled=true;renderRows();
   try{
-   const config={component:draft.block.component,title:heading.value,rows:rows.map(r=>({label:r.label.value,value:r.value.value}))};
+   const config={component:draft.block.component,title:heading.value,rows:structuredClone(rows)};
    if(!config.title.trim()||config.rows.some(r=>!r.label.trim()||!r.value.trim()))throw Error("Enter a title and all row labels and values");
    const result=await api("/components/preview",config);
    const current=inlineComponent(scope,key);
@@ -389,7 +415,7 @@ function renderInlineContent(scope,key){
    else{componentEditIndex=-1;renderProjectComponents();queuePreview();}
    message("Inline content applied to draft");
   }catch(err){if(inlineDrafts[scope]===draft&&token===draft.session)message(err.message);}
-  finally{save.disabled=false;discard.disabled=false;}
+  finally{save.disabled=false;discard.disabled=false;busy=false;heading.disabled=false;if(inlineDrafts[scope]===draft)renderRows();}
  });
 }
 function inspectBlock(scope,key){
