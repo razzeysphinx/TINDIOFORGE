@@ -1299,15 +1299,30 @@ function insertSection(page){
     const {blocks,canvas}=structuredClone(row.section),target=page?pageVisualBlocks:projectComponents,start=target.length;
     if(start+blocks.length>5)throw Error("Insertion would exceed five components; existing blocks unchanged");
     const remapped=canvas.map(b=>({...b,key:"component:"+(start+Number(b.key.slice(10)))}));
+    let placed=null;
+    if(el("section-insertion-position").value==="after"){
+        if(!el(page?"page-layout-enabled":"canvas-enabled").checked)throw Error("Enable custom layout and select a block first");
+        const tree=layoutTree(page?pageVisualLayout:canvasState),insert=layoutTree(remapped),key=inspectorSelection[page?"page":"home"];
+        function place(nodes,depth=0){
+            const index=nodes.findIndex(node=>node.block?.key===key);
+            if(index>=0){
+                if(depth+Math.max(0,...insert.map(layerGroupDepth))>8)throw Error("Insertion would exceed eight group levels; existing blocks unchanged");
+                nodes.splice(index+1,0,...insert);return true;
+            }
+            return nodes.some(node=>node.children&&place(node.children,depth+1));
+        }
+        if(!place(tree))throw Error("Select a block on the target layout map first");
+        placed=flattenLayoutTree(tree);
+    }
     if(page){
         pageVisualSnapshot();if(!el("page-layout-enabled").checked)pageVisualLayout=[];
         normalizePageVisual();
-        pageVisualEpoch++;pageVisualBlocks.push(...blocks);pageVisualLayout.push(...remapped);el("page-layout-enabled").checked=true;
+        pageVisualEpoch++;pageVisualBlocks.push(...blocks);if(placed)pageVisualLayout=placed;else pageVisualLayout.push(...remapped);el("page-layout-enabled").checked=true;
         clearPageComponent();refreshPageVisual();
     }else{
         rememberCanvas();if(!el("canvas-enabled").checked){canvasState=canvasKeys().size?Array.from(canvasKeys().keys(),key=>({key,span:"full"})):[];}
         syncCanvas(false);
-        projectComponents.push(...blocks);canvasState.push(...remapped);el("canvas-enabled").checked=true;
+        projectComponents.push(...blocks);if(placed)canvasState=placed;else canvasState.push(...remapped);el("canvas-enabled").checked=true;
         componentEditIndex=-1;renderProjectComponents();queuePreview();
     }
     message("Section copied; existing components preserved");
@@ -1320,7 +1335,7 @@ el("section-preset-update").addEventListener("click",()=>saveSection(true));
 el("section-preset-home").addEventListener("click",()=>{try{insertSection(false);}catch(err){message(err.message);}});
 el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
 el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
-el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-project-theme").checked=false;el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
+el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-project-theme").checked=false;el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;el("section-insertion-position").value="append";refreshSectionSelection(true);sectionControls();});
 
 
 function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}
