@@ -161,11 +161,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403,b"Forbidden")
-        if self.path in ("/account","/account/data"):
+        account_page=re.fullmatch(r"/account(?:\?page=([1-9][0-9]{0,5}))?",self.path)
+        if account_page or self.path=="/account/data":
+            page_index=int(account_page.group(1) or "1") if account_page else 1
+            if page_index>100000:
+                return self.reply(400,b"Invalid history page")
             brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
             if brief.get("commerce") is None:
                 return self.reply(404,b"Not found")
-            return portal.export(self) if self.path=="/account/data" else portal.get(self)
+            return portal.export(self) if self.path=="/account/data" else portal.get(self,page_index)
         paths={"/":("index.html","text/html"),"/index.html":("index.html","text/html"),"/style.css":("style.css","text/css")}
         if (ROOT/"forge-site-motion.js").is_file():
             paths["/forge-site-motion.js"]=("forge-site-motion.js","text/javascript")

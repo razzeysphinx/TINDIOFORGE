@@ -140,7 +140,7 @@ def handler(root,api,password):
                 contacts=commerce.contact_page(db,config,50,contact_offset)
                 body+="<p>"+str(contacts["total"])+" contacts · Page "+str(contact_index)+"</p>"
                 for c in contacts["rows"]:
-                    body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form></article>'
+                    body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form><form action="/contact-clear-notes" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label><input type="checkbox" name="confirm" value="yes" required> Clear current and historical notes for contact '+str(c["id"])+' only</label><button>Clear notes for contact '+str(c["id"])+'</button></form></article>'
                 body+='<nav aria-label="Contact pages">'
                 if contact_index>1:
                     body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index-1)+'">Previous contacts</a> '
@@ -203,7 +203,7 @@ def handler(root,api,password):
                     api.reschedule(db,int(fields["id"]),fields["date"],fields["time"],settings,fields.get("provider"))
                 elif self.path=="/stock" and set(fields)=={"item","quantity"}:
                     api.inventory(db,settings,fields["item"],int(fields["quantity"]))
-                elif self.path in ("/cart-status","/cart-stock","/contact"):
+                elif self.path in ("/cart-status","/cart-stock","/contact","/contact-clear-notes"):
                     brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
                     config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),settings)
                     if not config:
@@ -214,6 +214,8 @@ def handler(root,api,password):
                         commerce.stock(db,config,fields["sku"],int(fields["quantity"]))
                     elif self.path=="/contact" and set(fields)=={"id","revision","label","note"}:
                         commerce.update_contact(db,config,int(fields["id"]),int(fields["revision"]),fields["label"],fields["note"])
+                    elif self.path=="/contact-clear-notes" and set(fields)=={"id","revision","confirm"} and fields["confirm"]=="yes":
+                        commerce.clear_contact_notes(db,config,int(fields["id"]),int(fields["revision"]))
                     else:
                         raise ValueError()
                 else:

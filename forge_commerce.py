@@ -45,6 +45,9 @@ def schema(conn,config):
     columns={r[1] for r in conn.execute("PRAGMA table_info(cart_order)")}
     if "account_id" not in columns:
         conn.execute("ALTER TABLE cart_order ADD COLUMN account_id INTEGER")
+    conn.execute("CREATE INDEX IF NOT EXISTS cart_order_account_id ON cart_order(account_id,id DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS cart_event_order_id ON cart_event(order_id,id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS cart_contact_event_customer_id ON cart_contact_event(customer_id,id)")
     for v in config["variants"]:
         conn.execute("INSERT OR IGNORE INTO cart_stock VALUES (?,?)",(v["sku"],v["stock"]))
 def submit(db,config,fields,account_id=None):
@@ -132,7 +135,32 @@ def update_contact(db,config,customer_id,revision,label,note):
         if previous[2]!=revision:
             raise ValueError("Contact changed; reload before editing")
         conn.execute("INSERT INTO cart_contact_profile VALUES (?,?,?,?) ON CONFLICT(customer_id) DO UPDATE SET label=excluded.label,note=excluded.note,revision=excluded.revision",(customer_id,label,note,revision+1))
-        conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer_id,json.dumps(dict(label=previous[0],note=previous[1])),json.dumps(dict(label=label,note=note))))
+        conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer_id,json.dumps(dict(label=previous[0],note_changed=previous[1]!=note)),json.dumps(dict(label=label,note_changed=previous[1]!=note))))
+        return revision+1
+
+def clear_contact_notes(db,config,customer_id,revision):
+    """Explicit operator cleanup of free-text notes only; retain contact and order history."""
+    if type(customer_id) is not int or type(revision) is not int or revision<0:
+        raise ValueError("Invalid contact identity")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        if not conn.execute("SELECT 1 FROM cart_customer WHERE id=?",(customer_id,)).fetchone():
+            raise ValueError("Unknown contact")
+        previous=conn.execute("SELECT label,note,revision FROM cart_contact_profile WHERE customer_id=?",(customer_id,)).fetchone() or ("new","",0)
+        if previous[2]!=revision:
+            raise ValueError("Contact changed; reload before editing")
+        # Older versions copied free-text into audit events. Strip that field
+        # without changing event identity, label transitions or timestamps.
+        for event_id,raw_before,raw_after in conn.execute("SELECT id,previous,current FROM cart_contact_event WHERE customer_id=?",(customer_id,)):
+            before,after=json.loads(raw_before),json.loads(raw_after)
+            if "note" in before or "note" in after:
+                changed=before.get("note","")!=after.get("note","")
+                before.pop("note",None);after.pop("note",None)
+                before["note_changed"]=after["note_changed"]=changed
+                conn.execute("UPDATE cart_contact_event SET previous=?,current=? WHERE id=?",(json.dumps(before),json.dumps(after),event_id))
+        conn.execute("INSERT INTO cart_contact_profile VALUES (?,?,?,?) ON CONFLICT(customer_id) DO UPDATE SET note='',revision=excluded.revision",(customer_id,previous[0],"",revision+1))
+        conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer_id,json.dumps(dict(label=previous[0])),json.dumps(dict(label=previous[0],notes_cleared=True))))
         return revision+1
 
 def stock(db,config,sku=None,quantity=None):

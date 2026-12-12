@@ -42,3 +42,5 @@ Additional increment: shared React/Vue client helper, actionable catalog selecti
 Next-client adapter added using existing pinned Next/React/esbuild versions and notices; native server serves only the named local enhancement bundle. Real build/browser checks extended to the seventh target. Previous catalog 007c195 Registry 48926707395 and Docker 48926707298 passed; browser pending. React/Vue enhancement e765899 Registry 48926848971 passed. New CI pending.
 
 Motion increment adds shader-ripple as eleventh integrated image mode with local WebGL/Canvas fallback. Registry/Docker for Next-client c2e6f5a passed; full real framework browser build pending. New shader CI pending. No new dependencies, spending or deployment.
+
+acded86 baseline fully green (Registry 48927117357, Docker 48927117330, Browser 48927117294). Added customer history pagination and explicit operator note minimization/cleanup. No existing live data changed; no claim of full erasure, backups remain separate. New CI pending.

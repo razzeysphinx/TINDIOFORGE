@@ -74,3 +74,41 @@ class PrivacyTests(unittest.TestCase):
             handler=SimpleNamespace(headers={"Cookie":portal.cookie_name+"="+token})
             self.assertIsNone(portal.identity(handler))
             self.assertNotEqual(_login_identity(db,"buyer-a","new-password-123")[1],verified_salt)
+
+    def test_history_page_and_note_minimization(self):
+        from forge_customer import order_history_page
+        from forge_commerce import update_contact,clear_contact_notes,customers
+        import sqlite3,json
+        config={"currency":"PHP","variants":[{"sku":"item","item":"Item","label":"Standard","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            a=register(db,"buyer-a","long-password-123")
+            b=register(db,"buyer-b","long-password-456")
+            fields={"name":"Buyer","email":"same@example.invalid","qty-item":"1"}
+            self.assertEqual(order_history_page(db,a)["total"],0)
+            ids=[submit(db,config,fields,a)["id"] for _ in range(27)]
+            submit(db,config,fields,b)
+            self.assertEqual(order_history_page(db,a)["total"],27)
+            self.assertEqual([r[0] for r in order_history_page(db,a)["rows"]],list(reversed(ids[2:])))
+            self.assertEqual([r[0] for r in order_history_page(db,a,2)["rows"]],list(reversed(ids[:2])))
+            self.assertEqual(len(account_data(db,a)["orders"]),27)
+            for bad in (0,True,100001):
+                with self.assertRaises(ValueError):
+                    order_history_page(db,a,bad)
+            customer=customers(db,config)[0]["id"]
+            update_contact(db,config,customer,0,"follow-up","Current confidential note")
+            with closing(sqlite3.connect(db)) as conn, conn:
+                event=conn.execute("SELECT current FROM cart_contact_event").fetchone()[0]
+                self.assertNotIn("Current confidential note",event)
+                conn.execute("INSERT INTO cart_contact_event(customer_id,previous,current) VALUES (?,?,?)",(customer,json.dumps({"label":"new","note":"Old private text"}),json.dumps({"label":"follow-up","note":"Other private text"})))
+            with self.assertRaises(ValueError):
+                clear_contact_notes(db,config,customer,0)
+            self.assertEqual(clear_contact_notes(db,config,customer,1),2)
+            self.assertEqual(customers(db,config)[0]["note"],"")
+            self.assertEqual(customers(db,config)[0]["label"],"follow-up")
+            with closing(sqlite3.connect(db)) as conn, conn:
+                events=conn.execute("SELECT previous,current FROM cart_contact_event").fetchall()
+                self.assertEqual(len(events),3)
+                self.assertNotIn("private text",str(events))
+                self.assertNotIn("confidential note",str(events))
+            self.assertEqual(len(orders(db,config)),28)
