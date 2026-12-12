@@ -269,3 +269,5 @@ Browser regression correction: Playwright's disabled assertion misclassified a n
 Restricted glTF 2.0/GLB import: single identity scene/node, indexed POSITION-only triangles with two disjoint tightly packed buffer views, embedded data URI or exact GLB JSON/BIN chunks, 5000 raw bytes and existing geometry caps; rejects external files, transforms, materials, sparse data, extensions and animation. Shared WebGL/Canvas rendering and local file selection; no new runtime dependency. Unit and actual browser export tests pending.
 
 Model appearance controls: four fixed diffuse colors, three view-space light directions and 20–80% ambient intensity; WebGL shader and Canvas fallback use same lighting formula. Author defaults saved, legacy model configs unchanged. No imported material/shader execution or PBR. Dashboard local GLB selection/rights/appearance and browser pixel-change regressions added. CI pending.
+
+Model dashboard prevalidation: clear previous source and rights on new file attempts, give explicit missing rights/description error locally; server continues generic 400 and independently rejects unauthorized/undescribed models. Browser regression rerun pending.

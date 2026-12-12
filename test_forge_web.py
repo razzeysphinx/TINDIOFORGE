@@ -55,6 +55,10 @@ class WebTests(unittest.TestCase):
             request("/motion/validate-model",model)
         self.assertEqual(error.exception.code,403)
         self.assertEqual(request("/motion/validate-model",model,token),{"ok":True})
+        for bad in (dict(model,authorized=False),dict(model,description="")):
+            with self.assertRaises(HTTPError) as error:
+                request("/motion/validate-model",bad,token)
+            self.assertEqual(error.exception.code,400)
         with self.assertRaises(HTTPError) as error:
             request("/motion/validate-model",dict(model,obj="mtllib remote.mtl"),token)
         self.assertEqual(error.exception.code,400)
