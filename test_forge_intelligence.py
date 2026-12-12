@@ -23,6 +23,11 @@ class IntelligenceTests(unittest.TestCase):
         for name in ("editorial duet","service workbench","catalog workshop"):
             result=plan(s,t,"industry: clinic\nstyle: "+name)
             self.assertEqual(result["blueprint"]["layout"],name.replace(" ","-"))
+        selected=plan(s,t,"industry: clinic\nlayout: request-atrium\nstyle: premium")
+        self.assertEqual(selected["blueprint"]["layout"],"request-atrium")
+        for invalid in ("layout: unknown","layout: grid\nlayout: compact"):
+            with self.assertRaises(ValueError):
+                plan(s,t,"industry: clinic\n"+invalid)
         ambiguous=plan(s,t,"restaurant retail")
         self.assertIsNone(ambiguous["industry"])
         self.assertIsNone(ambiguous["blueprint"])
@@ -44,6 +49,8 @@ class IntelligenceTests(unittest.TestCase):
         self.assertIn("quantity pricing tiers",feature)
         self.assertIn("up to four",feature)
         self.assertIn("no order or payment",feature)
+        self.assertIn("fee-disclosures",[row["id"] for row in estimate["blueprint"]["first_party_components"]])
+        self.assertTrue(any("actual estimate unit rates" in question for question in estimate["questions"]))
 
     def test_industry_specific_recommendations(self):
         r=Registry(":memory:")

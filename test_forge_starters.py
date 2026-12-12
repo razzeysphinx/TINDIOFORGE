@@ -11,8 +11,10 @@ class StarterTests(unittest.TestCase):
         for row in catalog():
             files=generate("Actual name",row["industry"],"",["Actual item"],layout=row["layout"],accent=row["accent"],design=row["design"],sections=row["sections"])
             self.assertIn("Actual name",files["index.html"])
-            self.assertEqual(len(row["suggested_components"]),3)
-            self.assertEqual(len(row["suggested_pages"]),2)
+            self.assertEqual(len(row["suggested_components"]),5)
+            self.assertEqual(len({c["id"] for c in row["suggested_components"]}),5)
+            self.assertEqual(len(row["suggested_pages"]),3)
+            self.assertEqual(len({p["slug"] for p in row["suggested_pages"]}),3)
             pages=[]
             for guide in row["suggested_pages"]:
                 self.assertEqual(set(guide),{"slug","title","content_prompt"})

@@ -32,11 +32,40 @@ PAGE_GUIDES={
  "property":[("listing-guide","Listing guide","Describe real listings, features and viewing options."),("viewing-guide","Viewing guide","Describe actual viewing requirements and inquiry terms.")],
  "nonprofit":[("program-guide","Program guide","Describe current programs and eligibility."),("participation-guide","Participation guide","Describe actual participation and authorized donation arrangements.")],
 }
+# Additional editorial guides require actual authored facts, never generated claims.
+ADDITIONAL_GUIDES={
+ "restaurant":("dietary-guide","Dietary and allergen information","Provide verified ingredients, allergen disclosures and actual cross-contact procedures."),
+ "clinic":("access-guide","Access and patient information","Describe verified access arrangements, service boundaries and actual contact procedures."),
+ "retail":("care-guide","Product care and support","Describe actual care instructions, support and warranty conditions."),
+ "salon":("aftercare-guide","Treatment aftercare","Provide actual business-approved preparation and aftercare guidance."),
+ "fitness":("facility-guide","Facilities and access","Describe actual equipment, accessibility and participation conditions."),
+ "hotel":("arrival-guide","Arrival and access","Describe real arrival times, access arrangements and transport information."),
+ "rental":("handover-guide","Equipment handover","Describe actual inspection, handover and return procedures."),
+ "professional":("scope-guide","Scope and fees","Explain agreed service scope, actual fee arrangements and exclusions."),
+ "education":("support-guide","Learner support","Describe actual learner support, accessibility and assessment arrangements."),
+ "agency":("delivery-guide","Project delivery","Describe agreed deliverables, review stages and handover arrangements."),
+ "property":("disclosure-guide","Property disclosures","Provide verified property details, constraints and required disclosures."),
+ "nonprofit":("impact-guide","Program impact","Describe verified outcomes, actual evidence and limitations without invented metrics."),
+}
+ADDITIONAL_COMPONENTS={
+ "restaurant":("ingredient-guide","visit-overview"),
+ "clinic":("appointment-options","access-arrangements"),
+ "retail":("product-variants","order-journey"),
+ "salon":("service-disclosures","session-preparation"),
+ "fitness":("facility-facts","participation-guide"),
+ "hotel":("room-options","visitor-guidelines"),
+ "rental":("equipment-handover","operating-constraints"),
+ "professional":("engagement-models","fee-disclosures"),
+ "education":("course-formats","enrollment-path"),
+ "agency":("project-retrospective","implementation-path"),
+ "property":("service-disclosures","access-requirements"),
+ "nonprofit":("community-impact","funding-disclosure"),
+}
 def get(industry):
     if not isinstance(industry,str) or industry not in RECIPES:
         raise ValueError("Unknown starter recipe")
     name,layout,font,density,radius,sections,components,required=RECIPES[industry]
     template(layout)
-    return {"id":industry,"name":name,"industry":industry,"layout":layout,"accent":profile(industry)["accent"],"design":{"font":font,"density":density,"radius":radius,"motion":"none"},"sections":list(sections),"suggested_components":[{"id":c,"name":COMPONENTS[c][0]} for c in components],"required_business_information":list(required),"suggested_pages":[dict(slug=slug,title=title,content_prompt=prompt) for slug,title,prompt in PAGE_GUIDES[industry]],"business_module":profile(industry)["module"],"provenance":"Original Forge starter configuration; no third-party template or business content"}
+    return {"id":industry,"name":name,"industry":industry,"layout":layout,"accent":profile(industry)["accent"],"design":{"font":font,"density":density,"radius":radius,"motion":"none"},"sections":list(sections),"suggested_components":[{"id":c,"name":COMPONENTS[c][0]} for c in [*components,*ADDITIONAL_COMPONENTS[industry]]],"required_business_information":list(required),"suggested_pages":[dict(slug=slug,title=title,content_prompt=prompt) for slug,title,prompt in [*PAGE_GUIDES[industry],ADDITIONAL_GUIDES[industry]]],"business_module":profile(industry)["module"],"provenance":"Original Forge starter configuration; no third-party template or business content"}
 def catalog():
     return [get(key) for key in RECIPES]

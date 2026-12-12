@@ -5,6 +5,7 @@ from forge_blueprints import recommend
 from forge_design import DEFAULT
 from forge_components import COMPONENTS
 from forge_starters import get as starter
+from forge_templates import TEMPLATES
 
 ALIASES={
     "restaurant":("restaurant","coffee shop","cafe","café","bakery","food menu"),
@@ -47,7 +48,7 @@ def plan(service,token,text):
     fields={}
     body=[]
     for line in text.splitlines():
-        m=re.fullmatch(r"\s*(name|industry|items|description|style)\s*:\s*(.*?)\s*",line,re.I)
+        m=re.fullmatch(r"\s*(name|industry|items|description|style|layout)\s*:\s*(.*?)\s*",line,re.I)
         if m:
             key=m[1].lower()
             if key in fields:
@@ -83,7 +84,11 @@ def plan(service,token,text):
         questions.append("Enter real products or services; do not invent them.")
     requested=[{"id":key,"status":status} for key,(terms,status) in FEATURES.items() if any(has(prose,term) for term in terms)]
     design={**DEFAULT,**(starter(chosen)["design"] if chosen else {})}
-    if has(prose,"editorial duet"):
+    if "layout" in fields:
+        layout=fields["layout"].strip().lower()
+        if layout not in TEMPLATES:
+            raise ValueError("Structured layout must use a supported template ID")
+    elif has(prose,"editorial duet"):
         design.update(font="editorial",density="spacious")
         layout="editorial-duet"
     elif has(prose,"service workbench"):
@@ -106,7 +111,7 @@ def plan(service,token,text):
     if blueprint:
         blueprint["layout"]=layout or blueprint["starter_layout"]
         features={r["id"] for r in requested}
-        feature_components={"booking":("booking-preparation","opening-hours"),"commerce":("return-policy","specification-table"),"accounts":("support-directory",),"inventory":("product-materials",),"testimonials":("testimonials",),"contact":("contact-details","accessibility-information")}
+        feature_components={"booking":("booking-preparation","opening-hours"),"commerce":("return-policy","specification-table"),"accounts":("support-directory",),"inventory":("product-materials",),"testimonials":("testimonials",),"contact":("contact-details","accessibility-information"),"estimate":("fee-disclosures","service-options")}
         suggestions=blueprint["first_party_components"]
         existing={r["id"] for r in suggestions}
         for feature,components in feature_components.items():
@@ -119,6 +124,8 @@ def plan(service,token,text):
                     existing.add(component)
         questions.extend(blueprint["required_business_information"])
         for key in ("faq","about"):
-            if key in features:
+            if key in features and key not in blueprint["sections"]:
                 blueprint["sections"].append(key)
+        if "estimate" in features:
+            questions.append("Enter actual estimate unit rates, optional quantity tiers and add-on eligibility; no prices are inferred.")
     return {"method":"Deterministic keyword and explicit-field planner; review before applying","industry":chosen,"candidates":candidates,"fields":{"name":name,"description":description,"items":items},"blueprint":blueprint,"design":design,"requested_features":requested,"questions":questions,"warnings":["No business facts, testimonials, clinical claims or prices generated.","No spending, deployment, payments or notifications enabled."]}

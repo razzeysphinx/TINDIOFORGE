@@ -145,3 +145,5 @@ F02/F05 library expansion: 120 first-party configurable entries, adding 20 autho
 
 
 ad4f8c7 Registry 48950669424 and Docker 48950669432 passed; Browser 48950669504 failed at browser_checks.py line 91 because the fixture still expected 50 layouts. Corrected to 60 with new-layout and 120-component assertions; rerun pending. No application behavior removed.
+
+F02/F04 expands all twelve existing industry starter packs with a third fact-only page guide and two additional component recommendations (36 guides total, five suggestions per pack). Explicit validated layout IDs now override generic style heuristics in brief planning. Estimate requirements prompt for actual rates and recommend disclosure components; no business claims or prices are inferred. Unit and browser tests cover guide counts, new authored guide selection, layout precedence, rejected unknown/duplicate fields and estimate suggestions. CI pending; no new dependencies, spending or deployment.
