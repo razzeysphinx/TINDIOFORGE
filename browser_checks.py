@@ -435,6 +435,19 @@ def main():
                     assert copied[1]["title"]=="Our features"
                     page.get_by_role("button",name="Remove page component 2",exact=True).click()
                     expect(page.locator("#page-component-list li")).to_have_count(1)
+                    # Removing a group's first block must keep its surviving sibling
+                    # in the same group and retain the group's explicit width.
+                    page.get_by_label("Page group for Team services",exact=True).select_option("start")
+                    page.get_by_label("Page group_span for Team services",exact=True).select_option("half")
+                    page.get_by_role("button",name="Duplicate page component 1",exact=True).click()
+                    grouped=json.loads(page.locator("#page-canvas-config").input_value())
+                    assert next(b for b in grouped if b["key"]=="component:1")["group"]=="continue"
+                    page.get_by_role("button",name="Remove page component 1",exact=True).click()
+                    remaining=json.loads(page.locator("#page-canvas-config").input_value())
+                    survivor=next(b for b in remaining if b["key"]=="component:0")
+                    assert survivor["group"]=="start" and survivor["group_span"]=="half",survivor
+                    assert survivor["span"]=="half" and survivor["column"]=="7",survivor
+                    page.get_by_label("Page group for Team services",exact=True).select_option("none")
                     page.locator("#page-component-clipboard-clear").click()
                     expect(page.locator("#home-component-paste")).to_be_disabled()
                     # Removal resets inspector selection; select original again.

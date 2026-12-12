@@ -106,3 +106,5 @@ dff12a7 Registry/Docker passed; browser 48937265314 reached successful inline co
 d2e5908 Registry/Docker passed, Chromium dashboard and motion/framework checks passed; cross-engine pending at observation. Visual row editing added on home/page inspector with bounded draft and validation. New CI pending.
 
 d2e5908 fully green including cross-engine. 6b4973f row editing CI pending. Component duplicate/copy/paste added with tree-safe sibling duplication and root content-only paste; new CI pending.
+
+6b4973f Registry/Docker and Chromium dashboard passed; remaining browser checks pending at observation. 18b0923 Registry/Docker passed; browser pending. Group-start-safe component deletion committed with regression; latest CI pending.

@@ -283,3 +283,5 @@ Alignment checkbox fix: suppress both input and change bubbling to generator so 
 Visual component rows: add, duplicate, remove, reorder in inline draft; one–12 rows, explicit apply/discard, controls frozen during server validation, no implicit generator submission. Browser regression pending.
 
 Component duplication uses tree sibling insertion with copied validated geometry and independent content; cross-page clipboard pastes only authored content as root full-width block, cap five, session-only, logout clearing. Structural changes clear layout-only undo history to prevent stale block keys; no cross-account copying. Browser tests pending.
+
+Component deletion now prunes the layout tree rather than removing a flat group-start marker. Surviving groups retain widths and nesting; empty groups removed, component keys remapped. Browser regression duplicates a grouped page block then removes its original start. CI pending.
