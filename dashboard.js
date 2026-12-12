@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
@@ -427,3 +427,49 @@ el("component-preset-save").addEventListener("click",()=>saveReusable(false));
 el("component-preset-update").addEventListener("click",()=>saveReusable(true));
 el("component-preset-remove").addEventListener("click",async()=>{const row=selectedReusableBlock(),session=token;if(!row||!el("component-preset-confirm").checked)return;try{await api("/components/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadComponentPresets();el("component-preset-name").value="";message("Preset removed; existing project blocks preserved");}catch(err){if(session===token)message(err.message);}});
 el("logout").addEventListener("click",()=>{reusableBlocks=[];el("component-presets").replaceChildren(new Option("Choose saved component",""));el("component-preset-name").value="";el("component-preset-confirm").checked=false;updateReusableControls();});
+
+
+let reusableSections=[];
+function chosenSection(){return reusableSections.find(row=>String(row.id)===el("section-presets").value);}
+function sectionControls(){const row=chosenSection();for(const id of ["section-preset-update","section-preset-home","section-preset-page"])el(id).disabled=!row;el("section-preset-remove").disabled=!row||!el("section-preset-confirm").checked;}
+async function loadSectionPresets(selected=null){const session=token,rows=await api("/sections/presets");if(!token||session!==token)return;reusableSections=rows;el("section-presets").replaceChildren(new Option("Choose saved section",""),...rows.map(row=>new Option(row.name,String(row.id))));if(selected!==null)el("section-presets").value=String(selected);el("section-preset-confirm").checked=false;sectionControls();}
+function captureSection(page){
+    const blocks=structuredClone(page?pageVisualBlocks:projectComponents);
+    if(blocks.length<2||blocks.length>5)throw Error("Save two to five authored components");
+    const enabled=el(page?"page-layout-enabled":"canvas-enabled").checked;
+    let canvas=blocks.map((_,i)=>({key:"component:"+i,span:"full"}));
+    if(enabled){
+        if(page)normalizePageVisual();else syncCanvas(false);
+        const allowed=new Set(canvas.map(b=>b.key));
+        function prune(nodes){return nodes.flatMap(node=>{if(node.block)return allowed.has(node.block.key)?[node]:[];const children=prune(node.children);return children.length?[{...node,children}]:[];});}
+        canvas=flattenLayoutTree(prune(layoutTree(page?pageVisualLayout:canvasState)));
+    }
+    return {blocks,canvas};
+}
+function insertSection(page){
+    const row=chosenSection();if(!row)return;
+    const {blocks,canvas}=structuredClone(row.section),target=page?pageVisualBlocks:projectComponents,start=target.length;
+    if(start+blocks.length>5)throw Error("Insertion would exceed five components; existing blocks unchanged");
+    const remapped=canvas.map(b=>({...b,key:"component:"+(start+Number(b.key.slice(10)))}));
+    if(page){
+        if(!el("page-layout-enabled").checked)pageVisualLayout=[];
+        normalizePageVisual();
+        pageVisualEpoch++;pageVisualBlocks.push(...blocks);pageVisualLayout.push(...remapped);el("page-layout-enabled").checked=true;
+        pageVisualUndo=[];pageVisualRedo=[];clearPageComponent();refreshPageVisual();
+    }else{
+        if(!el("canvas-enabled").checked)canvasState=[];
+        syncCanvas(false);
+        projectComponents.push(...blocks);canvasState.push(...remapped);el("canvas-enabled").checked=true;
+        componentEditIndex=-1;clearCanvasHistory();renderProjectComponents();queuePreview();
+    }
+    message("Section copied; existing components preserved");
+}
+async function saveSection(update){const row=chosenSection(),session=token;try{if(update&&!row)return;const data={name:el("section-preset-name").value,section:captureSection(el("section-preset-source").value==="page")};if(update){data.preset_id=row.id;data.revision=row.revision;}const result=await api("/sections/presets/save",data);if(!token||session!==token)return;await loadSectionPresets(result.id);message("Section preset saved");}catch(err){if(session===token)message(err.message);}}
+el("section-presets").addEventListener("change",()=>{el("section-preset-name").value=chosenSection()?.name||"";el("section-preset-confirm").checked=false;sectionControls();});
+el("section-preset-confirm").addEventListener("change",sectionControls);
+el("section-preset-save").addEventListener("click",()=>saveSection(false));
+el("section-preset-update").addEventListener("click",()=>saveSection(true));
+el("section-preset-home").addEventListener("click",()=>{try{insertSection(false);}catch(err){message(err.message);}});
+el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
+el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
+el("logout").addEventListener("click",()=>{reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;sectionControls();});

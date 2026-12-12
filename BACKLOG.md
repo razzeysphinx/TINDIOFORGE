@@ -207,3 +207,5 @@ Layer hierarchy controls now support indent into a preceding group and outdent t
 Customer contact directory now pages independently in SQL, preserving order status/page navigation, per-contact counts and existing optimistic notes. Customer/order index added; legacy full-list API unchanged. Added 55-contact regression. CI pending. No production-scale guarantee.
 
 Responsive positioning increment: left-edge pointer drag and Shift+Arrow keyboard snapping to bounded grid columns, temporary guide overlay, breakpoint-specific leading flow offsets, undo/redo. Existing right-edge resize preserved. No absolute pixel overlay or arbitrary CSS. Unit/browser regressions added. CI pending.
+
+Reusable sections: private revisioned snapshots of two to five authored components and their validated nested layout. Capture home/page draft, insert independent copies into home/page, preserve existing blocks and enforce component cap; no media, business records or untrusted HTML copied. Backend isolation/export tests and dashboard browser regression added. CI pending.

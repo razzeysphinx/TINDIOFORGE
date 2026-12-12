@@ -70,3 +70,41 @@ class ComponentTests(unittest.TestCase):
         presets.remove(a,saved["id"],2)
         self.assertEqual(presets.list(a),[])
         self.assertEqual(projects.list(a)[0]["brief"]["component_blocks"],[block])
+
+    def test_private_multi_block_section_snapshots(self):
+        from forge_registry import Registry
+        from forge_service import ForgeService
+        from forge_components import SectionPresets
+        from forge_projects import Projects
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for username in ("owner","other"):
+            s.auth.create_account(username,"long-password-123")
+        a=s.auth.login("owner","long-password-123")
+        b=s.auth.login("other","long-password-123")
+        presets=SectionPresets(s)
+        block={"component":"feature-grid","title":"Original","rows":[{"label":"Actual","value":"Detail"}]}
+        snapshot={"blocks":[block,dict(block,title="Second")],"canvas":[{"key":"component:1","span":"half","group":"start","subgroup":"start","nested":["start:full"]},{"key":"component:0","span":"half","group":"continue","subgroup":"continue","nested":["continue"]}]}
+        saved=presets.save(a,"Reusable section",snapshot)
+        self.assertEqual(presets.list(b),[])
+        copied=presets.list(a)[0]["section"]
+        self.assertEqual(copied,snapshot)
+        for actor,revision in ((b,1),(a,0)):
+            with self.assertRaises(ValueError):
+                presets.save(actor,"Changed",snapshot,saved["id"],revision)
+        with self.assertRaises(ValueError):
+            presets.remove(b,saved["id"],1)
+        for bad in (dict(snapshot,canvas=None),dict(snapshot,blocks=[block]),dict(snapshot,canvas=[dict(snapshot["canvas"][0],key="section:request"),snapshot["canvas"][1]]),dict(snapshot,canvas=[dict(snapshot["canvas"][0],offset="url(evil)"),snapshot["canvas"][1]]),dict(snapshot,secret="x")):
+            with self.assertRaises(ValueError):
+                presets.save(a,"Bad",bad)
+        brief=dict(name="Shop",industry="retail",description="",items=["Item"],component_blocks=copied["blocks"],canvas=[{"key":"section:"+k,"span":"full"} for k in ("catalog","information","request")]+copied["canvas"])
+        projects=Projects(s)
+        projects.save(a,brief)
+        html=generate(**brief)["index.html"]
+        self.assertLess(html.index('data-forge-block="component:1"'),html.index('data-forge-block="component:0"'))
+        changed=dict(snapshot,blocks=[dict(block,title="Changed"),snapshot["blocks"][1]])
+        self.assertEqual(presets.save(a,"Reusable section",changed,saved["id"],1)["revision"],2)
+        presets.remove(a,saved["id"],2)
+        self.assertEqual(presets.list(a),[])
+        self.assertEqual(projects.list(a)[0]["brief"],brief)
