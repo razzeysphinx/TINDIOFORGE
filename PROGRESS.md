@@ -236,3 +236,6 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 
 - 19ee9e1 private test suites: Registry 48983049343, Docker 48983049394, Browser 48983049370 passed.
 - 07d0d5f visual case editing: Registry 48983170632, Docker 48983170629, Browser 48983170605 passed.
+
+- 9444bd1 estimate presets: Registry 48983550541, Docker 48983550546, Browser 48983551509 passed.
+- b1df752 saved revision tests: Registry 48983709049, Docker 48983708977, Browser 48983709087 passed.

@@ -40,6 +40,7 @@ from forge_site_motion import TAG as CANVAS_SCRIPT_TAG,normalize as normalize_si
 from forge_media import Media
 from forge_application import ScenarioSuites
 from forge_application_presets import ApplicationPresets
+from forge_business_presets import BusinessPresets
 import time
 
 def unique_object(pairs):
@@ -65,6 +66,7 @@ def handler(service):
     media=Media(service)
     scenario_suites=ScenarioSuites(service)
     application_presets=ApplicationPresets(service)
+    business_presets=BusinessPresets(service)
     scheduler=Scheduler(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
@@ -90,6 +92,8 @@ def handler(service):
                     return {"status":"ok"}
                 if path.path=="/media":
                     return media.list(self.token())
+                if path.path=="/business/presets":
+                    return business_presets.list(self.token())
                 if path.path=="/application/presets":
                     return application_presets.list(self.token())
                 if path.path=="/application/suites":
@@ -149,7 +153,7 @@ def handler(service):
             # Keep public and unrelated routes at the small default limit.
             if path.path in {"/projects/save","/preview","/generate","/quality","/source/list","/source/read","/framework/export"}:
                 limit=4*1024*1024
-            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save","/application/presets/save","/application/presets/read"}:
+            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save","/application/presets/save","/application/presets/read","/business/presets/save","/business/presets/read"}:
                 limit=512*1024
             elif path.path in {"/components/preview","/components/presets/save"}:
                 limit=64*1024
@@ -294,6 +298,12 @@ def handler(service):
                 service.auth.identity(self.token())
                 from forge_application import normalize as normalize_application
                 return normalize_application(data['application'],data['items'])
+            if path.path=="/business/presets/read":
+                return business_presets.read(self.token(),**data)
+            if path.path=="/business/presets/save":
+                return business_presets.save(self.token(),**data)
+            if path.path=="/business/presets/remove":
+                return business_presets.remove(self.token(),**data)
             if path.path=="/application/presets/read":
                 return application_presets.read(self.token(),**data)
             if path.path=="/application/presets/save":

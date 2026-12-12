@@ -27,3 +27,5 @@ Back up with forge_backup.py. Recovery uses a separate database file, not an ove
 - application_suite: private account-owned named estimate expectations, currency, validated JSON cases and optimistic revision; excluded from project exports.
 
 - application_preset: private reusable validated estimate configurations with owner/name uniqueness and optimistic revision. No live links in exported projects.
+
+- business_preset: account-owned authored business settings and cart configuration snapshots; revision checked; no operational order, stock or customer data.

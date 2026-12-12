@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();await refreshScenarioSuites();await refreshApplicationPresets();syncCanvas();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();await refreshScenarioSuites();await refreshApplicationPresets();await refreshBusinessPresets();syncCanvas();});
 async function refreshAccountSessions(){
  const session=token,result=await api("/account/sessions");
  if(session&&session===token)el("account-session-status").textContent=result.active_sessions+" active local session(s).";
@@ -278,7 +278,7 @@ el("vulnerability-read").addEventListener("click",()=>vulnerabilityAction("/vuln
 el("logout").addEventListener("click",()=>{el("vulnerability-results").textContent="";});
 
 function businessBrief(){const capacity=el("slot-capacity").value;const stock={};for(const line of el("stock-config").value.split("\n").filter(s=>s.trim())){const i=line.lastIndexOf("|");if(i<0||!line.slice(i+1).trim())throw Error("Stock rows require item | quantity");const key=line.slice(0,i).trim();if(Object.hasOwn(stock,key))throw Error("Duplicate stock item");Object.defineProperty(stock,key,{value:Number(line.slice(i+1).trim()),enumerable:true});}const minutes=el("slot-minutes").value;const durations=Object.create(null);for(const line of el("service-minutes").value.split("\n").filter(s=>s.trim())){const i=line.lastIndexOf("|");if(i<0||!line.slice(i+1).trim())throw Error("Duration rows require item | minutes");const key=line.slice(0,i).trim();if(Object.hasOwn(durations,key))throw Error("Duplicate duration item");durations[key]=Number(line.slice(i+1).trim());}const providers=Object.create(null);for(const line of el("providers-config").value.split("\n").filter(s=>s.trim())){const parts=line.split("|").map(s=>s.trim());if(parts.length<3||parts.some(s=>!s)||Object.hasOwn(providers,parts[0]))throw Error("Provider rows require provider | capacity | services");providers[parts[0]]={capacity:Number(parts[1]),services:parts.slice(2)};}return {slot_capacity:capacity===""?null:Number(capacity),stock,slot_minutes:minutes===""?null:Number(minutes),service_minutes:durations,providers,hours:el("hours-config").value.trim()?JSON.parse(el("hours-config").value):null};}
-function applyBusiness(settings){el("hours-config").value=settings?.hours?JSON.stringify(settings.hours,null,2):"";el("slot-capacity").value=settings?.slot_capacity??"";el("providers-config").value=Object.entries(settings?.providers||{}).map(([k,v])=>[k,v.capacity,...v.services].join(" | ")).join("\n");el("slot-minutes").value=settings?.slot_minutes??"";el("service-minutes").value=Object.entries(settings?.service_minutes||{}).map(([k,v])=>k+" | "+v).join("\n");el("stock-config").value=Object.entries(settings?.stock||{}).map(([k,v])=>k+" | "+v).join("\n");}
+function applyBusiness(settings,fromPreset=false){if(!fromPreset){loadedBusinessPreset=null;businessPresetUndo=null;businessPresetEpoch++;el("business-preset-name").value="";businessPresetControls();}el("hours-config").value=settings?.hours?JSON.stringify(settings.hours,null,2):"";el("slot-capacity").value=settings?.slot_capacity??"";el("providers-config").value=Object.entries(settings?.providers||{}).map(([k,v])=>[k,v.capacity,...v.services].join(" | ")).join("\n");el("slot-minutes").value=settings?.slot_minutes??"";el("service-minutes").value=Object.entries(settings?.service_minutes||{}).map(([k,v])=>k+" | "+v).join("\n");el("stock-config").value=Object.entries(settings?.stock||{}).map(([k,v])=>k+" | "+v).join("\n");}
 
 el("seed-references").addEventListener("click",async()=>{try{const rows=await api("/seed/references",{});await search();message(rows.length+" curated references registered or already present; approvals unchanged");}catch(err){message(err.message);}});
 
@@ -1424,6 +1424,79 @@ for(const event of ["input","change"])el("application-preset-controls").addEvent
 el("logout").addEventListener("click",()=>{applicationPresetEpoch++;applicationPresets=[];loadedApplicationPreset=null;el("application-preset-select").replaceChildren(new Option("Choose saved settings",""));el("application-preset-name").value="";el("application-preset-status").textContent="";el("application-preset-confirm").checked=false;applicationPresetControls();});
 applicationPresetControls();
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
+const businessFieldIds=["slot-capacity","slot-minutes","service-minutes","providers-config","hours-config","stock-config","commerce-config"];
+let businessPresets=[],loadedBusinessPreset=null,businessPresetUndo=null,businessPresetEpoch=0,businessPresetBusy=false;
+function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id,el(id).value]));}
+function businessContext(){return {industry:el("generator").elements.namedItem("industry").value,items:el("generator").elements.namedItem("items").value.split("\n").map(x=>x.trim()).filter(Boolean)};}
+function chosenBusinessPreset(){return businessPresets.find(r=>String(r.id)===el("business-preset-select").value);}
+function businessPresetControls(){
+ const row=chosenBusinessPreset(),loaded=loadedBusinessPreset;
+ for(const id of ["refresh","save"])el("business-preset-"+id).disabled=businessPresetBusy;
+ el("business-preset-load").disabled=businessPresetBusy||!row;
+ el("business-preset-update").disabled=businessPresetBusy||!row||!loaded||row.id!==loaded.id||row.revision!==loaded.revision;
+ el("business-preset-remove").disabled=businessPresetBusy||!row||!el("business-preset-confirm").checked;
+ el("business-preset-undo").disabled=businessPresetBusy||!businessPresetUndo;
+}
+async function refreshBusinessPresets(preferred=null){
+ const session=token,select=el("business-preset-select"),selected=preferred===null?select.value:String(preferred);
+ const rows=await api("/business/presets");
+ if(!session||session!==token)return;
+ businessPresets=rows;select.replaceChildren(new Option("Choose saved settings",""),...rows.map(row=>new Option(row.name+" · "+row.industry+" · r"+row.revision,String(row.id))));
+ select.value=rows.some(row=>String(row.id)===selected)?selected:"";businessPresetControls();
+}
+async function businessPresetAction(action){
+ if(businessPresetBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,row=chosenBusinessPreset(),context=businessContext(),fields=businessFields(),status=el("business-preset-status");
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&JSON.stringify(fields)===JSON.stringify(businessFields())&&JSON.stringify(context)===JSON.stringify(businessContext());
+ businessPresetBusy=true;businessPresetControls();
+ try{
+  if(action==="load"){
+   if(!row)throw Error("Choose saved settings");
+   const result=await api("/business/presets/read",{preset_id:row.id,...context});
+   if(!unchanged()||row!==chosenBusinessPreset())return;
+   // Text editors delimit provider names and service lists with pipes.
+   const providers=Object.entries(result.business_settings.providers);
+   if(providers.some(([name,p])=>[name,...p.services].some(v=>/[|\r\n]/.test(v)))||[...Object.keys(result.business_settings.stock),...Object.keys(result.business_settings.service_minutes)].some(v=>/[\r\n]/.test(v)))throw Error("Saved values cannot be represented by these editors");
+   businessPresetUndo={fields,context,project,loaded:loadedBusinessPreset,name:el("business-preset-name").value};
+   applyBusiness(result.business_settings,true);applyCommerce(result.commerce);loadedBusinessPreset=result;el("business-preset-name").value=result.name;queuePreview();
+   status.textContent="Business settings applied; catalog and live records unchanged.";
+  }else if(action==="remove"){
+   if(!row||!el("business-preset-confirm").checked)throw Error("Confirm removal");
+   await api("/business/presets/remove",{preset_id:row.id,revision:row.revision});
+   if(session!==token)return;
+   if(loadedBusinessPreset?.id===row.id)loadedBusinessPreset=null;
+   el("business-preset-confirm").checked=false;await refreshBusinessPresets();if(session===token)status.textContent="Saved settings removed; current configuration retained.";
+  }else{
+   const raw=el("commerce-config").value.trim(),payload={name:el("business-preset-name").value.trim(),...context,business_settings:businessBrief(),commerce:raw?JSON.parse(raw):null};
+   if(action==="update"){
+    if(!row||!loadedBusinessPreset||row.id!==loadedBusinessPreset.id||row.revision!==loadedBusinessPreset.revision)throw Error("Apply current saved revision first");
+    Object.assign(payload,{preset_id:row.id,revision:row.revision});
+   }
+   const saved=await api("/business/presets/save",payload);
+   if(session!==token)return;
+   if(unchanged())loadedBusinessPreset=saved;
+   await refreshBusinessPresets(saved.id);if(session===token)status.textContent="Private business settings saved.";
+  }
+ }catch(err){if(session===token)status.textContent=action==="load"?"Settings not applied. Verify industry and catalog compatibility. ("+err.message+")":err.message;}
+ finally{businessPresetBusy=false;businessPresetControls();}
+}
+for(const action of ["load","save","update","remove"])el("business-preset-"+action).addEventListener("click",()=>businessPresetAction(action));
+el("business-preset-refresh").addEventListener("click",()=>refreshBusinessPresets().catch(err=>message(err.message)));
+el("business-preset-select").addEventListener("change",()=>{el("business-preset-confirm").checked=false;businessPresetControls();});
+el("business-preset-confirm").addEventListener("change",businessPresetControls);
+el("business-preset-undo").addEventListener("click",()=>{
+ const undo=businessPresetUndo;
+ if(!undo||undo.project!==currentProject||JSON.stringify(undo.context)!==JSON.stringify(businessContext()))return;
+ for(const id of businessFieldIds)el(id).value=undo.fields[id];
+ loadedBusinessPreset=undo.loaded;el("business-preset-name").value=undo.name;businessPresetUndo=null;businessPresetControls();queuePreview();el("business-preset-status").textContent="Business settings application undone.";
+});
+for(const id of [...businessFieldIds,"industry","items"]){
+ const input=businessFieldIds.includes(id)?el(id):el("generator").elements.namedItem(id);
+ for(const event of ["input","change"])input.addEventListener(event,()=>{businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();});
+}
+for(const event of ["input","change"])el("business-preset-controls").addEventListener(event,e=>e.stopPropagation());
+el("logout").addEventListener("click",()=>{businessPresetEpoch++;businessPresets=[];loadedBusinessPreset=null;businessPresetUndo=null;el("business-preset-select").replaceChildren(new Option("Choose saved settings",""));el("business-preset-name").value="";el("business-preset-status").textContent="";el("business-preset-confirm").checked=false;businessPresetControls();});
+businessPresetControls();
 
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
