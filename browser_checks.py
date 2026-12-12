@@ -249,6 +249,21 @@ def main():
                     expect(page.get_by_role("group",name="Layout group level 4").get_by_role("button",name="Section: information · half",exact=True)).to_be_visible()
                     page.get_by_text("Layout layers",exact=True).click()
                     layers=page.get_by_role("group",name="Home layout layers")
+                    board=page.get_by_role("group",name="Visual layout map")
+                    catalog_card=board.get_by_role("button",name="Section: catalog · half",exact=True)
+                    info_card=board.get_by_role("button",name="Section: information · half",exact=True)
+                    catalog_card.drag_to(info_card)
+                    order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
+                    assert order.index("section:information")<order.index("section:catalog"),order
+                    expect(page.get_by_role("group",name="Layout group level 4").get_by_role("button",name="Section: catalog · half",exact=True)).to_be_visible()
+                    page.get_by_role("button",name="Undo layout change").click()
+                    before=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
+                    catalog_card.drag_to(board.get_by_role("button",name="Section: request · full",exact=True))
+                    assert page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")==before
+                    layers.get_by_text("Group 1 · Section: catalog (full)",exact=True).drag_to(layers.get_by_role("button",name="Select layer Section: request",exact=True))
+                    order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
+                    assert order.index("section:request")<order.index("section:catalog")<order.index("section:information"),order
+                    page.get_by_role("button",name="Undo layout change").click()
                     move_group=layers.get_by_role("button",name="Move Group 1 · Section: catalog down",exact=True)
                     expect(move_group).to_be_enabled()
                     move_group.click()
@@ -289,6 +304,10 @@ def main():
                     expect(page.get_by_label("Page span for Team services",exact=True)).to_have_value("full")
                     page.get_by_role("button",name="Redo page layout").click()
                     expect(page.get_by_label("Page span for Team services",exact=True)).to_have_value("half")
+                    page_board=page.get_by_role("group",name="Page layout map")
+                    page_board.get_by_role("button",name="Page content · half",exact=True).drag_to(page_board.get_by_role("button",name="Team services · half",exact=True))
+                    assert page.locator("#page-layout-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")==["component:0","body"]
+                    page.get_by_role("button",name="Undo page layout").click()
                     page.get_by_label("Page group for Page content",exact=True).select_option("start")
                     page.get_by_text("Page layers",exact=True).click()
                     page.get_by_role("group",name="Page layout layers").get_by_role("button",name="Move Group 1 · Page content down",exact=True).click()
