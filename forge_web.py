@@ -30,7 +30,7 @@ from forge_scheduler import Scheduler
 from forge_industries import profiles
 from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
-from forge_components import catalog as component_catalog,preview as component_preview
+from forge_components import catalog as component_catalog,preview as component_preview,ComponentPresets
 from forge_seed import seed
 from forge_starters import catalog as starter_catalog
 from forge_audit_catalog import catalog as audit_catalog,register as register_audited
@@ -55,6 +55,7 @@ def handler(service):
     inventory=Inventory(service)
     vulnerabilities=Vulnerabilities(service)
     designs=Designs(service)
+    component_presets=ComponentPresets(service)
     versions=Versions(service)
     media=Media(service)
     scheduler=Scheduler(service)
@@ -82,6 +83,8 @@ def handler(service):
                     return {"status":"ok"}
                 if path.path=="/media":
                     return media.list(self.token())
+                if path.path=="/components/presets":
+                    return component_presets.list(self.token())
                 if path.path=="/components":
                     service.auth.identity(self.token())
                     return component_catalog()
@@ -204,6 +207,10 @@ def handler(service):
                 return media.upload(self.token(),**data)
             if path.path=="/media/remove":
                 return media.remove(self.token(),data["id"])
+            if path.path=="/components/presets/save":
+                return component_presets.save(self.token(),**data)
+            if path.path=="/components/presets/remove":
+                return component_presets.remove(self.token(),**data)
             if path.path=="/components/preview":
                 service.auth.identity(self.token())
                 return component_preview(data)

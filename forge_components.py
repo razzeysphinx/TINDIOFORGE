@@ -1,5 +1,6 @@
 """Configurable first-party UI components; text-only data, never arbitrary HTML."""
 from html import escape
+import json
 COMPONENTS={
  "feature-grid":("Feature grid","Describe genuine products, benefits or service features","ul"),
  "process-steps":("Process steps","Explain the real customer journey in order","ol"),
@@ -87,3 +88,44 @@ def assemble(blocks=None):
 
 def preview(block):
     return {"html":'<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><style>body{font:16px system-ui;padding:1rem;color:#17212b}'+CSS+'</style><main>'+render(block)+'</main></html>',"config":normalize(block)}
+
+class ComponentPresets:
+    """Private authored block snapshots. Projects copy values, never live references."""
+    def __init__(self,service):
+        self.service=service
+        self.db=service.registry.db
+        self.db.execute("""CREATE TABLE IF NOT EXISTS component_preset(
+          id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL REFERENCES account(username),
+          name TEXT NOT NULL,block TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,
+          UNIQUE(owner,name))""")
+    def list(self,token):
+        owner,_=self.service.auth.identity(token)
+        return [dict(id=i,name=n,block=json.loads(b),revision=r) for i,n,b,r in self.db.execute("SELECT id,name,block,revision FROM component_preset WHERE owner=? ORDER BY name,id",(owner,))]
+    def save(self,token,name,block,preset_id=None,revision=None):
+        owner,_=self.service.auth.identity(token)
+        if not isinstance(name,str) or not 1<=len(name.strip())<=80:
+            raise ValueError("Preset name required")
+        name=name.strip()
+        payload=json.dumps(normalize(block),ensure_ascii=False)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if preset_id is None:
+                if revision is not None:
+                    raise ValueError("Unexpected revision")
+                if self.db.execute("SELECT count(*) FROM component_preset WHERE owner=?",(owner,)).fetchone()[0]>=100:
+                    raise ValueError("Maximum 100 saved components")
+                pid=self.db.execute("INSERT INTO component_preset(owner,name,block) VALUES (?,?,?)",(owner,name,payload)).lastrowid
+                return dict(id=pid,revision=1)
+            if type(preset_id) is not int or type(revision) is not int or revision<1:
+                raise ValueError("Invalid preset revision")
+            if self.db.execute("UPDATE component_preset SET name=?,block=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?",(name,payload,owner,preset_id,revision)).rowcount!=1:
+                raise ValueError("Preset unavailable or revision conflict")
+            return dict(id=preset_id,revision=revision+1)
+    def remove(self,token,preset_id,revision):
+        owner,_=self.service.auth.identity(token)
+        if type(preset_id) is not int or type(revision) is not int:
+            raise ValueError("Invalid preset identity")
+        with self.db:
+            if self.db.execute("DELETE FROM component_preset WHERE owner=? AND id=? AND revision=?",(owner,preset_id,revision)).rowcount!=1:
+                raise ValueError("Preset unavailable or revision conflict")
+        return {"ok":True}

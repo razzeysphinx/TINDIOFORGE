@@ -29,3 +29,36 @@ class ComponentTests(unittest.TestCase):
             self.assertIn("Product",result["index.html"])
             qa=json.loads(result["QUALITY.json"])
             self.assertEqual(qa["passed"],qa["total"])
+
+    def test_private_component_presets_are_independent_snapshots(self):
+        from forge_registry import Registry
+        from forge_service import ForgeService
+        from forge_components import ComponentPresets
+        from forge_projects import Projects
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for username in ("owner","other"):
+            s.auth.create_account(username,"long-password-123")
+        a=s.auth.login("owner","long-password-123")
+        b=s.auth.login("other","long-password-123")
+        presets=ComponentPresets(s)
+        block={"component":"feature-grid","title":"Original","rows":[{"label":"Actual","value":"Detail"}]}
+        saved=presets.save(a,"Reusable",block)
+        self.assertEqual(presets.list(b),[])
+        copied=presets.list(a)[0]["block"]
+        projects=Projects(s)
+        projects.save(a,dict(name="Shop",industry="retail",description="",items=["Item"],component_blocks=[copied]))
+        for actor in (b,a):
+            revision=1 if actor==b else 0
+            with self.assertRaises(ValueError):
+                presets.save(actor,"Changed",block,saved["id"],revision)
+        with self.assertRaises(ValueError):
+            presets.remove(b,saved["id"],1)
+        changed=dict(block,title="Updated")
+        self.assertEqual(presets.save(a,"Reusable",changed,saved["id"],1)["revision"],2)
+        with self.assertRaises(ValueError):
+            presets.remove(a,saved["id"],1)
+        presets.remove(a,saved["id"],2)
+        self.assertEqual(presets.list(a),[])
+        self.assertEqual(projects.list(a)[0]["brief"]["component_blocks"],[block])
