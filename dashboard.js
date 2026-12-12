@@ -410,7 +410,27 @@ function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(v
 
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
-function describeStarter(){const row=starterRows.find(r=>r.id===el("starter-pack").value);el("starter-description").textContent=row?row.required_business_information.join(" · ")+" | Suggested components: "+row.suggested_components.map(c=>c.name).join(", "):"";}
+function chosenStarterPage(){return starterRows.find(r=>r.id===el("starter-pack").value)?.suggested_pages.find(p=>p.slug===el("starter-page-choice").value);}
+function describeStarterPage(){el("starter-page-prompt").textContent=chosenStarterPage()?.content_prompt||"";}
+function describeStarter(){const row=starterRows.find(r=>r.id===el("starter-pack").value);el("starter-description").textContent=row?row.required_business_information.join(" · ")+" | Suggested components: "+row.suggested_components.map(c=>c.name).join(", "):"";el("starter-page-choice").replaceChildren(...(row?.suggested_pages||[]).map(p=>new Option(p.title,p.slug)));describeStarterPage();}
+el("starter-page-choice").addEventListener("change",describeStarterPage);
+el("starter-page-add").addEventListener("click",async()=>{
+ const button=el("starter-page-add"),session=token,project=projectPages,guide=chosenStarterPage(),body=el("starter-page-body").value.trim();
+ if(button.disabled)return;
+ const available=()=>project.length<6&&!project.some(p=>p.slug===guide.slug);
+ try{
+  if(!guide||!body)throw Error("Enter actual page content");
+  if(!available())throw Error("Page already exists or six-page limit reached");
+  button.disabled=true;
+  const page=await api("/pages/validate",{page:{slug:guide.slug,title:guide.title,body,show_in_nav:true}});
+  if(!token||session!==token||project!==projectPages)return;
+  if(!available())throw Error("Page already exists or six-page limit reached");
+  project.push(page);renderPages();queuePreview();
+  if(el("starter-page-body").value.trim()===body)el("starter-page-body").value="";
+  message("Authored starter page added to draft");
+ }catch(err){if(session===token)message(err.message);}finally{button.disabled=false;}
+});
+el("logout").addEventListener("click",()=>{el("starter-page-choice").replaceChildren();el("starter-page-prompt").textContent="";el("starter-page-body").value="";});
 el("starter-pack").addEventListener("change",describeStarter);
 el("apply-starter").addEventListener("click",()=>{const row=starterRows.find(r=>r.id===el("starter-pack").value);if(!row)return;const f=el("generator");f.elements.namedItem("industry").value=row.industry;resetLibrarySearch("template");f.elements.namedItem("layout").value=row.layout;f.elements.namedItem("accent").value=row.accent;applyDesign(row.design);setSections(row);queuePreview();message("Starter applied; review existing business configuration");});
 async function loadAuditCatalog(){auditRows=await api("/audit-catalog");renderAuditCatalog();}

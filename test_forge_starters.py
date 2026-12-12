@@ -12,6 +12,15 @@ class StarterTests(unittest.TestCase):
             files=generate("Actual name",row["industry"],"",["Actual item"],layout=row["layout"],accent=row["accent"],design=row["design"],sections=row["sections"])
             self.assertIn("Actual name",files["index.html"])
             self.assertEqual(len(row["suggested_components"]),3)
+            self.assertEqual(len(row["suggested_pages"]),2)
+            pages=[]
+            for guide in row["suggested_pages"]:
+                self.assertEqual(set(guide),{"slug","title","content_prompt"})
+                pages.append(dict(slug=guide["slug"],title=guide["title"],body="Authored fixture details"))
+            exported=generate("Actual name",row["industry"],"",["Actual item"],pages=pages)
+            for guide in row["suggested_pages"]:
+                self.assertIn("Authored fixture details",exported[guide["slug"]+".html"])
+                self.assertNotIn(guide["content_prompt"],exported[guide["slug"]+".html"])
     def test_catalog_does_not_autoapprove(self):
         r=Registry(":memory:")
         self.addCleanup(r.close)

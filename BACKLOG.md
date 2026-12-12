@@ -247,3 +247,5 @@ Fixed carousel zoom HTML argument quoting after 8dc049d failed Registry/Docker i
 Named block style presets: account-owned bounded cosmetic snapshots, revision-checked update/delete, copy into existing clipboard and paste independently. No content/geometry or automatic changes. Unit and browser tests added; CI pending.
 
 Focused home/page block inspector: selected map/layer highlighting, effective viewport width/start, group depth, spacing, surface and component pattern/row count; shortcut to existing content editor. Read-only summary, no arbitrary CSS. Browser tests pending.
+
+Industry starter page guides: two secondary page suggestions per industry (24), real user-authored body required, same server validation as existing page editor. Duplicate/limit and stale project/session safeguards, no overwrite of existing pages or page editor. Unit generation and browser checks added. CI pending.
