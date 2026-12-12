@@ -64,11 +64,44 @@ def handler(root,api,password):
             if not self.valid_host():
                 return self.reply(403)
             path=urlsplit(self.path)
-            if path.path not in ("/","/retention","/schedule"):
+            if path.path not in ("/","/retention","/schedule","/contact-history"):
                 return self.reply(404)
             _,session=self.session()
             if not session:
                 return self.login_page()
+            if path.path=="/contact-history":
+                try:
+                    args=parse_qs(path.query,max_num_fields=3,strict_parsing=True,keep_blank_values=True)
+                    if set(args)-{"id","status","page"} or "id" not in args or any(len(v)!=1 for v in args.values()):
+                        raise ValueError()
+                    cid=int(args["id"][0])
+                    state=args.get("status",["all"])[0]
+                    number=int(args.get("page",["1"])[0])
+                    if not 1<=number<=100000:
+                        raise ValueError()
+                    brief=json.loads((root/"project.json").read_text(encoding="utf-8"))
+                    config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),api.project_settings())
+                    if config is None:
+                        raise LookupError()
+                    report=commerce.contact_orders(db,config,cid,state,50,(number-1)*50)
+                except (ValueError,KeyError):
+                    return self.reply(400,page("Invalid contact history filter",'<a href="/">Return to inbox</a>'))
+                except LookupError:
+                    return self.reply(404,page("Contact unavailable",'<a href="/">Return to inbox</a>'))
+                contact=report["contact"]
+                body='<p><a href="/">Return to inbox</a></p><p>Local contact grouping by supplied email; not verified account identity. Read-only cart requests, not paid orders.</p><p>'+escape(contact["name"]+" — "+contact["email"]+" — "+contact["label"])+'</p><form method="get" action="/contact-history">'+hidden("id",cid)+'<label>Contact cart status <select name="status">'+"".join('<option'+(" selected" if s==state else "")+'>'+s+'</option>' for s in ("all","pending","accepted","declined","cancelled","fulfilled"))+'</select></label><button>Filter contact carts</button></form><p>'+str(report["total"])+' matching carts</p>'
+                for order in report["rows"]:
+                    body+='<article><h2>Cart #'+str(order["id"])+'</h2><p>'+escape(order["status"]+" — "+order["created_at"])+'</p><ul>'
+                    for line in order["lines"]:
+                        body+='<li>'+escape(line["item"]+" — "+line["label"]+" × "+str(line["quantity"])+" — "+commerce.money(line["price_minor"]*line["quantity"],order["currency"]))+'</li>'
+                    body+='</ul><p>Estimated items total: '+escape(commerce.money(order["total_minor"],order["currency"]))+'</p></article>'
+                body+='<nav aria-label="Contact history pages"><p>Page '+str(number)+'</p>'
+                prefix='/contact-history?id='+str(cid)+'&amp;status='+state+'&amp;page='
+                if number>1:
+                    body+='<a href="'+prefix+str(number-1)+'">Previous contact history</a> '
+                if report["total"]>number*50 and number<100000:
+                    body+='<a href="'+prefix+str(number+1)+'">Next contact history</a>'
+                return self.reply(200,page("Contact cart history",body+'</nav>'))
             if path.path=="/schedule":
                 try:
                     args=parse_qs(path.query,max_num_fields=3,strict_parsing=True)
@@ -188,7 +221,7 @@ def handler(root,api,password):
                 body+='<form method="get" action="/">'+hidden("status",state_filter)+hidden("page",page_index)+'<label>Filter contact label <select name="contact_label" aria-label="Filter contact label">'+"".join('<option'+(" selected" if tag==contact_filter else "")+'>'+tag+'</option>' for tag in ("all",*commerce.CONTACT_LABELS))+'</select></label><button>Apply contact filter</button></form>'
                 body+="<p>"+str(contacts["total"])+" contacts · Page "+str(contact_index)+"</p>"
                 for c in contacts["rows"]:
-                    body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label" aria-label="Contact label for contact '+str(c["id"])+'">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" aria-label="Operator note for contact '+str(c["id"])+'" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form><form action="/contact-clear-notes" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label><input type="checkbox" name="confirm" value="yes" required> Clear current and historical notes for contact '+str(c["id"])+' only</label><button>Clear notes for contact '+str(c["id"])+'</button></form></article>'
+                    body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><p><a href="/contact-history?id='+str(c["id"])+'">View cart history for contact '+str(c["id"])+'</a></p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label" aria-label="Contact label for contact '+str(c["id"])+'">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" aria-label="Operator note for contact '+str(c["id"])+'" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form><form action="/contact-clear-notes" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label><input type="checkbox" name="confirm" value="yes" required> Clear current and historical notes for contact '+str(c["id"])+' only</label><button>Clear notes for contact '+str(c["id"])+'</button></form></article>'
                 body+='<nav aria-label="Contact pages">'
                 if contact_index>1:
                     body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index-1)+'&amp;contact_label='+contact_filter+'">Previous contacts</a> '

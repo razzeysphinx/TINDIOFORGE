@@ -73,6 +73,26 @@ class CommerceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     order_page(db,config,*args)
 
+    def test_contact_history_is_bounded_and_contact_scoped(self):
+        from forge_commerce import contact_orders,contact_page
+        config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            for email in ("a@example.invalid","b@example.invalid","a@example.invalid"):
+                submit(db,config,{"name":"Buyer","email":email,"qty-a":"1"})
+            cid=contact_page(db,config)["rows"][0]["id"]
+            first=contact_orders(db,config,cid,limit=1)
+            self.assertEqual(first["total"],2)
+            self.assertEqual([row["id"] for row in first["rows"]],[3])
+            self.assertEqual([row["id"] for row in contact_orders(db,config,cid,limit=1,offset=1)["rows"]],[1])
+            self.assertEqual(contact_orders(db,config,cid,"fulfilled")["total"],0)
+            self.assertEqual(first["counts"],{"pending":2})
+            with self.assertRaises(LookupError):
+                contact_orders(db,config,999)
+            for cid in (True,-1,2**63,"1"):
+                with self.assertRaises(ValueError):
+                    contact_orders(db,config,cid)
+
     def test_contact_pages_preserve_order_counts_and_notes(self):
         from forge_commerce import contact_page,update_contact
         config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}

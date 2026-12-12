@@ -101,6 +101,21 @@ def order_page(db,config,status="all",limit=50,offset=0):
         query+=" ORDER BY id DESC LIMIT ? OFFSET ?"
         rows=[dict(id=i,customer_id=c,name=n,email=e,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,c,n,e,u,l,t,s,d in conn.execute(query,(*params,limit,offset))]
         return {"rows":rows,"counts":counts,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
+def contact_orders(db,config,contact_id,status="all",limit=50,offset=0):
+    """Operator-only caller; local contact grouping is not verified account identity."""
+    if type(contact_id) is not int or not 1<=contact_id<=2**63-1 or status not in ("all","pending","accepted","declined","cancelled","fulfilled") or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+        raise ValueError("Invalid contact history filter")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        contact=conn.execute("SELECT c.name,c.email,COALESCE(p.label,'new') FROM cart_customer c LEFT JOIN cart_contact_profile p ON p.customer_id=c.id WHERE c.id=?",(contact_id,)).fetchone()
+        if not contact:
+            raise LookupError("Contact unavailable")
+        counts=dict(conn.execute("SELECT status,count(*) FROM cart_order WHERE customer_id=? GROUP BY status",(contact_id,)))
+        predicate="customer_id=? AND (?='all' OR status=?)"
+        rows=[dict(id=i,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,u,l,t,s,d in conn.execute("SELECT id,currency,lines,total_minor,status,created_at FROM cart_order WHERE "+predicate+" ORDER BY id DESC LIMIT ? OFFSET ?",(contact_id,status,status,limit,offset))]
+        return {"contact":{"id":contact_id,"name":contact[0],"email":contact[1],"label":contact[2]},"counts":counts,"rows":rows,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
+
 CONTACT_LABELS=("new","active","follow-up","closed")
 def customers(db,config):
     with closing(sqlite3.connect(db)) as conn, conn:
