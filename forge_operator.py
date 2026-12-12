@@ -113,12 +113,15 @@ def handler(root,api,password):
                     body+='<p>Cart #'+str(row["id"])+' — '+escape(row["status"])+' — '+escape(row["closed_at"])+' UTC — '+("account-linked" if row["account_linked"] else "unlinked or guest")+'</p>'
                 return self.reply(200,page("Cart retention review",body))
             try:
-                query=parse_qs(path.query,max_num_fields=3,strict_parsing=True)
-                if set(query)-{"status","page","contacts"} or any(len(v)!=1 for v in query.values()):
+                query=parse_qs(path.query,max_num_fields=4,strict_parsing=True)
+                if set(query)-{"status","page","contacts","contact_label"} or any(len(v)!=1 for v in query.values()):
                     raise ValueError()
                 state_filter=query.get("status",["all"])[0]
                 page_index=int(query.get("page",["1"])[0])
                 contact_index=int(query.get("contacts",["1"])[0])
+                contact_filter=query.get("contact_label",["all"])[0]
+                if contact_filter not in ("all",*commerce.CONTACT_LABELS):
+                    raise ValueError()
                 if state_filter not in ("all","pending","accepted","declined","cancelled","fulfilled") or not 1<=page_index<=100000 or not 1<=contact_index<=100000:
                     raise ValueError()
             except ValueError:
@@ -181,21 +184,22 @@ def handler(root,api,password):
                         body+='<details><summary>Stock history — '+escape(sku)+'</summary><ul>'+"".join('<li>'+escape(str(e["previous"])+" → "+str(e["current"])+" · "+e["reason"]+(" · Cart #"+str(e["order_id"]) if e["order_id"] is not None else "")+" · "+e["created_at"])+'</li>' for e in events)+'</ul></details>'
                 body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities. Keep notes relevant to order administration; do not include sensitive information.</p>'
                 contact_offset=(contact_index-1)*50
-                contacts=commerce.contact_page(db,config,50,contact_offset)
+                contacts=commerce.contact_page(db,config,50,contact_offset,contact_filter)
+                body+='<form method="get" action="/">'+hidden("status",state_filter)+hidden("page",page_index)+'<label>Filter contact label <select name="contact_label">'+"".join('<option'+(" selected" if tag==contact_filter else "")+'>'+tag+'</option>' for tag in ("all",*commerce.CONTACT_LABELS))+'</select></label><button>Apply contact filter</button></form>'
                 body+="<p>"+str(contacts["total"])+" contacts · Page "+str(contact_index)+"</p>"
                 for c in contacts["rows"]:
                     body+='<article><h3>Contact #'+str(c["id"])+'</h3><p>'+escape(c["name"]+" — "+c["email"]+" — "+str(c["requests"])+" requests")+'</p><form action="/contact" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label>Contact label <select name="label">'+"".join('<option'+(" selected" if label==c["label"] else "")+'>'+label+'</option>' for label in commerce.CONTACT_LABELS)+'</select></label><label>Operator note <textarea name="note" maxlength="1000">'+escape(c["note"])+'</textarea></label><button>Save contact '+str(c["id"])+'</button></form><form action="/contact-clear-notes" method="post">'+csrf+hidden("id",c["id"])+hidden("revision",c["revision"])+'<label><input type="checkbox" name="confirm" value="yes" required> Clear current and historical notes for contact '+str(c["id"])+' only</label><button>Clear notes for contact '+str(c["id"])+'</button></form></article>'
                 body+='<nav aria-label="Contact pages">'
                 if contact_index>1:
-                    body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index-1)+'">Previous contacts</a> '
+                    body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index-1)+'&amp;contact_label='+contact_filter+'">Previous contacts</a> '
                 if contacts["total"]>contact_offset+50 and contact_index<100000:
-                    body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index+1)+'">Next contacts</a>'
+                    body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index)+'&amp;contacts='+str(contact_index+1)+'&amp;contact_label='+contact_filter+'">Next contacts</a>'
                 body+='</nav></section>'
             body+='<nav aria-label="Order pages"><p>Page '+str(page_index)+'</p>'
             if page_index>1:
-                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index-1)+'&amp;contacts='+str(contact_index)+'">Previous page</a> '
+                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index-1)+'&amp;contacts='+str(contact_index)+'&amp;contact_label='+contact_filter+'">Previous page</a> '
             if max(request_page["total"],cart_page["total"])>offset+50 and page_index<100000:
-                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index+1)+'&amp;contacts='+str(contact_index)+'">Next page</a>'
+                body+='<a href="/?status='+state_filter+'&amp;page='+str(page_index+1)+'&amp;contacts='+str(contact_index)+'&amp;contact_label='+contact_filter+'">Next page</a>'
             body+='</nav>'
             self.reply(200,page("Business operator",body))
         def do_POST(self):

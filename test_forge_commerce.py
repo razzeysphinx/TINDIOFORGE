@@ -91,6 +91,14 @@ class CommerceTests(unittest.TestCase):
             update_contact(db,config,last["id"],0,"follow-up","Check pickup")
             self.assertEqual(contact_page(db,config,50,50)["rows"][-1]["note"],"Check pickup")
             self.assertEqual(contact_page(db,config,50,100)["rows"],[])
+            follow=contact_page(db,config,50,0,"follow-up")
+            self.assertEqual(follow["total"],1)
+            self.assertEqual(follow["rows"][0]["id"],last["id"])
+            self.assertEqual(contact_page(db,config,50,1,"follow-up")["rows"],[])
+            self.assertEqual(contact_page(db,config,50,0,"new")["total"],54)
+            for label in ("missing",None,True,["new"]):
+                with self.assertRaises(ValueError):
+                    contact_page(db,config,50,0,label)
             for args in ((101,0),(True,0),(50,-1)):
                 with self.assertRaises(ValueError):
                     contact_page(db,config,*args)
