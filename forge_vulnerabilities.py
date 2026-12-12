@@ -43,6 +43,11 @@ def extract(inventory,limit=LIMIT):
     if cargo_lock:
         exact.update((p["ecosystem"],p["name"],p["version"]) for p in cargo_lock["packages"])
         unresolved.extend(dict(item,ecosystem="crates.io") for item in cargo_lock["unresolved"])
+    go_manifest=inventory.get("go_manifest")
+    if go_manifest:
+        exact.update((p["ecosystem"],p["name"],p["version"]) for p in go_manifest["packages"])
+        unresolved.extend(dict(item,ecosystem="Go") for item in go_manifest["unresolved"])
+        unresolved.append({"ecosystem":"Go","reason":"Declared minimum versions only; workspace and selected build list not resolved"})
     if len(exact)>limit:
         raise ValueError("Exact versions exceed scan limit")
     return sorted(exact),unresolved
@@ -79,7 +84,7 @@ def make_report(inventory,results,unresolved):
     lock=inventory.get("lockfile")
     python_lock=inventory.get("python_lockfile")
     cargo_lock=inventory.get("cargo_lockfile")
-    return {"cargo_lockfile_sha256":cargo_lock["sha256"] if cargo_lock else None,"python_lockfile_sha256":python_lock["sha256"] if python_lock else None,"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned lockfile entries; no completeness or security certification" if lock or python_lock or cargo_lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not results else ("multi-lockfile-and-direct" if sum(x is not None for x in (lock,python_lock,cargo_lock))>1 else "cargo-lockfile-and-direct" if cargo_lock else "python-lockfile-and-direct" if python_lock else "npm-lockfile-and-direct" if lock else "direct-exact-only")}
+    return {"go_manifest_sha256":inventory.get("go_manifest",{}).get("sha256"),"cargo_lockfile_sha256":cargo_lock["sha256"] if cargo_lock else None,"python_lockfile_sha256":python_lock["sha256"] if python_lock else None,"source":"OSV querybatch","inventory_sha256":fingerprint(inventory),"lockfile_sha256":lock["sha256"] if lock else None,"scope":"Exact direct declarations and supported pinned lockfile entries; no completeness or security certification" if lock or python_lock or cargo_lock else "Exact direct declared versions only; no transitive resolution or security certification","results":results,"unresolved":unresolved,"queried":len(results),"matches":sum(bool(r["advisories"]) for r in results),"coverage":"partial" if unresolved or not results else ("multi-lockfile-and-direct" if sum(x is not None for x in (lock,python_lock,cargo_lock))>1 else "cargo-lockfile-and-direct" if cargo_lock else "python-lockfile-and-direct" if python_lock else "npm-lockfile-and-direct" if lock else "direct-exact-only")}
 
 class Vulnerabilities:
     def __init__(self,service):

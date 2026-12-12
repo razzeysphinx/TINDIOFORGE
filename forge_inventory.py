@@ -3,7 +3,7 @@ import json
 from urllib.error import HTTPError
 from forge_discover import fetch,require_public
 from forge_upstream import decode_file
-from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,sbom,unique_keys
+from forge_lockfiles import parse_npm,parse_pipfile,parse_cargo,parse_gomod,sbom,unique_keys
 
 class Inventory:
     def __init__(self,service):
@@ -52,7 +52,7 @@ class Inventory:
             self.db.execute("BEGIN IMMEDIATE")
             previous=self.get(token,resource_id,sha)
             if previous["status"]=="scanned":
-                for key in ("lockfile","python_lockfile","cargo_lockfile"):
+                for key in ("lockfile","python_lockfile","cargo_lockfile","go_manifest"):
                     if key in previous["result"]:
                         result[key]=previous["result"][key]
             self.db.execute("INSERT INTO dependency_inventory(resource_id,sha,result) VALUES (?,?,?) ON CONFLICT(resource_id,sha) DO UPDATE SET result=excluded.result,checked_at=CURRENT_TIMESTAMP",(resource_id,sha,json.dumps(result)))
@@ -87,6 +87,30 @@ class Inventory:
             result[{"npm":"lockfile","pipfile":"python_lockfile","cargo":"cargo_lockfile"}[kind]]=lock
             self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
         return lock
+    def go_manifest(self,token,resource_id,sha,reader=fetch):
+        _,role=self.service.auth.identity(token)
+        if role!="admin":
+            raise PermissionError("Administrator required")
+        row=self.db.execute("SELECT name FROM resource JOIN version ON resource.id=version.resource_id WHERE resource.id=? AND sha=?",(resource_id,sha)).fetchone()
+        if not row:
+            raise LookupError("Unknown resource version")
+        if self.get(token,resource_id,sha)["status"]!="scanned":
+            raise ValueError("Read dependency declarations first")
+        if reader is fetch:
+            require_public(row[0])
+        data=reader("/repos/"+row[0]+"/contents/go.mod?ref="+sha)
+        if data.get("path")!="go.mod":
+            raise ValueError("Go manifest path mismatch")
+        manifest=parse_gomod(decode_file(data,65536))
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            latest=self.get(token,resource_id,sha)
+            if latest["status"]!="scanned":
+                raise ValueError("Dependency inventory no longer available")
+            result=latest["result"]
+            result["go_manifest"]=manifest
+            self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
+        return manifest
     def sbom(self,token,resource_id,sha):
         inventory=self.get(token,resource_id,sha)
         if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile","cargo_lockfile")):

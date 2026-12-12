@@ -201,3 +201,45 @@ source = "git+https://example.invalid/repo"
         exact,unresolved=extract({"manifests":{"package.json":{"status":"read","declared":{"dependencies":{"bad":"01.2.3","@scope/..":"1.2.3","good":"1.2.3"}}}}})
         self.assertEqual(exact,[("npm","good","1.2.3")])
         self.assertEqual(len(unresolved),2)
+
+    def test_go_manifest_inventory_and_partial_advisory_scope(self):
+        from forge_lockfiles import parse_gomod
+        from forge_vulnerabilities import extract,make_report
+        source="module github.com/example/project\n\ngo 1.23\nrequire (\n github.com/example/lib v1.2.3\n golang.org/x/text v0.3.0 // indirect\n)\n"
+        manifest=parse_gomod(source)
+        self.assertEqual(len(manifest["packages"]),2)
+        self.assertTrue(manifest["packages"][1]["indirect"])
+        for directive in ("replace github.com/example/lib => ../local","exclude github.com/example/lib v1.2.3","tool github.com/example/tool","unknown example"):
+            modified=parse_gomod(source+directive+"\n")
+            self.assertFalse(modified["packages"])
+            self.assertEqual(len(modified["unresolved"]),2)
+        for malformed in ("require (\n","require github.com/example/lib v2.0.0\n","require ../local v1.0.0\n"):
+            with self.assertRaises(ValueError):
+                parse_gomod(source+malformed)
+        exact,unresolved=extract({"manifests":{},"go_manifest":manifest})
+        self.assertEqual(exact,[("Go","github.com/example/lib","v1.2.3"),("Go","golang.org/x/text","v0.3.0")])
+        self.assertEqual(make_report({"go_manifest":manifest},[],unresolved)["go_manifest_sha256"],manifest["sha256"])
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        t=s.auth.login("admin","long-password-1")
+        rid=s.register(t,"owner/repo","research","a"*40,"MIT")
+        inventory=Inventory(s)
+        def reader(path):
+            if "/go.mod?" in path:
+                return blob(source,"go.mod")
+            raise HTTPError(path,404,"missing",{},None)
+        inventory.scan(t,rid,"a"*40,reader)
+        self.assertEqual(inventory.go_manifest(t,rid,"a"*40,reader),manifest)
+        inventory.scan(t,rid,"a"*40,reader)
+        self.assertEqual(inventory.get(t,rid,"a"*40)["result"]["go_manifest"],manifest)
+        def osv(queries):
+            self.assertEqual(len(queries),2)
+            self.assertEqual(queries[0]["package"]["ecosystem"],"Go")
+            return {"results":[{"vulns":[{"id":"GO-FIXTURE"}]},{}]}
+        report=Vulnerabilities(s).scan(t,rid,"a"*40,osv)
+        self.assertEqual(report["coverage"],"partial")
+        self.assertEqual(report["matches"],1)
+        with self.assertRaises(ValueError):
+            inventory.sbom(t,rid,"a"*40)

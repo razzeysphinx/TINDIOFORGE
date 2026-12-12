@@ -206,6 +206,8 @@ def handler(service):
                 return vulnerabilities.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/lockfile":
                 return inventory.lockfile(self.token(),data["resource_id"],data["sha"],kind=data.get("kind","npm"))
+            if path.path=="/inventory/gomod":
+                return inventory.go_manifest(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/sbom":
                 return inventory.sbom(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/get":

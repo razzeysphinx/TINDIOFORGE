@@ -76,3 +76,5 @@ Industry starter increment adds 24 editorial page guides and author-only seconda
 388ac3d baseline fully green (Registry 48932191015, Docker 48932190836, Browser 48932190817). New restricted OBJ triangle geometry viewer implemented and integrated into project editor/export. General-purpose model import remains open. CI pending.
 
 OBJ 9da9a18 Registry/Docker passed; browser pending. Follow-up adds actual depth-tested rendering and bounded local file chooser, authenticated validation/project persistence regression. Browser verification pending.
+
+1dbfa55 OBJ WebGL upgrade Registry/Docker passed; actual browser pending. Added Go module declaration inventory, partial OSV scope, dashboard action, persisted manifest and live pinned Cobra fixture. CI pending.

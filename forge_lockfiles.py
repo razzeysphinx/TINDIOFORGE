@@ -24,6 +24,63 @@ def unique_keys(pairs):
         result[key]=value
     return result
 
+def parse_gomod(source):
+    """Conservative go.mod requirements inventory, never a resolved build list."""
+    if not isinstance(source,str) or len(source.encode("utf-8"))>65536:
+        raise ValueError("Go manifest exceeds limit")
+    requirements={}
+    unresolved=[]
+    block=None
+    module=None
+    modified=False
+    def module_path(value):
+        return (len(value)<=250 and bool(re.fullmatch(r"[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~-]+)+",value))
+                and "." in value.split("/")[0] and all(p not in (".","..") for p in value.split("/")))
+    for raw in source.splitlines():
+        # Supported subset excludes quoting, block comments and nonstandard directives.
+        line,_,comment=raw.partition("//")
+        parts=line.split()
+        if not parts:
+            continue
+        if block and parts==[")"]:
+            block=None
+            continue
+        if not block:
+            directive=parts.pop(0)
+            if parts==["("] and directive in {"require","replace","exclude","retract","godebug","tool","ignore"}:
+                block=directive
+                if directive not in {"require","retract","godebug"}:
+                    modified=True
+                continue
+        else:
+            directive=block
+        if directive=="module" and not block:
+            if module is not None or len(parts)!=1 or not module_path(parts[0]):
+                raise ValueError("Invalid Go module declaration")
+            module=parts[0]
+        elif directive=="require":
+            if len(parts)!=2 or not module_path(parts[0]) or len(requirements)>=2000:
+                raise ValueError("Invalid or oversized Go requirements")
+            name,version=parts
+            if name in requirements:
+                raise ValueError("Duplicate Go requirement")
+            requirements[name]=(version,comment.strip()=="indirect")
+        elif directive in {"replace","exclude","tool","ignore"}:
+            modified=True
+        elif directive not in {"go","toolchain","retract","godebug"}:
+            # Unknown resolution semantics must not produce exact advisory targets.
+            modified=True
+    if block or module is None:
+        raise ValueError("Incomplete Go manifest")
+    rows=[]
+    for name,(version,indirect) in sorted(requirements.items()):
+        exact=version.startswith("v") and valid_semver(version[1:]) and ("+" not in version or version.endswith("+incompatible"))
+        if modified or not exact:
+            unresolved.append(dict(name=name,declaration=version,reason="Replacement, exclusion or unsupported directive present" if modified else "Unsupported Go version"))
+        else:
+            rows.append(dict(ecosystem="Go",name=name,version=version,indirect=indirect))
+    return dict(status="read",module=module,packages=rows,unresolved=unresolved,sha256=hashlib.sha256(source.encode()).hexdigest(),scope="Declared minimum module versions only; no public-source verification, workspace resolution, dependency graph or build selection")
+
 def parse_npm(source):
     doc=json.loads(source,object_pairs_hook=unique_keys)
     if not isinstance(doc,dict) or type(doc.get("lockfileVersion")) is not int or doc.get("lockfileVersion") not in (2,3) or not isinstance(doc.get("packages"),dict):
