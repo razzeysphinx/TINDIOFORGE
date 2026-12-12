@@ -86,3 +86,5 @@ Framework booking 91ea3bc Registry/Docker passed, browser pending at observation
 91ea3bc Browser 48934867484 failed at provider locator; bfe9672 Browser 48935019860 failed at whole-group drag. Follow-up corrects explicit label and group handle, preserves actual native drag assertions. Unit and Docker had passed on both. CI pending.
 
 Daily schedule increment added after browser correction 43f1001. Accepted/fulfilled allocation overlaps and pending/legacy requested dates distinguished; operator authentication retained. New CI pending.
+
+8b61dbf browser failure confirmed to be native option assertion mismatch; group drag tests passed. Correction committed; full workflow rerun pending.
