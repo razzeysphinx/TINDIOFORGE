@@ -261,3 +261,5 @@ Framework enhancement: React/Vue/Next-client mount live booking review and servi
 Canvas drag/drop now uses the validated layout tree; only sibling nodes can reorder and group headings drag whole subtrees. Scoped drag state, target feedback and stale-node rejection, keyboard-equivalent sibling move controls and undo. Explicit indent/outdent remains the only drag-related reparenting mechanism. Chromium regression pending.
 
 CI fixes: explicit accessible provider name and own-property duration lookup; group drag heading is now a keyboard-focusable dedicated button, no text selection, and native browser regression keeps source/target visible to avoid viewport auto-scroll ambiguity. Reverification pending.
+
+Operator daily booking schedule: authenticated local GET page, bounded SQL pagination, accepted/fulfilled allocation snapshots including overnight overlaps, pending/legacy unknown-end entries and status filtering. No customer names or automatic acceptance; not real-time availability. Regression and export HTTP tests pending CI.

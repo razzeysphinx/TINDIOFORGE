@@ -64,6 +64,49 @@ def request_page(db,status="all",limit=50,offset=0):
         rows=[dict(id=i,name=n,item=item,industry=industry,details=json.loads(details),status=s,created_at=created) for i,n,item,industry,details,s,created in conn.execute(query,(*params,limit,offset))]
         return {"rows":rows,"counts":counts,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
 
+def request_day(db,day,status="all",limit=50,offset=0):
+    """Operator schedule: actual allocation snapshots, not recalculated durations."""
+    if not isinstance(day,str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}",day):
+        raise ValueError("Invalid schedule date")
+    date=dt.date.fromisoformat(day)
+    if not 1900<=date.year<=9998 or status not in {"all","pending","accepted","fulfilled"} or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+        raise ValueError("Invalid schedule filter")
+    start=day+"T00:00:00"
+    end=(date+dt.timedelta(days=1)).isoformat()+"T00:00:00"
+    # Legacy rows without an allocation retain their requested date/time and
+    # are explicitly marked as unknown-duration rather than guessing.
+    sql="""WITH raw AS (
+        SELECT id,item,status,CASE WHEN json_valid(details) THEN details ELSE '{}' END AS d,
+          CASE WHEN json_valid(allocation) THEN allocation ELSE '{}' END AS a
+        FROM requests WHERE status IN ('pending','accepted','fulfilled')
+    ), slots AS (
+        SELECT id,item,status,json_extract(d,'$.date') AS day,
+          json_extract(d,'$.time') AS requested_time,
+          coalesce(json_extract(a,'$.provider'),json_extract(d,'$.provider')) AS provider,
+          json_extract(a,'$.start') AS allocated_start,
+          json_extract(a,'$.end') AS allocated_end
+        FROM raw
+    ), matching AS (
+        SELECT *,CASE WHEN status!='pending' AND
+          typeof(allocated_start)='text' AND typeof(allocated_end)='text'
+          AND allocated_start<allocated_end THEN 1 ELSE 0 END AS recorded
+        FROM slots
+    )
+    """
+    where=""" WHERE ((recorded=1 AND allocated_start<? AND allocated_end>?)
+        OR (recorded=0 AND day=? AND typeof(requested_time)='text'))
+        AND (?='all' OR status=?)"""
+    params=(end,start,day,status,status)
+    with closing(sqlite3.connect(db)) as conn,conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn)
+        total=conn.execute(sql+"SELECT count(*) FROM matching"+where,params).fetchone()[0]
+        rows=conn.execute(sql+"""SELECT id,item,status,provider,
+            CASE WHEN recorded=1 THEN allocated_start ELSE day||'T'||requested_time END,
+            CASE WHEN recorded=1 THEN allocated_end ELSE NULL END,recorded
+            FROM matching"""+where+" ORDER BY 5,id LIMIT ? OFFSET ?",(*params,limit,offset))
+        return {"day":day,"status":status,"total":total,"rows":[dict(id=i,item=item,status=s,provider=p,start=a,end=b,recorded=bool(r)) for i,item,s,p,a,b,r in rows]}
+
 def set_status(db,id_,status,settings=None):
     if status not in {"accepted","declined","cancelled","fulfilled"}:
         raise ValueError("Invalid status")

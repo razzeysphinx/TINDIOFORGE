@@ -32,6 +32,8 @@ class OperatorTests(unittest.TestCase):
                 else:
                     self.fail("Operator server did not start")
                 self.assertNotIn("Request #1",login)
+                with client.open(base+"/schedule") as response:
+                    self.assertNotIn("Daily booking schedule",response.read().decode())
                 with self.assertRaises(HTTPError) as e:
                     post("/status",{"id":1,"status":"accepted","csrf":"fake"})
                 self.assertEqual(e.exception.code,403)
@@ -43,6 +45,15 @@ class OperatorTests(unittest.TestCase):
                 self.assertIn("Request #1",body)
                 self.assertIn("&lt;script&gt;",body)
                 self.assertNotIn("<script>",body)
+                self.assertIn('href="/schedule"',body)
+                with client.open(base+"/schedule") as response:
+                    schedule=response.read().decode()
+                self.assertIn("Daily booking schedule",schedule)
+                self.assertIn("0 matching schedule entries",schedule)
+                self.assertNotIn("Request #1",schedule)
+                with self.assertRaises(HTTPError) as e:
+                    client.open(base+"/schedule?day=bad")
+                self.assertEqual(e.exception.code,400)
                 with client.open(base+"/?status=accepted") as response:
                     self.assertNotIn("Request #1",response.read().decode())
                 with client.open(base+"/?status=pending") as response:

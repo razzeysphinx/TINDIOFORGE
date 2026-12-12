@@ -84,3 +84,5 @@ OBJ 9da9a18 Registry/Docker passed; browser pending. Follow-up adds actual depth
 Framework booking 91ea3bc Registry/Docker passed, browser pending at observation. Canvas hierarchy-safe map and group drag/drop added; new actual drag/undo/rejected cross-parent browser tests pending.
 
 91ea3bc Browser 48934867484 failed at provider locator; bfe9672 Browser 48935019860 failed at whole-group drag. Follow-up corrects explicit label and group handle, preserves actual native drag assertions. Unit and Docker had passed on both. CI pending.
+
+Daily schedule increment added after browser correction 43f1001. Accepted/fulfilled allocation overlaps and pending/legacy requested dates distinguished; operator authentication retained. New CI pending.

@@ -1,5 +1,6 @@
 """Separate local operator server for a generated website; no public customer admin routes."""
 import hashlib,hmac,secrets,time,json
+import datetime as dt
 import forge_commerce as commerce
 from collections import deque
 from html import escape
@@ -63,11 +64,37 @@ def handler(root,api,password):
             if not self.valid_host():
                 return self.reply(403)
             path=urlsplit(self.path)
-            if path.path not in ("/","/retention"):
+            if path.path not in ("/","/retention","/schedule"):
                 return self.reply(404)
             _,session=self.session()
             if not session:
                 return self.login_page()
+            if path.path=="/schedule":
+                try:
+                    args=parse_qs(path.query,max_num_fields=3,strict_parsing=True)
+                    if set(args)-{"day","status","page"} or any(len(v)!=1 for v in args.values()):
+                        raise ValueError()
+                    day=args.get("day",[dt.date.today().isoformat()])[0]
+                    state=args.get("status",["all"])[0]
+                    number=int(args.get("page",["1"])[0])
+                    if not 1<=number<=100000:
+                        raise ValueError()
+                    report=api.request_day(db,day,state,50,(number-1)*50)
+                except (ValueError,KeyError):
+                    return self.reply(400,page("Invalid schedule filter",'<a href="/">Return to inbox</a>'))
+                body='<p><a href="/">Return to inbox</a></p><p>Business server local dates and times. Accepted and fulfilled entries use recorded allocations when available. Pending requests are not confirmed; older entries without allocation have unknown duration. This is not an availability calendar.</p><form method="get" action="/schedule"><label>Schedule date <input name="day" type="date" required value="'+escape(day,quote=True)+'"></label><label>Schedule status <select name="status">'+"".join('<option'+(" selected" if s==state else "")+'>'+s+'</option>' for s in ("all","pending","accepted","fulfilled"))+'</select></label><button>View schedule</button></form><p>'+str(report["total"])+' matching schedule entries</p>'
+                for row in report["rows"]:
+                    body+='<article><h2>Request #'+str(row["id"])+' — '+escape(row["item"])+'</h2><p>'+escape(row["status"])+' · '+escape(str(row["start"]))+' — '+escape(str(row["end"]) if row["recorded"] else "End not recorded")+'</p>'
+                    if row["provider"]:
+                        body+='<p>Provider: '+escape(str(row["provider"]))+'</p>'
+                    body+='</article>'
+                body+='<nav aria-label="Schedule pages"><p>Page '+str(number)+'</p>'
+                prefix='/schedule?day='+day+'&amp;status='+state+'&amp;page='
+                if number>1:
+                    body+='<a href="'+prefix+str(number-1)+'">Previous schedule page</a> '
+                if report["total"]>number*50 and number<100000:
+                    body+='<a href="'+prefix+str(number+1)+'">Next schedule page</a>'
+                return self.reply(200,page("Daily booking schedule",body+'</nav>'))
             if path.path=="/retention":
                 try:
                     args=parse_qs(path.query,max_num_fields=1,strict_parsing=True)
@@ -107,7 +134,7 @@ def handler(root,api,password):
             counts=Counter(request_page["counts"])
             counts.update(cart_page["counts"])
             body+='<section><h2>Order and request overview</h2><p>Recorded requests, not revenue or confirmed payments.</p><ul>'+"".join('<li>'+state+': '+str(counts[state])+'</li>' for state in ("pending","accepted","declined","cancelled","fulfilled"))+'</ul><form method="get" action="/"><label>Filter request and cart status <select name="status">'+"".join('<option'+(" selected" if state==state_filter else "")+'>'+state+'</option>' for state in ("all","pending","accepted","declined","cancelled","fulfilled"))+'</select></label><button>Apply status filter</button></form></section>'
-            body+='<section><h2>Request inbox</h2><p>'+str(request_page["total"])+' matching requests</p>'
+            body+='<section><h2>Request inbox</h2><p><a href="/schedule">Daily booking schedule</a></p><p>'+str(request_page["total"])+' matching requests</p>'
             for r in request_page["rows"]:
                 item=escape(r["item"]);name=escape(r["name"]);state=r["status"]
                 body+='<article><h3>Request #'+str(r["id"])+' — '+item+'</h3><p>'+name+' · '+escape(state)+'</p><dl>'

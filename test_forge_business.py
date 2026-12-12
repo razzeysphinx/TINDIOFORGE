@@ -142,3 +142,35 @@ class BusinessTests(unittest.TestCase):
             for args in (("bad",50,0),("all",101,0),("all",True,0),("all",50,-1)):
                 with self.assertRaises(ValueError):
                     request_page(db,*args)
+
+    def test_daily_schedule_snapshot_overlap_and_pagination(self):
+        from export_request_server import request_day
+        from contextlib import closing
+        import sqlite3
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"requests.db"
+            day=dt.date.today()+dt.timedelta(days=2)
+            later=day+dt.timedelta(days=1)
+            settings=normalize("clinic",["Consultation"],{"slot_capacity":2,"slot_minutes":60,"providers":{"A":{"capacity":2,"services":["Consultation"]}}})
+            a=save_request(db,"Private name","Consultation","clinic",{"date":day.isoformat(),"time":"23:30","provider":"A"})
+            set_status(db,a,"accepted",settings)
+            b=save_request(db,"Pending name","Consultation","clinic",{"date":later.isoformat(),"time":"09:00","provider":"A"})
+            c=save_request(db,"Cancelled name","Consultation","clinic",{"date":later.isoformat(),"time":"10:00","provider":"A"})
+            set_status(db,c,"cancelled",settings)
+            legacy=save_request(db,"Legacy name","Consultation","clinic",{"date":later.isoformat(),"time":"12:00"})
+            with closing(sqlite3.connect(db)) as conn,conn:
+                conn.execute("UPDATE requests SET status='accepted' WHERE id=?",(legacy,))
+            report=request_day(db,later.isoformat())
+            self.assertEqual(report["total"],3)
+            self.assertEqual([row["id"] for row in report["rows"]],[a,b,legacy])
+            self.assertEqual(report["rows"][0]["end"],later.isoformat()+"T00:30:00")
+            self.assertTrue(report["rows"][0]["recorded"])
+            self.assertFalse(report["rows"][2]["recorded"])
+            self.assertIsNone(report["rows"][2]["end"])
+            self.assertNotIn("Private name",str(report))
+            self.assertEqual(request_day(db,later.isoformat(),"accepted",1,1)["rows"][0]["id"],legacy)
+            self.assertEqual(request_day(db,later.isoformat(),"pending")["total"],1)
+            self.assertEqual(request_day(db,day.isoformat())["total"],1)
+            for args in (("bad",),("9999-12-31",),(day.isoformat(),"cancelled"),(day.isoformat(),"all",101)):
+                with self.assertRaises(ValueError):
+                    request_day(db,*args)
