@@ -222,3 +222,6 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 - 5cb11d0: provider filter — Registry 48976407394 and Docker 48976407423 passed; Browser 48976407426 pending at observation.
 
 - 4ee95f1 reusable section placement: Registry 48976952184, Docker 48976952249, Browser 48976952232 passed.
+
+- 8532609 private contact search: Registry 48979465684, Docker 48979465605, Browser 48979465671 passed.
+- de07e76 expanded capacity: Registry 48979687469 and Docker 48979687482 passed; Browser 48979687489 job succeeded at observation.
