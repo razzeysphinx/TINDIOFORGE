@@ -1597,23 +1597,28 @@ function hoursDraft(){
  if(value===null)return null;
  const object=v=>v&&typeof v==="object"&&!Array.isArray(v);
  const time=v=>typeof v==="string"&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
- if(!object(value)||Object.keys(value).some(k=>!["weekly","exceptions","provider_weekly","step"].includes(k))||!object(value.weekly??{})||Object.entries(value.weekly??{}).some(([day,rows])=>!hoursDays.includes(day)||!Array.isArray(rows)||rows.length>8||rows.some(row=>!Array.isArray(row)||row.length!==2||!time(row[0])||!(time(row[1])||row[1]==="24:00")))||!Number.isInteger(value.step??15)||(value.step??15)<1||(value.step??15)>120)throw Error("Repair advanced hours JSON before visual editing.");
+ if(!object(value)||Object.keys(value).some(k=>!["weekly","exceptions","provider_weekly","step"].includes(k))||!object(value.weekly??{})||!object(value.exceptions??{})||!object(value.provider_weekly??{})||Object.entries(value.weekly??{}).some(([day,rows])=>!hoursDays.includes(day)||!Array.isArray(rows)||rows.length>8||rows.some(row=>!Array.isArray(row)||row.length!==2||!time(row[0])||!(time(row[1])||row[1]==="24:00")))||!Number.isInteger(value.step??15)||(value.step??15)<1||(value.step??15)>120)throw Error("Repair advanced hours JSON before visual editing.");
  return value;
 }
+function hoursTarget(){const exception=el("hours-scope").value==="exception",key=exception?el("hours-date").value:el("hours-day").value;return {exception,key,valid:!exception||(/^\d{4}-\d{2}-\d{2}$/.test(key)&&el("hours-date").checkValidity())};}
 function renderHoursEditor(resetGrid=true){
- const list=el("hours-windows"),day=el("hours-day").value;
+ const list=el("hours-windows"),{exception,key,valid}=hoursTarget();
  list.replaceChildren();let config;
  const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module;
  let active=["appointment","reservation"].includes(module)&&!hoursBusy;
  try{config=hoursDraft();}catch(err){active=false;el("hours-editor-status").textContent=err.message;}
  for(const id of ["hours-open","hours-close","hours-add","hours-step","hours-step-apply","hours-day"])el(id).disabled=!active;
  if(resetGrid)el("hours-step").value=config?.step??15;
- const rows=config?.weekly?.[day]??[];
- if(!rows.length){const li=document.createElement("li");li.textContent="No authored windows";list.append(li);}
- el("hours-add").disabled=!active||rows.length>=8;
+ el("hours-scope").disabled=!active;el("hours-date-label").hidden=!exception;el("hours-weekday-label").hidden=exception;el("hours-date").disabled=!active;el("hours-closed").hidden=el("hours-inherit").hidden=!exception;
+ const schedule=exception?config?.exceptions:config?.weekly,exists=!!schedule&&Object.hasOwn(schedule,key),rows=exists?schedule[key]:[];
+ const editable=Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==="string"));
+ el("hours-closed").disabled=!active||!valid||!editable;el("hours-inherit").disabled=!active||!valid||!exists||!editable;
+ el("hours-add").disabled=!active||!valid||!editable||rows.length>=8;
+ if(!editable){el("hours-editor-status").textContent="Repair advanced exception JSON before editing.";return;}
+ if(!rows.length){const li=document.createElement("li");li.textContent=exception?(valid?(exists?"Closed on this date":"Uses weekly schedule"):"Choose an exception date"):"No authored windows";list.append(li);}
  for(const [index,row] of rows.entries()){
   const li=document.createElement("li"),button=document.createElement("button");li.textContent=row.join(" – ")+" ";button.type="button";button.textContent="Remove";button.setAttribute("aria-label","Remove operating window "+row.join(" to "));button.disabled=!active;
-  button.addEventListener("click",()=>{const next=structuredClone(config);next.weekly[day]=rows.filter((_,i)=>i!==index);commitHours(next);});li.append(button);list.append(li);
+  button.addEventListener("click",()=>{const next=structuredClone(config);next[exception?"exceptions":"weekly"][key]=rows.filter((_,i)=>i!==index);commitHours(next);});li.append(button);list.append(li);
  }
 }
 async function commitHours(config){
@@ -1633,14 +1638,15 @@ async function commitHours(config){
  }catch(err){if(unchanged())el("hours-editor-status").textContent="Operating hours not changed. Check times, overlaps and business settings. ("+err.message+")";}
  finally{hoursBusy=false;renderHoursEditor();}
 }
-function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};return next;}
-el("hours-day").addEventListener("change",()=>{renderHoursEditor(false);});
+function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};next.exceptions=next.exceptions??{};return next;}
+for(const id of ["hours-day","hours-scope","hours-date"])el(id).addEventListener("change",()=>{renderHoursEditor(false);});
+for(const [id,closed] of [["hours-closed",true],["hours-inherit",false]])el(id).addEventListener("click",()=>{try{const target=hoursTarget();if(!target.exception||!target.valid)return;const next=hoursCandidate();if(closed)next.exceptions[target.key]=[];else delete next.exceptions[target.key];commitHours(next);}catch(err){el("hours-editor-status").textContent=err.message;}});
 el("hours-add").addEventListener("click",()=>{
  try{
-  const next=hoursCandidate(),day=el("hours-day").value,rows=next.weekly[day]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();
+  const next=hoursCandidate(),target=hoursTarget(),schedule=target.exception?next.exceptions:next.weekly,rows=schedule[target.key]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();
   const time=v=>/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
-  if(!time(open)||!(time(close)||close==="24:00")||open>=close||rows.length>=8)throw Error("Enter a same-day opening and closing time.");
-  next.weekly[day]=[...rows,[open,close]];commitHours(next);
+  if(!target.valid||!Array.isArray(rows)||!time(open)||!(time(close)||close==="24:00")||open>=close||rows.length>=8)throw Error("Enter a same-day opening and closing time.");
+  schedule[target.key]=[...rows,[open,close]];commitHours(next);
  }catch(err){el("hours-editor-status").textContent=err.message;}
 });
 el("hours-step-apply").addEventListener("click",()=>{
@@ -1649,7 +1655,7 @@ el("hours-step-apply").addEventListener("click",()=>{
 });
 for(const event of ["input","change"])el("hours-editor").addEventListener(event,e=>e.stopPropagation());
 el("hours-config").addEventListener("input",()=>{el("hours-editor-status").textContent="";renderHoursEditor();});
-el("logout").addEventListener("click",()=>{el("hours-open").value="";el("hours-close").value="";el("hours-editor-status").textContent="";});
+el("logout").addEventListener("click",()=>{el("hours-scope").value="weekly";el("hours-date").value="";el("hours-open").value="";el("hours-close").value="";el("hours-editor-status").textContent="";renderHoursEditor();});
 renderHoursEditor();
 
 let durationBusy=false;

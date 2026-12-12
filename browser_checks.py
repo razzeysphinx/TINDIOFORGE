@@ -280,6 +280,21 @@ def main():
                     page.get_by_role("button",name="Remove operating window 09:00 to 12:00",exact=True).click()
                     expect(page.locator("#hours-windows")).to_have_text("No authored windows")
                     assert json.loads(hours.input_value())["weekly"]["mon"]==[]
+                    page.get_by_label("Schedule scope",exact=True).select_option("exception")
+                    page.locator("#hours-date").fill("2030-01-02")
+                    expect(page.locator("#hours-windows")).to_have_text("Uses weekly schedule")
+                    page.get_by_role("button",name="Close exception date",exact=True).click()
+                    expect(page.locator("#hours-windows")).to_have_text("Closed on this date")
+                    assert json.loads(hours.input_value())["exceptions"]["2030-01-02"]==[]
+                    page.locator("#hours-open").fill("10:00")
+                    page.locator("#hours-close").fill("14:00")
+                    page.get_by_role("button",name="Add operating window",exact=True).click()
+                    expect(page.locator("#hours-windows")).to_contain_text("10:00")
+                    assert json.loads(hours.input_value())["exceptions"]["2030-01-02"]==[["10:00","14:00"]]
+                    page.get_by_role("button",name="Restore weekly schedule for date",exact=True).click()
+                    expect(page.locator("#hours-windows")).to_have_text("Uses weekly schedule")
+                    assert json.loads(hours.input_value())["exceptions"]=={"2030-01-01":[]}
+                    page.get_by_label("Schedule scope",exact=True).select_option("weekly")
                     hours.fill("")
                     duration_item=page.get_by_label("Duration catalog item",exact=True)
                     duration_name=duration_item.locator("option").nth(1).get_attribute("value")

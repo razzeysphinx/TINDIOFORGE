@@ -240,3 +240,5 @@ F05: visual weekly operating-hours editor uses existing business profile metadat
 Confirmed edf3708 all green: Registry 48990869666, Docker 48990869712, Browser 48990869658. Hours commit d9319fb passed Registry 48991063640 and Docker 48991063697 but browser 48991063741 failed before exercising hours because a local json import occurred after its new use. Moved import to module scope; retain uncommitted grid input when changing the weekday selector. New CI pending.
 
 F05 visual service duration authoring selects actual catalog items, validates booking capacity and complete business constraints on the server, supports update/removal and preserves malformed text for manual repair. Browser coverage exercises create, edit and removal. No new runtime dependencies or live bookings altered. CI pending.
+
+F05 visual date exceptions: explicit closed dates, same-day replacement windows and restoring inherited weekly schedule, authoritative server validation with existing unrelated dates and provider schedules preserved. Browser regression exercises close/open/inherit distinction. No live bookings altered. CI pending.
