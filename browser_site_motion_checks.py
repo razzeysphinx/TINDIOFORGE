@@ -57,7 +57,7 @@ def main():
                     expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","webgl")
                 initial=canvas.evaluate("c=>c.toDataURL()")
                 if mode=="obj-mesh-viewer":
-                    expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","canvas2d-mesh")
+                    expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","webgl-mesh")
                     expect(page.get_by_text("Fixture tetrahedron",exact=True)).to_be_visible()
                     page.get_by_label("Viewer zoom").press("End")
                     assert canvas.evaluate("c=>c.toDataURL()")!=initial
@@ -89,6 +89,16 @@ def main():
                         assert fallback_canvas.evaluate("c=>c.toDataURL()")!=original
                     fallback.get_by_role("button",name="Play effect once").click()
                     expect(fallback.get_by_label("Effect progress")).to_have_value("100")
+                    fallback.close()
+                if mode=="obj-mesh-viewer":
+                    fallback=browser.new_page(reduced_motion="reduce")
+                    fallback.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl'?null:original.call(this,kind,...args)};""")
+                    fallback.goto(base)
+                    expect(fallback.locator(".forge-site-motion")).to_have_attribute("data-renderer","canvas2d-mesh")
+                    expect(fallback.get_by_text("Fixture tetrahedron",exact=True)).to_be_visible()
+                    before=fallback.locator("canvas").evaluate("c=>c.toDataURL()")
+                    fallback.get_by_label("Effect progress").press("End")
+                    assert fallback.locator("canvas").evaluate("c=>c.toDataURL()")!=before
                     fallback.close()
             finally:
                 server.terminate()

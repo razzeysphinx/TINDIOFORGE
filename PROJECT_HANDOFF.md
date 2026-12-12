@@ -74,3 +74,5 @@ Focused selected-block inspector added across home/page with effective responsiv
 Industry starter increment adds 24 editorial page guides and author-only secondary page creation; does not invent business facts or claim production-ready full blueprints. Named styles b051238 Registry/Docker and Chromium builder passed. Inspector d9a27ff Registry/Docker passed, browser pending. New CI pending.
 
 388ac3d baseline fully green (Registry 48932191015, Docker 48932190836, Browser 48932190817). New restricted OBJ triangle geometry viewer implemented and integrated into project editor/export. General-purpose model import remains open. CI pending.
+
+OBJ 9da9a18 Registry/Docker passed; browser pending. Follow-up adds actual depth-tested rendering and bounded local file chooser, authenticated validation/project persistence regression. Browser verification pending.

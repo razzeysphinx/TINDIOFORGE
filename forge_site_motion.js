@@ -253,6 +253,73 @@ function drawMesh(ctx,mesh,w,h,progress,intensity,zoom){
   ctx.fillStyle="rgb("+Math.round(92*shade)+","+Math.round(202*shade)+","+Math.round(178*shade)+")";ctx.fill();ctx.strokeStyle="#c9f0e6";ctx.lineWidth=1;ctx.stroke();
  }
 }
+// Fixed shader for validated local triangle geometry. Unlike the Canvas painter
+// fallback, the GPU depth buffer resolves overlapping triangles per pixel.
+function meshRenderer(mesh,w,h){
+ const surface=offscreen(w,h),gl=surface.getContext("webgl",{alpha:false,depth:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl)return null;
+ let program,buffer;const shaders=[];
+ try{
+  function compile(type,code){
+   const s=gl.createShader(type);if(!s)throw Error("Shader unavailable");
+   shaders.push(s);gl.shaderSource(s,code);gl.compileShader(s);
+   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error("Mesh shader failed");
+   return s;
+  }
+  const vs=compile(gl.VERTEX_SHADER,`attribute vec3 a_position;
+attribute vec3 a_normal;
+uniform float u_yaw;
+uniform float u_tilt;
+uniform float u_aspect;
+uniform float u_zoom;
+varying float v_shade;
+vec3 rotate(vec3 p){
+ float c=cos(u_yaw),s=sin(u_yaw),d=cos(u_tilt),e=sin(u_tilt);
+ p=vec3(p.x*c+p.z*s,p.y,p.z*c-p.x*s);
+ return vec3(p.x,p.y*d-p.z*e,p.y*e+p.z*d);
+}
+void main(){
+ vec3 p=rotate(a_position),n=rotate(a_normal);
+ gl_Position=vec4(p.x*1.8*u_aspect*u_zoom,p.y*1.8*u_zoom,p.z*0.65,4.0+p.z);
+ v_shade=0.4+0.6*abs(n.z);
+}`);
+  const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;
+varying float v_shade;
+void main(){gl_FragColor=vec4(vec3(0.361,0.792,0.698)*v_shade,1.0);}`);
+  program=gl.createProgram();if(!program)throw Error("Program unavailable");
+  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Mesh link failed");
+  gl.useProgram(program);
+  const vertices=[];
+  for(const face of mesh.faces){
+   const [a,b,c]=face.map(i=>mesh.vertices[i]),u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
+   const cross=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],length=Math.hypot(...cross);
+   if(length<1e-10)throw Error("Invalid mesh triangle");
+   const normal=cross.map(n=>n/length);
+   for(const i of face)vertices.push(...mesh.vertices[i],...normal);
+  }
+  buffer=gl.createBuffer();if(!buffer)throw Error("Mesh buffer unavailable");
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  for(const [name,offset] of [["a_position",0],["a_normal",12]]){
+   const location=gl.getAttribLocation(program,name);if(location<0)throw Error("Attribute unavailable");
+   gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,3,gl.FLOAT,false,24,offset);
+  }
+  gl.uniform1f(gl.getUniformLocation(program,"u_aspect"),h/w);
+  const yaw=gl.getUniformLocation(program,"u_yaw"),tilt=gl.getUniformLocation(program,"u_tilt"),zoom=gl.getUniformLocation(program,"u_zoom");
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+  if(gl.getError()!==gl.NO_ERROR)throw Error("Mesh setup failed");
+  return (ctx,t,k,magnification)=>{
+   if(gl.isContextLost())return false;
+   gl.viewport(0,0,w,h);gl.clearColor(16/255,28/255,33/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform1f(yaw,.25+t*5.8);gl.uniform1f(tilt,.15+k*.65);gl.uniform1f(zoom,magnification);
+   gl.drawArrays(gl.TRIANGLES,0,mesh.faces.length*3);
+   if(gl.getError()!==gl.NO_ERROR)return false;
+   ctx.drawImage(surface,0,0,w,h);return true;
+  };
+ }catch(error){
+  if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);return null;
+ }finally{for(const shader of shaders)gl.deleteShader(shader);}
+}
 async function mount(root){
  const el=id=>root.querySelector('[data-motion-control="'+id+'"]');
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
@@ -266,7 +333,10 @@ function source(i){return images[i%images.length];}
 function pixels(i,w,h){const key=i+":"+w+":"+h;if(sampleCache.has(key))return sampleCache.get(key);const c=offscreen(w,h),g=c.getContext("2d",{willReadFrequently:true});cover(g,source(i),0,0,w,h);const a=g.getImageData(0,0,w,h).data;sampleCache.set(key,a);return a;}
 function color(a,i){return "rgb("+a[i]+","+a[i+1]+","+a[i+2]+")";}
 function draw(){
- if(mesh){drawMesh(ctx,mesh,W,H,progress,Number(el("intensity").value)/100,Number(el("zoom").value)/100);root.dataset.renderer="canvas2d-mesh";el("effect-description").textContent="Perspective triangle mesh. Rotate with progress; adjust tilt and zoom.";return;}
+ if(mesh){const tilt=Number(el("intensity").value)/100,zoom=Number(el("zoom").value)/100;
+  if(shader&&shader(ctx,progress,tilt,zoom))root.dataset.renderer="webgl-mesh";
+  else{drawMesh(ctx,mesh,W,H,progress,tilt,zoom);root.dataset.renderer="canvas2d-mesh";}
+  el("effect-description").textContent="Perspective triangle mesh. Rotate with progress; adjust tilt and zoom.";return;}
  if(!images.length)return;
  const c=settings(),t=progress,k=c.intensity;ctx.fillStyle="#101c21";ctx.fillRect(0,0,W,H);
  el("effect-description").textContent=descriptions[c.effect]||"";
@@ -329,6 +399,7 @@ function draw(){
  function setProgress(v){progress=clamp(v,0,1);el("progress").value=Math.round(progress*100);draw();}
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
  for(const id of ["progress","intensity","panel","reduced"])el(id)?.addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
+ if(mesh){try{shader=meshRenderer(mesh,W,H);}catch(error){shader=null;}}
  if(mesh)el("zoom").addEventListener("input",()=>{stop();draw();});
  if(root.dataset.effect==="product-carousel-3d"){
   const select=el("panel");

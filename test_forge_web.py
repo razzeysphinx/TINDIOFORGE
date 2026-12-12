@@ -49,8 +49,22 @@ class WebTests(unittest.TestCase):
         request("/resources",{"name":"owner/repo","category":"ui","sha":"a"*40,"license":"MIT"},token)
         self.assertEqual(len(request("/resources",token=token)),1)
         brief={"name":"Cafe","industry":"restaurant","description":"Local","items":["Coffee"]}
+        from test_forge_site_motion import OBJ_FIXTURE
+        model=dict(mode="obj-mesh-viewer",title="Imported geometry",asset_ids=[],intensity=60,progress=50,duration=1200,obj=OBJ_FIXTURE,description="Actual mesh",authorized=True)
+        with self.assertRaises(HTTPError) as error:
+            request("/motion/validate-model",model)
+        self.assertEqual(error.exception.code,403)
+        self.assertEqual(request("/motion/validate-model",model,token),{"ok":True})
+        with self.assertRaises(HTTPError) as error:
+            request("/motion/validate-model",dict(model,obj="mtllib remote.mtl"),token)
+        self.assertEqual(error.exception.code,400)
+        model_saved=request("/projects/save",{"brief":dict(brief,canvas_motion=model)},token)
+        loaded=next(row["brief"] for row in request("/projects",token=token) if row["id"]==model_saved["id"])
+        self.assertEqual(loaded["canvas_motion"],model)
+        self.assertIn("Actual mesh",request("/preview",loaded,token)["html"])
+        self.assertNotIn('<script src="forge-site-motion.js"',request("/preview",loaded,token)["html"])
         saved=request("/projects/save",{"brief":brief},token)
-        self.assertEqual(request("/projects",token=token)[0]["id"],saved["id"])
+        self.assertIn(saved["id"],[row["id"] for row in request("/projects",token=token)])
         self.assertIn("Coffee",request("/preview",brief,token)["html"])
         self.assertIn("index.html",[row["path"] for row in request("/source/list",brief,token)])
         self.assertIn("Coffee",request("/source/read",{"brief":brief,"path":"index.html"},token)["content"])
