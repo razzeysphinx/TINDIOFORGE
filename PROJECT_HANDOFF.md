@@ -252,3 +252,5 @@ F05 visual initial catalog stock authoring sets all catalog quantities atomicall
 Confirmed 9ef8339 all green: Registry 48993030324, Docker 48993030275, Browser 48993030286. F05 direct first/last sibling ordering for blocks and whole groups in home and secondary-page layer panels; preserves nesting, uses existing unified undo/redo, disables boundary actions and keeps accessible focus. Browser regression exercises nested and page group ordering and undo. CI pending.
 
 F05 searchable home/page layer trees filter labels without changing layout, preserve ancestor context, announce match counts and keep all-sibling ordering semantics. Queries are cleared on project/page load. Browser regression exercises no-match and matching layer visibility. CI pending.
+
+Confirmed f656528 fully green: Registry 48993736632, Docker 48993736561, Browser 48993736639. F05 component-only layer group removal deletes descendants atomically with index remapping and empty-group pruning; excludes groups containing default sections or page body; existing unified undo restores layout and authored content. Browser regression verifies duplicate-group removal and restoration. CI pending.

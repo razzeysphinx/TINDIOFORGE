@@ -855,6 +855,13 @@ def main():
                     assert json.loads(page.locator("#page-canvas-config").input_value())==grouped
                     page.get_by_role("button",name="Redo page layout").click()
                     assert json.loads(page.locator("#page-canvas-config").input_value())==duplicated
+                    page_layers.get_by_role("button",name="Remove components in Group 1 · Team services",exact=True).last.click()
+                    expect(page.locator("#message")).to_have_text("Component group removed; undo restores content and layout")
+                    expect(page.locator("#page-component-list li")).to_have_count(2)
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==grouped
+                    page.get_by_role("button",name="Undo page layout").click()
+                    expect(page.locator("#page-component-list li")).to_have_count(4)
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==duplicated
                     page.get_by_role("button",name="Undo page layout").click()
                     page.get_by_role("button",name="Remove page component 1",exact=True).click()
                     remaining=json.loads(page.locator("#page-canvas-config").input_value())

@@ -941,6 +941,17 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
                         apply(flattenLayoutTree(tree));message("Component group duplicated");
                     });
                     row.append(duplicate);
+                    const remove=document.createElement("button");remove.type="button";remove.textContent="Remove group and components";remove.setAttribute("aria-label","Remove components in "+name);remove.dataset.layerAction=id+":remove";
+                    remove.addEventListener("click",()=>{
+                        if(!remove.isConnected||blocks!==(page?pageVisualBlocks:projectComponents))return;
+                        const indices=keys.map(k=>Number(k.slice(10))).sort((a,b)=>b-a);
+                        if(indices.some(index=>!blocks[index]))return;
+                        snapshot();let next=flattenLayoutTree(tree);
+                        for(const index of indices){next=removeComponentFromLayout(next,index);blocks.splice(index,1);}
+                        inspectorSelection[page?"page":"home"]=null;
+                        if(page){pageVisualEpoch++;clearPageComponent();}else{componentEditIndex=-1;renderProjectComponents();}
+                        apply(next);message("Component group removed; undo restores content and layout");
+                    });row.append(remove);
                 }
             }
             li.append(row);if(node.children)li.append(renderNodes(node.children,depth+1,{node,siblings:nodes}));list.append(li);
