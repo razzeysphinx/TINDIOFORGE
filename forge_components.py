@@ -62,6 +62,18 @@ COMPONENTS={
  "rental-conditions":("Rental conditions","Publish actual rental terms and restrictions","details"),
  "funding-disclosure":("Funding disclosure","Describe verified funding sources and use","dl"),
  "maintenance-log":("Maintenance log","Publish actual maintenance dates and work completed","table"),
+ "service-facts":("Service facts","Summarize verified service facts in compact tiles","fact-tiles"),
+ "facility-facts":("Facility facts","Describe actual facility features and capacities","fact-tiles"),
+ "care-plan-overview":("Care plan overview","Describe general service stages, not personalized medical advice","timeline"),
+ "delivery-stages":("Delivery stages","Describe actual fulfillment steps and timing","timeline"),
+ "appointment-options":("Appointment options","Explain real appointment types, not live availability","split-list"),
+ "participation-guide":("Participation guide","Explain actual participation requirements","checklist"),
+ "quality-criteria":("Quality criteria","List documented quality requirements without unsupported guarantees","fact-tiles"),
+ "learning-path":("Learning path","Describe real course progression","steps"),
+ "project-brief":("Project brief","Explain actual objectives and constraints","split-list"),
+ "service-notes":("Service notes","Display verified operational details","note-stack"),
+ "visitor-guidelines":("Visitor guidelines","Display actual site rules and visitor information","note-stack"),
+ "privacy-notice-summary":("Privacy notice summary","Summarize the business's actual data-handling practices; not a compliance guarantee","details"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -101,6 +113,10 @@ def render(block):
         body='<ul class="forge-checklist">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
     elif kind=="callout":
         body='<div class="forge-callout">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="fact-tiles":
+        body='<dl class="forge-fact-tiles">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
+    elif kind=="note-stack":
+        body='<ul class="forge-note-stack">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
     elif kind=="definition-cards":
         body='<dl class="forge-definition-cards">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
     elif kind=="timeline":
@@ -118,6 +134,7 @@ CSS=".forge-component h3{margin:0 0 .5rem}.forge-component dl{margin:0}.forge-co
 CSS+=".forge-hero-points,.forge-comparison-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--forge-spacing,1rem)}.forge-hero-points>div{border-top:3px solid var(--forge-accent,#555);padding:1rem 0}.forge-comparison-cards article{border:1px solid #bbb;border-radius:var(--forge-radius,8px);padding:var(--forge-spacing,1rem);min-width:0}.forge-numbered-guide{counter-reset:guide;list-style:none;padding:0!important}.forge-numbered-guide li{counter-increment:guide;display:grid;grid-template-columns:2.5rem minmax(0,1fr);column-gap:1rem}.forge-numbered-guide li:before{content:counter(guide);grid-row:span 2;font-weight:700;font-size:1.25rem}.forge-numbered-guide li p{margin:0}.forge-story>div{max-width:65ch;border-inline-start:3px solid var(--forge-accent,#555);padding-inline-start:1rem;margin-block:1rem}.forge-announcement{border:2px solid var(--forge-accent,#555);padding:1rem;border-radius:var(--forge-radius,8px)}"
 CSS+=".forge-component .forge-checklist{display:block;list-style:disc;padding-inline-start:1.6rem}.forge-component .forge-checklist li{display:list-item;border:0;margin-block:1rem;padding:0;overflow-wrap:anywhere}.forge-checklist li::marker{color:var(--forge-accent,#555)}.forge-callout>div{border-inline-start:4px solid var(--forge-accent,#555);padding:var(--forge-spacing,1rem);margin-block:.75rem;overflow-wrap:anywhere}"
 CSS+=".forge-component .forge-definition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-definition-cards>div{min-width:0;border:1px solid #bbb;padding:1rem;border-radius:var(--forge-radius,8px)}.forge-component .forge-timeline{display:block;padding-inline-start:1.6rem}.forge-component .forge-timeline>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;margin-block:.75rem;padding:.5rem 1rem}.forge-component .forge-timeline>li p{margin-block:.4rem}.forge-component .forge-split-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem}.forge-component .forge-split-list dd{margin:0}@media(max-width:640px){.forge-component .forge-split-list>div{grid-template-columns:minmax(0,1fr);gap:.35rem}}"
+CSS+=".forge-component .forge-fact-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-fact-tiles>div{min-width:0;border-block-start:3px solid var(--forge-accent,#555);border-bottom:0;padding:1rem .5rem}.forge-fact-tiles dt{font-size:.9rem}.forge-fact-tiles dd{font-weight:600;font-size:1.1rem}.forge-component .forge-note-stack{display:block;padding:0;list-style:none}.forge-component .forge-note-stack>li{border:0;border-block-end:1px solid #bbb;border-radius:0;padding:1rem 0}.forge-note-stack p{margin-block:.35rem}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]

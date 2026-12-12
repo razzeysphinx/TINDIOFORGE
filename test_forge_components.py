@@ -11,7 +11,7 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        self.assertEqual(len(blocks),60)
+        self.assertEqual(len(blocks),72)
         for start in range(0,len(blocks),4):
             result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
             self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
@@ -31,7 +31,7 @@ class ComponentTests(unittest.TestCase):
 
     def test_expanded_templates(self):
         from forge_templates import catalog
-        self.assertEqual(len(catalog()),28)
+        self.assertEqual(len(catalog()),34)
         for row in catalog():
             result=generate("Business","retail","",["Product"],layout=row["id"])
             self.assertIn("Product",result["index.html"])
@@ -116,3 +116,10 @@ class ComponentTests(unittest.TestCase):
             self.assertIn(marker,html)
             self.assertIn("&lt;script&gt;",html)
             self.assertNotIn("<script>",html)
+
+    def test_facts_and_note_patterns(self):
+        for component,marker in (("service-facts",'<dl class="forge-fact-tiles">'),("service-notes",'<ul class="forge-note-stack">')):
+            result=preview(dict(component=component,title="Actual information",rows=[dict(label="<unsafe>",value="Real detail")]))
+            self.assertIn(marker,result["html"])
+            self.assertIn("&lt;unsafe&gt;",result["html"])
+            self.assertNotIn("<unsafe>",result["html"])
