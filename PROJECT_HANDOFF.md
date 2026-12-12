@@ -262,3 +262,5 @@ Confirmed 57d2a8b fully green: Registry 48994785573, Docker 48994785545, Browser
 F05 saved section search indexes private preset name and component titles/patterns; preserves visible selection, clears stale previews when filtered out and resets search on successful save/logout. Browser regression covers no-match and re-selection. CI pending.
 
 Reusable library correction: e71ee63 Registry 48996126877 and Docker 48996126832 passed; Browser 48996126865 failed locating the exact viewport accessible label after successfully rendering the saved component. Added explicit accessible names for saved component viewport and saved library selectors. New CI pending.
+
+F05 saved style library search filters names and authored style properties without changing the clipboard or project. Selection and removal confirmation clear when hidden. Browser regression covers no-match, re-selection and subsequent paste. CI pending.

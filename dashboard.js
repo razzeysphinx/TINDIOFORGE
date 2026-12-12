@@ -2113,6 +2113,7 @@ el("section-preset-remove").addEventListener("click",async()=>{const row=chosenS
 el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-project-theme").checked=false;el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-preset-search").value="";el("section-preset-search-status").textContent="";el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;el("section-insertion-position").value="append";refreshSectionSelection(true);sectionControls();});
 
 
+function renderStylePresetOptions(selected=el("style-presets").value){const q=el("style-preset-search").value.trim().toLowerCase(),rows=stylePresets.filter(row=>[row.name,...Object.entries(row.style).flat().map(String)].some(v=>v.toLowerCase().includes(q)));const select=el("style-presets");select.replaceChildren(new Option("Choose saved style",""),...rows.map(row=>new Option(row.name,String(row.id))));select.value=rows.some(row=>String(row.id)===String(selected))?String(selected):"";el("style-preset-search-status").textContent=q?rows.length+" matching saved styles":"";}
 function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}
 function stylePresetControls(){
  const row=selectedStylePreset();
@@ -2124,8 +2125,7 @@ function stylePresetControls(){
 }
 async function loadStylePresets(selected=null){
  const session=token,rows=await api("/styles/presets");if(!token||session!==token)return;
- stylePresets=rows;el("style-presets").replaceChildren(new Option("Choose saved style",""),...rows.map(row=>new Option(row.name,String(row.id))));
- if(selected!==null)el("style-presets").value=String(selected);
+ stylePresets=rows;if(selected!==null)el("style-preset-search").value="";renderStylePresetOptions(selected??"");
  el("style-preset-confirm").checked=false;stylePresetControls();
 }
 async function saveStylePreset(update){
@@ -2135,10 +2135,11 @@ async function saveStylePreset(update){
  if(update){data.preset_id=row.id;data.revision=row.revision;}
  const result=await api("/styles/presets/save",data);if(!token||session!==token)return;await loadStylePresets(result.id);message("Block style saved");}catch(err){if(session===token)message(err.message);}
 }
+el("style-preset-search").addEventListener("input",()=>{const prior=selectedStylePreset();renderStylePresetOptions();if(prior!==selectedStylePreset()){el("style-preset-name").value=selectedStylePreset()?.name||"";el("style-preset-confirm").checked=false;}stylePresetControls();});
 el("style-presets").addEventListener("change",()=>{el("style-preset-name").value=selectedStylePreset()?.name||"";el("style-preset-confirm").checked=false;stylePresetControls();});
 el("style-preset-confirm").addEventListener("change",stylePresetControls);
 el("style-preset-save").addEventListener("click",()=>saveStylePreset(false));
 el("style-preset-update").addEventListener("click",()=>saveStylePreset(true));
 el("style-preset-load").addEventListener("click",()=>{const row=selectedStylePreset();if(row){blockStyleClipboard=structuredClone(row.style);updateStyleClipboard();message("Saved style loaded to clipboard");}});
 el("style-preset-remove").addEventListener("click",async()=>{const row=selectedStylePreset(),session=token;if(!row||!el("style-preset-confirm").checked)return;try{await api("/styles/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadStylePresets();el("style-preset-name").value="";message("Saved style removed; existing blocks preserved");}catch(err){if(session===token)message(err.message);}});
-el("logout").addEventListener("click",()=>{stylePresets=[];el("style-presets").replaceChildren(new Option("Choose saved style",""));el("style-preset-name").value="";el("style-preset-confirm").checked=false;stylePresetControls();});
+el("logout").addEventListener("click",()=>{stylePresets=[];el("style-preset-search").value="";el("style-preset-search-status").textContent="";el("style-presets").replaceChildren(new Option("Choose saved style",""));el("style-preset-name").value="";el("style-preset-confirm").checked=false;stylePresetControls();});
