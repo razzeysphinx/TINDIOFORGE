@@ -773,6 +773,55 @@ for(const id of ["application-rates","application-addon-items","application-addo
 el("generator").elements.namedItem("items").addEventListener("input",renderApplicationEligibility);
 renderApplicationEligibility();
 function applicationTiers(){return el("application-tiers").value.split("\n").filter(line=>line.trim()).map(line=>{const last=line.lastIndexOf("|"),prior=last<0?-1:line.lastIndexOf("|",last-1);return {item:prior<0?line.trim():line.slice(0,prior).trim(),minimum_quantity:prior<0?null:applicationMinor(line.slice(prior+1,last)),price_minor:prior<0?null:applicationMinor(line.slice(last+1))};});}
+function applicationTierRowsEditable(rows){
+ const keys=new Set();
+ return rows.length<=60&&rows.every(row=>{const key=JSON.stringify([row.item,row.minimum_quantity]);if(!row.item||row.minimum_quantity===null||row.minimum_quantity<2||row.minimum_quantity>100||row.price_minor===null||row.price_minor>100000000||keys.has(key))return false;keys.add(key);return true;});
+}
+function applicationTierNames(){
+ const rates=applicationRates(),catalog=applicationCatalog();
+ return applicationRatesEditable(rates)?rates.filter(row=>catalog.includes(row.item)).map(row=>row.item):[];
+}
+function renderApplicationTiers(reset=false,loadPrice=false){
+ const rows=applicationTiers(),names=applicationTierNames(),select=el("application-tier-item"),minimum=el("application-tier-min"),price=el("application-tier-price"),active=el("application-enabled").checked,valid=applicationTierRowsEditable(rows),max=applicationMinor(el("application-max").value);
+ const selected=reset?"":select.value,options=[["","Choose priced item"],...names.map(item=>[item,item])];
+ if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ select.value=names.includes(selected)?selected:"";
+ if(reset){minimum.value="2";price.value="";}
+ if(loadPrice){const row=rows.find(t=>t.item===select.value&&t.minimum_quantity===applicationMinor(minimum.value));price.value=row?.price_minor??"";}
+ const editable=active&&valid&&names.includes(select.value)&&max!==null&&max>=2&&max<=100;
+ select.disabled=!active||!names.length;minimum.disabled=!editable;price.disabled=!editable;el("application-tier-apply").disabled=!editable;
+ const list=el("application-tier-list");list.replaceChildren();
+ el("application-tier-status").textContent=!valid?"Correct malformed or duplicate tiers in the text editor.":rows.length+" of 60 tiers configured; maximum five per item.";
+ rows.forEach((row,i)=>{
+  const li=document.createElement("li"),description=document.createElement("span"),edit=document.createElement("button"),remove=document.createElement("button");
+  const current=names.includes(row.item)&&max!==null&&row.minimum_quantity<=max;
+  description.textContent=row.item+" · "+row.minimum_quantity+"+ units · "+row.price_minor+" minor units"+(current?"":" · outside current pricing settings");
+  edit.type=remove.type="button";edit.textContent="Edit tier";remove.textContent="Remove tier";
+  edit.setAttribute("aria-label","Edit tier "+row.item+" "+row.minimum_quantity);remove.setAttribute("aria-label","Remove tier "+row.item+" "+row.minimum_quantity);
+  edit.disabled=!active||!valid||!current;remove.disabled=!active||!valid;
+  edit.addEventListener("click",()=>{select.value=row.item;minimum.value=String(row.minimum_quantity);renderApplicationTiers(false,true);price.focus();});
+  remove.addEventListener("click",()=>{const latest=applicationTiers();if(!applicationTierRowsEditable(latest)||JSON.stringify(latest[i])!==JSON.stringify(row))return;latest.splice(i,1);writeApplicationTiers(latest);message("Quantity tier removed from draft");});
+  li.append(description,document.createTextNode(" "),edit,document.createTextNode(" "),remove);list.append(li);
+ });
+}
+function writeApplicationTiers(rows){
+ el("application-tiers").value=rows.map(row=>row.item+" | "+row.minimum_quantity+" | "+row.price_minor).join("\n");
+ el("application-tiers").dispatchEvent(new Event("input",{bubbles:true}));
+}
+el("application-tier-apply").addEventListener("click",()=>{
+ const rows=applicationTiers(),item=el("application-tier-item").value,minimum=applicationMinor(el("application-tier-min").value),price=applicationMinor(el("application-tier-price").value),max=applicationMinor(el("application-max").value);
+ if(!el("application-enabled").checked||!applicationTierRowsEditable(rows)||!applicationTierNames().includes(item)||minimum===null||minimum<2||max===null||max>100||minimum>max||price===null||price>100000000){message("Choose a priced item, valid quantity threshold and unit price");return;}
+ const index=rows.findIndex(row=>row.item===item&&row.minimum_quantity===minimum);
+ if(index<0&&(rows.length>=60||rows.filter(row=>row.item===item).length>=5)){message("Quantity tier limit reached");return;}
+ const row={item,minimum_quantity:minimum,price_minor:price};if(index<0)rows.push(row);else rows[index]=row;
+ writeApplicationTiers(rows);message("Quantity tier applied to draft");
+});
+for(const event of ["input","change"])el("application-tier-editor").addEventListener(event,e=>e.stopPropagation());
+el("application-tier-item").addEventListener("change",()=>renderApplicationTiers(false,true));
+el("application-tier-min").addEventListener("change",()=>{const row=applicationTiers().find(t=>t.item===el("application-tier-item").value&&t.minimum_quantity===applicationMinor(el("application-tier-min").value));if(row)el("application-tier-price").value=row.price_minor;});
+for(const id of ["application-tiers","application-rates","application-max","application-enabled"]){el(id).addEventListener("input",()=>renderApplicationTiers());el(id).addEventListener("change",()=>renderApplicationTiers());}
+el("generator").elements.namedItem("items").addEventListener("input",()=>renderApplicationTiers());
+renderApplicationTiers(true);
 function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=applicationMinor;const rates=applicationRates();const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,tiers:applicationTiers(),addon:label||price?{label,price_minor:minor(price),billing:el("application-addon-billing").value,minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
 let applicationTestGeneration=0;
 function clearApplicationTest(reset=false){
@@ -802,7 +851,7 @@ el("application-test-run").addEventListener("click",async()=>{
   }
  }catch(err){if(current())output.textContent="Test rejected. Check rates, quantity and add-on eligibility ("+err.message+").";}
 });
-function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();}
+function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();renderApplicationTiers(true);}
 el("application-check").addEventListener("click",async()=>{const session=token,project=currentProject,config=applicationBrief(),items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),snapshot=JSON.stringify({application:config,items});const unchanged=()=>token===session&&currentProject===project&&snapshot===JSON.stringify({application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean)});try{if(!config)throw Error("Enable estimate application first");await api("/application/validate",{application:config,items});if(unchanged())message("Estimate application settings validated");}catch(err){if(unchanged())message(err.message);}});
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
 
