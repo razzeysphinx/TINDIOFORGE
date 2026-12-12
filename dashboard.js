@@ -394,6 +394,52 @@ function renderInlineContent(scope,key){
 function inspectBlock(scope,key){
  inspectorSelection[scope]=key;renderBlockInspector(scope);
 }
+// All alignment values use the existing validated 12-column fields.
+// Batch targets are explicit siblings of the primary selection, never descendants.
+function renderAlignment(scope,key){
+ const panel=el(scope+"-alignment"),page=scope==="page",plan=page?pageVisualLayout:canvasState,labels=page?pageLabels():canvasKeys();
+ const board=el(page?"page-layout-board":"canvas-board"),viewport=el(page?"page-layout-viewport":"canvas-breakpoint").value;
+ const column=viewport==="mobile"?"mobile_column":viewport==="tablet"?"tablet_column":"column";
+ const width=viewport==="mobile"?"mobile":viewport==="tablet"?"tablet":"span";
+ panel.replaceChildren();panel.hidden=true;
+ if(!key||key==="section:request")return;
+ let siblings=[];
+ function search(nodes){if(nodes.some(n=>n.block?.key===key)){siblings=nodes.filter(n=>n.block&&n.block.key!=="section:request").map(n=>n.block.key);return true;}return nodes.some(n=>n.children&&search(n.children));}
+ search(layoutTree(plan));
+ const primary=plan.find(b=>b.key===key);
+ if(!primary||!siblings.length)return;
+ panel.hidden=false;
+ const heading=document.createElement("h4");heading.textContent="Align and size blocks";panel.append(heading);
+ const note=document.createElement("p");note.textContent="Current viewport: "+viewport+". Select additional sibling blocks to apply one undoable change. Request forms and nested group boundaries are protected.";panel.append(note);
+ const checks=[];
+ for(const id of siblings.filter(k=>k!==key)){
+  const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label",scope+" include "+labels.get(id));
+  check.addEventListener("change",e=>e.stopPropagation());label.append(check,document.createTextNode(" Also align "+labels.get(id)));panel.append(label);checks.push({id,check});
+ }
+ const names={3:"quarter",4:"third",6:"half",12:"full"};
+ for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"]]){
+  const button=document.createElement("button");button.type="button";button.textContent=label;
+  button.addEventListener("click",()=>{
+   if(inspectorSelection[scope]!==key||!panel.isConnected)return;
+   const chosen=new Set([key,...checks.filter(x=>x.check.checked).map(x=>x.id)]);
+   const targets=plan.filter(b=>chosen.has(b.key));
+   if(action==="match"&&targets.length<2){message("Select at least one additional sibling to match width");return;}
+   const next=targets.map(b=>{
+    const copy={...b},w=layoutWidth(b,column);
+    if(action==="match"){copy[width]=names[layoutWidth(primary,column)];normalizeColumns(copy);}
+    else if(action==="auto")delete copy[column];
+    else copy[column]=String(action==="start"?1:action==="end"?13-w:1+Math.floor((12-w)/2));
+    return copy;
+   });
+   if(next.every((b,i)=>JSON.stringify(b)===JSON.stringify(targets[i])))return;
+   (page?pageVisualSnapshot:rememberCanvas)();
+   for(let i=0;i<targets.length;i++){const b=targets[i];if(action==="auto"||!Object.hasOwn(next[i],column))delete b[column];else b[column]=next[i][column];if(action==="match")b[width]=next[i][width];}
+   (page?refreshPageVisual:queuePreview)();
+   message("Block alignment applied to "+targets.length+" block(s)");
+  });
+  panel.append(button);
+ }
+}
 function renderBlockInspector(scope){
  const page=scope==="page",prefix=page?"page":"home",panel=el(prefix+"-block-inspector"),summary=el(prefix+"-inspector-summary"),edit=el(prefix+"-inspector-edit");
  const enabled=el(page?"page-layout-enabled":"canvas-enabled").checked,plan=page?pageVisualLayout:canvasState,labels=page?pageLabels():canvasKeys(),key=inspectorSelection[scope];
@@ -401,7 +447,7 @@ function renderBlockInspector(scope){
  panel.hidden=!enabled;summary.replaceChildren();edit.disabled=true;
  const board=el(page?"page-layout-board":"canvas-board");
  for(const card of board.querySelectorAll(".canvas-map-card"))card.classList.toggle("inspected-block",!!b&&card.dataset.blockKey===key);
- if(!b){inspectorSelection[scope]=null;summary.textContent="Select a block on the layout map or in the layers panel.";renderInlineContent(scope,null);return;}
+ if(!b){inspectorSelection[scope]=null;summary.textContent="Select a block on the layout map or in the layers panel.";renderInlineContent(scope,null);renderAlignment(scope,null);return;}
  const viewport=el(page?"page-layout-viewport":"canvas-breakpoint").value,column=viewport==="mobile"?"mobile_column":viewport==="tablet"?"tablet_column":"column",p=viewport==="desktop"?"":viewport+"_";
  const pad=p&&b[p+"padding"]&&b[p+"padding"]!=="auto"?b[p+"padding"]:b.padding||"none";
  const height=p&&b[p+"height"]&&b[p+"height"]!=="inherit"?b[p+"height"]:b.min_height||"auto";
@@ -412,7 +458,7 @@ function renderBlockInspector(scope){
  const rows=[["Block type",meta?meta.name:key.split(":")[0]],["Viewport",viewport],["Grid width",layoutWidth(b,column)+" of 12 columns"],["Column start",b[column]||"auto"],["Group depth",String(depth)],["Padding",pad],["Minimum height",height],["Surface",b.surface||"plain"],["Text alignment",b.align||"start"],["Leading space",b[p+"offset"]||"none"]];
  if(component)rows.push(["Content rows",String(component.rows.length)],["Rendering pattern",meta?.pattern||component.component]);
  const dl=document.createElement("dl");dl.className="forge-inspector-values";
- for(const [label,value] of rows){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}summary.append(dl);edit.disabled=!component;renderInlineContent(scope,component?key:null);
+ for(const [label,value] of rows){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}summary.append(dl);edit.disabled=!component;renderInlineContent(scope,component?key:null);renderAlignment(scope,key);
 }
 function componentCatalogRow(id){return libraryRows.component.find(row=>row.id===id);}
 for(const scope of ["home","page"]){

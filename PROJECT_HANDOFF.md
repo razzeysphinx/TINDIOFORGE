@@ -96,3 +96,5 @@ Daily schedule increment added after browser correction 43f1001. Accepted/fulfil
 87ab582 fully green (Registry 48936474782, Docker 48936474734, Browser 48936474779). 06982e1 Registry/Docker passed (127 tests), Browser 48936699658 failed expecting detailed rights error but server correctly returned generic 400. Follow-up adds client prevalidation and stale-file clearing plus server rights regression. New CI pending.
 
 95990c2 Registry 48936896807 and Docker 48936896806 passed; actual motion and dashboard browser checks passed, cross-engine pending at observation. Inline selected content editor added with server validation; new CI pending.
+
+95990c2 fully green across Registry/Docker/Browser. Inline content dff12a7 CI pending. Added explicit sibling batch alignment/width matching at current breakpoint, no cross-group changes; CI pending.

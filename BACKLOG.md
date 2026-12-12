@@ -273,3 +273,5 @@ Model appearance controls: four fixed diffuse colors, three view-space light dir
 Model dashboard prevalidation: clear previous source and rights on new file attempts, give explicit missing rights/description error locally; server continues generic 400 and independently rejects unauthorized/undescribed models. Browser regression rerun pending.
 
 Inline selected component content editor: individually labeled title/row fields, server normalization, explicit apply/discard, no delimiter parsing and stale session/object guards. Home and secondary-page drafts; layout unchanged. Existing sandbox retained; no unrestricted in-frame DOM editing. Browser regression pending.
+
+Selected-block alignment panel: per-viewport start/center/end/auto and explicit sibling width matching, protected request forms and group boundaries, one undo snapshot per batch. Browser tests for home batch matching and page alignment pending.
