@@ -170,32 +170,71 @@ export function ForgePage({slug}){
  return React.createElement("div",{"data-forge-next-root":slug},...data.pages[slug+".html"].nodes.map(node),React.createElement("span",{"data-forge-next-end":slug,key:"forge-end"}));
 }
 '''
+CLIENT_HELPERS=r'''import project from './public-project.json';
+export function chooseField(item){
+ const select=document.querySelector('form[action="/request"] select[name="item"]');
+ if(select&&Array.from(select.options).some(o=>o.value===item))return select;
+ const cart=document.querySelector('form[action="/cart"]');
+ if(!cart||!project.commerce)return null;
+ for(const v of project.commerce.variants){
+  if(v.item===item){
+   const field=cart.elements.namedItem('qty-'+v.sku);
+   if(field&&!field.disabled)return field;
+  }
+ }
+ return null;
+}
+export function chooseItem(item){
+ const field=chooseField(item);
+ if(!field)return false;
+ if(field.tagName==='SELECT'){field.value=item;field.dispatchEvent(new Event('change',{bubbles:true}));}
+ field.focus();
+ field.scrollIntoView({block:'nearest'});
+ return true;
+}
+export function cartSummary(form){
+ let total=0,quantity=0;
+ const lines=[];
+ for(const v of project.commerce.variants){
+  const field=form.elements.namedItem('qty-'+v.sku);
+  const raw=field?field.value:'';
+  const qty=/^[0-9]{1,3}$/.test(raw)?Number(raw):0;
+  if(qty>0&&qty<=100){
+   const subtotal=qty*v.price_minor;
+   total+=subtotal;quantity+=qty;
+   lines.push({sku:v.sku,label:v.item+' — '+v.label,quantity:qty,subtotal});
+  }
+ }
+ return {total,quantity,lines};
+}
+export function clearCart(form){
+ for(const v of project.commerce.variants){
+  const field=form.elements.namedItem('qty-'+v.sku);
+  if(field&&!field.disabled)field.value='0';
+ }
+ form.dispatchEvent(new Event('input',{bubbles:true}));
+}
+export function money(amount){return project.commerce.currency+' '+Math.floor(amount/100)+'.'+String(amount%100).padStart(2,'0');}
+'''
 REACT_CLIENT=r'''import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import project from './public-project.json';
+import {chooseField,chooseItem,cartSummary,clearCart,money} from './client-helpers.js';
 
 function CatalogSearch(){
  const [query,setQuery]=useState('');
  const filtered=project.items.filter(item=>item.toLowerCase().includes(query.trim().toLowerCase()));
- return <section aria-label="Interactive catalog search"><h2>Find a catalog item</h2><label>Search catalog <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label><p role="status">{filtered.length} matching items</p><ul>{filtered.map((item,i)=><li key={i}>{item}</li>)}</ul></section>;
+ return <section aria-label="Interactive catalog search"><h2>Find a catalog item</h2><label>Search catalog <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" onClick={()=>setQuery('')} disabled={!query}>Clear catalog search</button><p role="status">{filtered.length} matching items</p><ul>{filtered.map((item,i)=><li key={i}>{item}{chooseField(item)&&<button type="button" onClick={()=>chooseItem(item)}>Choose {item}</button>}</li>)}</ul></section>;
 }
 function CartEstimate({form}){
- const [total,setTotal]=useState(0);
+ const [summary,setSummary]=useState({total:0,quantity:0,lines:[]});
  useEffect(()=>{
-  function update(){
-   let amount=0;
-   for(const v of project.commerce.variants){
-    const field=form.elements.namedItem('qty-'+v.sku);
-    const qty=field?Number(field.value):0;
-    if(Number.isInteger(qty)&&qty>=0&&qty<=100)amount+=qty*v.price_minor;
-   }
-   setTotal(amount);
-  }
+  function update(){setSummary(cartSummary(form));}
   const reset=()=>queueMicrotask(update);
   form.addEventListener('input',update);form.addEventListener('change',update);form.addEventListener('reset',reset);update();
   return ()=>{form.removeEventListener('input',update);form.removeEventListener('change',update);form.removeEventListener('reset',reset);};
  },[form]);
- return <section aria-label="Interactive cart estimate"><h2>Estimated items total</h2><p role="status">{project.commerce.currency} {Math.floor(total/100)}.{String(total%100).padStart(2,'0')}</p><p>Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.</p></section>;
+ return <section aria-label="Interactive cart estimate"><h2>Estimated items total</h2><p role="status">{money(summary.total)}</p><p>{summary.quantity} items selected</p>{summary.lines.length>0&&<ul>{summary.lines.map(line=><li key={line.sku}>{line.label} × {line.quantity}: {money(line.subtotal)}</li>)}</ul>}<button type="button" disabled={!summary.quantity} onClick={()=>clearCart(form)}>Clear cart quantities</button><p>Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.</p></section>;
 }
 const main=document.querySelector('main');
 if(main&&project.items.length){
@@ -214,6 +253,7 @@ if(cart&&project.commerce){
 '''
 VUE_CLIENT=r'''import {createApp,h,ref,computed,onMounted,onUnmounted} from 'vue';
 import project from './public-project.json';
+import {chooseField,chooseItem,cartSummary,clearCart,money} from './client-helpers.js';
 const CatalogSearch={
  setup(){
   const query=ref('');
@@ -221,30 +261,26 @@ const CatalogSearch={
   return ()=>h('section',{'aria-label':'Interactive catalog search'},[
    h('h2','Find a catalog item'),
    h('label',['Search catalog ',h('input',{type:'search',value:query.value,onInput:e=>query.value=e.target.value})]),
+   h('button',{type:'button',disabled:!query.value,onClick:()=>query.value=''},'Clear catalog search'),
    h('p',{role:'status'},filtered.value.length+' matching items'),
-   h('ul',filtered.value.map((item,i)=>h('li',{key:i},item)))
+   h('ul',filtered.value.map((item,i)=>h('li',{key:i},[item,chooseField(item)?h('button',{type:'button',onClick:()=>chooseItem(item)},'Choose '+item):null])))
   ]);
  }
 };
 const CartEstimate={
  props:['form'],
  setup(props){
-  const total=ref(0);
-  function update(){
-   let amount=0;
-   for(const v of project.commerce.variants){
-    const field=props.form.elements.namedItem('qty-'+v.sku);
-    const qty=field?Number(field.value):0;
-    if(Number.isInteger(qty)&&qty>=0&&qty<=100)amount+=qty*v.price_minor;
-   }
-   total.value=amount;
-  }
+  const summary=ref({total:0,quantity:0,lines:[]});
+  function update(){summary.value=cartSummary(props.form);}
   const reset=()=>queueMicrotask(update);
   onMounted(()=>{for(const event of ['input','change'])props.form.addEventListener(event,update);props.form.addEventListener('reset',reset);update();});
   onUnmounted(()=>{for(const event of ['input','change'])props.form.removeEventListener(event,update);props.form.removeEventListener('reset',reset);});
   return ()=>h('section',{'aria-label':'Interactive cart estimate'},[
    h('h2','Estimated items total'),
-   h('p',{role:'status'},project.commerce.currency+' '+Math.floor(total.value/100)+'.'+String(total.value%100).padStart(2,'0')),
+   h('p',{role:'status'},money(summary.value.total)),
+   h('p',summary.value.quantity+' items selected'),
+   summary.value.lines.length?h('ul',summary.value.lines.map(line=>h('li',{key:line.sku},line.label+' × '+line.quantity+': '+money(line.subtotal)))):null,
+   h('button',{type:'button',disabled:!summary.value.quantity,onClick:()=>clearCart(props.form)},'Clear cart quantities'),
    h('p','Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.')
   ]);
  }
@@ -279,9 +315,10 @@ def adapt(files,target):
     if target in {"react-client","vue-client"}:
         project=json.loads(files["project.json"])
         commerce=project.get("commerce")
-        public_commerce={"currency":commerce["currency"],"variants":[{k:v[k] for k in ("sku","price_minor")} for v in commerce["variants"]]} if commerce else None
+        public_commerce={"currency":commerce["currency"],"variants":[{k:v[k] for k in ("sku","item","label","price_minor")} for v in commerce["variants"]]} if commerce and "request" in project["sections"] else None
         original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce},ensure_ascii=False)
         original["framework/client.jsx" if target=="react-client" else "framework/client.js"]=REACT_CLIENT if target=="react-client" else VUE_CLIENT
+        original["framework/client-helpers.js"]=CLIENT_HELPERS
         original["framework/LICENSE-esbuild.txt"]=Path(__file__).with_name("framework_esbuild_LICENSE.txt").read_text(encoding="utf-8")
     if target=="next":
         original["framework/LICENSE-react.txt"]=Path(__file__).with_name("framework_react_LICENSE.txt").read_text(encoding="utf-8")

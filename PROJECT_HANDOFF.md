@@ -36,3 +36,5 @@ New reusable multi-block section library with account isolation, optimistic revi
 Section snapshot f0da751 Registry 48926136133 passed 108 tests, Docker 48926136148 passed; Chromium builder step passed, full browser 48926136173 pending. Added global light palette, heading font and line-height controls with preserved defaults, contrast tests and browser coverage. New CI pending. Freeform arbitrary positioning, framework editing and advanced motion remain deferred.
 
 Baseline 118b904 Registry 48926336785 passed 109 tests, Docker 48926336827 passed, browser 48926336786 last observed running. New catalog increment: 60 original configurable components and 28 layouts, three additional semantic rendering patterns. CI pending.
+
+Additional increment: shared React/Vue client helper, actionable catalog selection, itemized cart totals, quantity clearing, data minimization for hidden requests. No new dependencies; original native forms and server validation remain authoritative. CI pending. Next adapter still static; full framework editing remains open.

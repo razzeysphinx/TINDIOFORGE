@@ -213,3 +213,5 @@ Reusable sections: private revisioned snapshots of two to five authored componen
 Global design palette presets (four light schemes), separate heading typography and line height added to design token validation, saved presets, project source and dashboard. Text/link contrast tested for token pairs; browser axe checks exercise the new palettes, cross-engine export checks exercise flow offsets. Not a full manual accessibility assessment. CI pending.
 
 Original UI expansion: 60 configurable components (three new semantic renderers: definition cards, timeline, split definition list) and 28 layouts. All additions use authored facts and validated text, not imported code. CI pending.
+
+React/Vue interactive exports: shared local client helpers connect catalog choices to native request/variant controls, add itemized quantity estimates and explicit cart clearing without clearing customer details. Public commerce enhancement data omitted if request section disabled; stock remains excluded. Native forms remain authoritative. Browser build checks and data minimization tests added. CI pending.

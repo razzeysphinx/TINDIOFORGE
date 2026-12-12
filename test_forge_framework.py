@@ -22,7 +22,11 @@ class FrameworkTests(unittest.TestCase):
         for target in ("react-client","vue-client"):
             result=adapt(files,target)
             public=json.loads(result["framework/public-project.json"])
-            self.assertEqual(public["commerce"]["variants"],[{"sku":"red","price_minor":49900}])
+            self.assertEqual(public["commerce"]["variants"],[{"sku":"red","item":"Coffee","label":"Red","price_minor":49900}])
             self.assertEqual(public["items"],["Coffee"])
+            self.assertNotIn("stock",public["commerce"]["variants"][0])
+            hidden=adapt(generate("Cafe","retail","",["Coffee"],commerce=config,sections=["catalog"]),target)
+            self.assertIsNone(json.loads(hidden["framework/public-project.json"])["commerce"])
+            self.assertIn("framework/client-helpers.js",result)
             blank=adapt(generate("Cafe","retail","",["Coffee"],sections=[]),target)
             self.assertEqual(json.loads(blank["framework/public-project.json"])["items"],[])
