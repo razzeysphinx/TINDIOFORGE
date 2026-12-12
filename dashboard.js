@@ -1145,7 +1145,7 @@ function clearApplicationTest(reset=false){
  applicationTestGeneration++;
  el("application-test-result").textContent="";
  el("application-boundary-result").replaceChildren();el("application-scenario-result").replaceChildren();
- if(reset){loadedScenarioSuite=null;el("application-suite-name").value="";suiteControls();el("application-scenarios").value="";el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
+ if(reset){loadedScenarioSuite=null;el("application-suite-name").value="";suiteControls();el("application-scenarios").value="";resetCaseEditor();renderScenarioCases();el("application-test-item").value="";el("application-test-quantity").value="1";el("application-test-addon").checked=false;el("application-test-extra").value="";}
 }
 for(const event of ["input","change"]){
  el("generator").addEventListener(event,()=>clearApplicationTest());
@@ -1192,6 +1192,7 @@ el("application-scenario-run").addEventListener("click",async()=>{
  output.replaceChildren();
  try{
   const {application,items}=applicationTestPayload(),raw=el("application-scenarios").value,payload={application,items,cases:JSON.parse(raw)};
+  if(loadedScenarioSuite&&loadedScenarioSuite.currency!==application?.currency)throw Error("Match the loaded suite currency before running tests");
   const snapshot=JSON.stringify(payload);
   const result=await api("/application/scenarios",payload);
   const latest=applicationTestPayload();
@@ -1233,7 +1234,7 @@ async function suiteAction(action){
    const saved=await api("/application/suites/read",{suite_id:row.id});
    if(session!==token||project!==currentProject||raw!==el("application-scenarios").value||currency!==el("application-currency").value||row!==selectedScenarioSuite())return;
    if(saved.currency!==currency)throw Error("Match the saved suite currency before loading");
-   el("application-scenarios").value=JSON.stringify(saved.cases,null,2);el("application-suite-name").value=saved.name;
+   el("application-scenarios").value=JSON.stringify(saved.cases,null,2);resetCaseEditor();renderScenarioCases();el("application-suite-name").value=saved.name;
    loadedScenarioSuite=saved;clearApplicationTest();status.textContent="Private test suite loaded.";
   }else if(action==="remove"){
    if(!row||!el("application-suite-confirm").checked)throw Error("Confirm suite removal");
@@ -1250,7 +1251,8 @@ async function suiteAction(action){
    }
    const saved=await api("/application/suites/save",payload);
    if(session!==token)return;
-   loadedScenarioSuite={...saved,currency};await refreshScenarioSuites(saved.id);status.textContent="Private test suite saved.";
+   if(project===currentProject&&raw===el("application-scenarios").value&&currency===el("application-currency").value)loadedScenarioSuite={...saved,currency};
+   await refreshScenarioSuites(saved.id);if(session===token)status.textContent="Private test suite saved.";
   }
  }catch(err){if(session===token)status.textContent=err.message;}
  finally{suiteBusy=false;suiteControls();}
@@ -1262,6 +1264,59 @@ el("application-suite-confirm").addEventListener("change",suiteControls);
 for(const event of ["input","change"])el("application-suite-controls").addEventListener(event,e=>e.stopPropagation());
 el("logout").addEventListener("click",()=>{suiteEpoch++;scenarioSuites=[];loadedScenarioSuite=null;el("application-suite-select").replaceChildren(new Option("Choose a suite",""));el("application-suite-name").value="";el("application-suite-status").textContent="";el("application-suite-confirm").checked=false;suiteControls();});
 suiteControls();
+let scenarioCaseIndex=-1,scenarioCaseSource="";
+function readScenarioCases(){
+ const raw=el("application-scenarios").value.trim(),cases=raw?JSON.parse(raw):[];
+ if(!Array.isArray(cases)||cases.length>30||cases.some(c=>!c||typeof c.name!=="string"||!c.values||typeof c.values!=="object"||Array.isArray(c.values)||!(c.expected_total_minor===null||Number.isSafeInteger(c.expected_total_minor))))throw Error("Correct the advanced case JSON first");
+ return cases;
+}
+function resetCaseEditor(){
+ scenarioCaseIndex=-1;scenarioCaseSource="";
+ for(const id of ["name","item","extra","total"])el("scenario-case-"+id).value="";
+ el("scenario-case-quantity").value="1";el("scenario-case-addon").checked=false;el("scenario-case-reject").checked=false;el("scenario-case-total").disabled=false;
+ el("scenario-case-apply").textContent="Add test case";el("scenario-case-status").textContent="";
+}
+function renderScenarioCases(){
+ const list=el("scenario-case-list"),apply=el("scenario-case-apply");list.replaceChildren();
+ try{
+  const cases=readScenarioCases();apply.disabled=scenarioCaseIndex<0&&cases.length>=30;
+  cases.forEach((c,i)=>{
+   const li=document.createElement("li");li.textContent=c.name+" · "+(c.expected_total_minor===null?"expect rejection":c.expected_total_minor+" minor units")+" ";
+   const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Edit";remove.textContent="Remove";
+   edit.setAttribute("aria-label","Edit test case "+(i+1));remove.setAttribute("aria-label","Remove test case "+(i+1));
+   edit.addEventListener("click",()=>{
+    const v=c.values,keys=Object.keys(v),supported=keys.every(k=>k==="item"||k==="quantity"||k==="addon"||/^addon-[a-z][a-z0-9-]{0,31}$/.test(k))&&keys.every(k=>typeof v[k]==="string"&&(!k.startsWith("addon")||v[k]==="yes"));
+    if(!supported||!Object.hasOwn(v,"item")||!Object.hasOwn(v,"quantity")){el("scenario-case-status").textContent="Use advanced JSON to preserve this rejection test.";return;}
+    scenarioCaseIndex=i;scenarioCaseSource=el("application-scenarios").value;el("scenario-case-name").value=c.name;el("scenario-case-item").value=v.item;el("scenario-case-quantity").value=v.quantity;el("scenario-case-addon").checked=v.addon==="yes";el("scenario-case-extra").value=keys.filter(k=>k.startsWith("addon-")).map(k=>k.slice(6)).join("\n");el("scenario-case-reject").checked=c.expected_total_minor===null;el("scenario-case-total").value=c.expected_total_minor??"";el("scenario-case-total").disabled=c.expected_total_minor===null;apply.textContent="Update test case";apply.disabled=false;
+   });
+   remove.addEventListener("click",()=>{cases.splice(i,1);writeScenarioCases(cases);});
+   li.append(edit,remove);list.append(li);
+  });
+ }catch(err){apply.disabled=true;el("scenario-case-status").textContent=err.message;}
+}
+function writeScenarioCases(cases){el("application-scenarios").value=JSON.stringify(cases,null,2);resetCaseEditor();clearApplicationTest();renderScenarioCases();}
+el("scenario-case-apply").addEventListener("click",()=>{
+ try{
+  const cases=readScenarioCases(),name=el("scenario-case-name").value.trim(),values={item:el("scenario-case-item").value,quantity:el("scenario-case-quantity").value};
+  if(!name)throw Error("Enter a case name");
+  if(scenarioCaseIndex>=0&&scenarioCaseSource!==el("application-scenarios").value)throw Error("Cases changed; select the case again");
+  if(cases.some((c,i)=>i!==scenarioCaseIndex&&c.name.trim()===name))throw Error("Choose a unique case name");
+  if(el("scenario-case-addon").checked)values.addon="yes";
+  const extras=el("scenario-case-extra").value.split("\n").map(x=>x.trim()).filter(Boolean);
+  if(extras.length>3||new Set(extras).size!==extras.length||extras.some(id=>!/^[a-z][a-z0-9-]{0,31}$/.test(id)))throw Error("Enter up to three unique valid add-on IDs");
+  for(const id of extras)values["addon-"+id]="yes";
+  const raw=el("scenario-case-total").value,total=el("scenario-case-reject").checked?null:Number(raw);
+  if(total!==null&&(!raw||!Number.isSafeInteger(total)||total<0||total>50000000000))throw Error("Enter an expected total in minor units");
+  const item={name,values,expected_total_minor:total};
+  if(scenarioCaseIndex>=0)cases[scenarioCaseIndex]=item;else{if(cases.length>=30)throw Error("Maximum 30 cases");cases.push(item);}
+  writeScenarioCases(cases);
+ }catch(err){el("scenario-case-status").textContent=err.message;}
+});
+el("scenario-case-reset").addEventListener("click",()=>{resetCaseEditor();renderScenarioCases();});
+el("scenario-case-reject").addEventListener("change",()=>{el("scenario-case-total").disabled=el("scenario-case-reject").checked;});
+el("application-scenarios").addEventListener("input",()=>{resetCaseEditor();renderScenarioCases();});
+for(const event of ["input","change"])el("application-case-editor").addEventListener(event,e=>e.stopPropagation());
+renderScenarioCases();
 const applicationHistoryFields=["application-enabled","application-title","application-currency","application-max","application-rates","application-tiers","application-addon-label","application-addon-price","application-addon-billing","application-addon-min","application-addon-items","application-extra-addons"];
 let applicationUndo=[],applicationRedo=[],applicationLast=null,applicationHistoryEpoch=0;
 function applicationDraftSnapshot(){
