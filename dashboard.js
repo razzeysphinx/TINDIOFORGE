@@ -1515,11 +1515,15 @@ function resetCartEditor(){
 }
 function renderCartEditor(){
  const list=el("cart-variants"),select=el("cart-item"),selected=select.value,items=applicationCatalog();
- select.replaceChildren(new Option("Choose catalog item",""),...items.map(i=>new Option(i,i)));select.value=items.includes(selected)?selected:"";
+ const options=[["","Choose catalog item"],...items.map(i=>[i,i])];
+ if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
+ select.value=items.includes(selected)?selected:"";
  list.replaceChildren();let config;
- try{config=cartDraft();}catch(err){el("cart-editor-status").textContent=err.message;for(const id of ["cart-variant-apply","cart-currency-apply","cart-validate"])el(id).disabled=true;return;}
+ try{config=cartDraft();}catch(err){el("cart-editor-status").textContent=err.message;for(const id of ["cart-variant-apply","cart-currency-apply","cart-validate","cart-item","cart-sku","cart-label","cart-price","cart-stock","cart-currency","cart-variant-clear"])el(id).disabled=true;return;}
  if(config)el("cart-currency").value=config.currency;
  const active=businessContext().industry==="retail"&&!el("stock-config").value.trim()&&!cartEditorBusy;
+ for(const id of ["cart-item","cart-label","cart-price","cart-stock","cart-currency","cart-variant-clear"])el(id).disabled=!active;
+ el("cart-sku").disabled=!active||cartEditSKU!==null;
  el("cart-variant-apply").disabled=!active||(!cartEditSKU&&config?.variants.length>=20);
  el("cart-currency-apply").disabled=!active||!config;
  el("cart-validate").disabled=cartEditorBusy;
