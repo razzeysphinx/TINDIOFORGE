@@ -42,6 +42,22 @@ class ApplicationTests(unittest.TestCase):
             public=json.loads(adapt(generate("Cafe","restaurant","",["Coffee","Tea"],application=configured),target)["framework/public-project.json"])
             self.assertEqual(public["application"],checked)
 
+    def test_per_unit_addon_billing(self):
+        legacy=normalize(CONFIG,["Coffee"])
+        self.assertEqual(legacy["addon"]["billing"],"fixed")
+        configured=dict(CONFIG,addon=dict(CONFIG["addon"],billing="per-unit",minimum_quantity=2))
+        checked=normalize(configured,["Coffee"])
+        self.assertEqual(calculate(checked,{"item":"Coffee","quantity":"3","addon":"yes"})["total_minor"],45000)
+        self.assertEqual(calculate(checked,{"item":"Coffee","quantity":"3"})["total_minor"],37500)
+        with self.assertRaises(ValueError):
+            calculate(checked,{"item":"Coffee","quantity":"1","addon":"yes"})
+        for invalid in ("percentage",True,None,[]):
+            with self.assertRaises(ValueError):
+                normalize(dict(CONFIG,addon=dict(CONFIG["addon"],billing=invalid)),["Coffee"])
+        files=generate("Cafe","restaurant","",["Coffee"],application=configured)
+        self.assertIn("Add-on price: PHP 25.00 per unit.",files["index.html"])
+        self.assertEqual(json.loads(files["project.json"])["application"],checked)
+
     def test_standalone_native_and_json_api(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
