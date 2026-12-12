@@ -18,12 +18,41 @@ class Projects:
     def history(self, token, project_id):
         owner,_=self.service.auth.identity(token)
         return [dict(revision=r,brief=json.loads(b)) for r,b in self.db.execute("SELECT h.revision,h.brief FROM project_history h JOIN project p ON p.id=h.project_id WHERE p.owner=? AND p.id=? ORDER BY h.revision DESC",(owner,project_id))]
+    def history_page(self,token,project_id,limit=50,offset=0):
+        owner,_=self.service.auth.identity(token)
+        if type(project_id) is not int or not 1<=project_id<=2**63-1 or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+            raise ValueError("Invalid revision page")
+        if not self.db.execute("SELECT 1 FROM project WHERE owner=? AND id=?",(owner,project_id)).fetchone():
+            raise ValueError("Project unavailable")
+        total=self.db.execute("SELECT count(*) FROM project_history WHERE project_id=?",(project_id,)).fetchone()[0]
+        rows=self.db.execute("SELECT revision,json_extract(brief,'$.name') FROM project_history WHERE project_id=? ORDER BY revision DESC LIMIT ? OFFSET ?",(project_id,limit,offset))
+        return {"total":total,"rows":[dict(revision=r,name=n) for r,n in rows]}
+
+    def _revision(self,owner,project_id,revision):
+        if type(project_id) is not int or type(revision) is not int or not 1<=project_id<=2**63-1 or not 1<=revision<=2**63-1:
+            raise ValueError("Invalid revision identity")
+        row=self.db.execute("SELECT h.brief FROM project_history h JOIN project p ON p.id=h.project_id WHERE p.owner=? AND p.id=? AND h.revision=?",(owner,project_id,revision)).fetchone()
+        if not row:
+            raise ValueError("Revision unavailable")
+        return json.loads(row[0])
+
+    def compare(self,token,project_id,from_revision,to_revision):
+        owner,_=self.service.auth.identity(token)
+        before=self._revision(owner,project_id,from_revision)
+        after=self._revision(owner,project_id,to_revision)
+        changes=[]
+        for key in sorted(set(before)|set(after)):
+            if key not in before:
+                changes.append({"field":key,"change":"added"})
+            elif key not in after:
+                changes.append({"field":key,"change":"removed"})
+            elif before[key]!=after[key]:
+                changes.append({"field":key,"change":"changed"})
+        return {"from_revision":from_revision,"to_revision":to_revision,"changes":changes}
+
     def restore(self, token, project_id, revision, target_revision):
-        history=self.history(token,project_id)
-        for entry in history:
-            if entry["revision"]==target_revision:
-                return self.save(token,entry["brief"],project_id,revision)
-        raise ValueError("Revision unavailable")
+        owner,_=self.service.auth.identity(token)
+        return self.save(token,self._revision(owner,project_id,target_revision),project_id,revision)
     def save(self, token, brief, project_id=None, revision=None):
         owner,_=self.service.auth.identity(token)
         assemble(self.service,token,brief)

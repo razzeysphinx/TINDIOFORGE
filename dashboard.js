@@ -37,15 +37,33 @@ async function loadProjects(){savedProjects=await api("/projects");const select=
 el("saved-projects").addEventListener("change",async()=>{currentProject=savedProjects.find(p=>String(p.id)===el("saved-projects").value)||null;el("generator").reset();resetLibrarySearch("template","grid");el("preview").srcdoc="";if(currentProject){for(const [k,v] of Object.entries(currentProject.brief)){const field=el("generator").elements.namedItem(k);if(field)field.value=Array.isArray(v)?v.join("\n"):v;}}try{await loadHistory();}catch(err){message(err.message);}});
 el("save-project").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const data={brief:brief()};if(currentProject){data.project_id=currentProject.id;data.revision=currentProject.revision;}currentProject=await api("/projects/save",data);await loadProjects();message("Project saved");}catch(err){message(err.message);}});
 
-async function loadHistory(){
- const select=el("revision-history");select.replaceChildren();select.disabled=true;el("restore-revision").disabled=true;
- el("duplicate-project").disabled=!currentProject;
- el("archive-project").disabled=!currentProject;
- if(!currentProject)return;
- const rows=await api("/projects/history",{project_id:currentProject.id});
- for(const row of rows)select.add(new Option("Revision "+row.revision+" · "+row.brief.name,String(row.revision)));
- select.disabled=!rows.length;el("restore-revision").disabled=!rows.length;
+let historyEpoch=0,historyOffset=0;
+function clearRevisionComparison(){el("revision-comparison").textContent="";}
+function clearHistory(){historyEpoch++;historyOffset=0;const select=el("revision-history");select.replaceChildren();select.disabled=true;for(const id of ["restore-revision","compare-revision","history-newer","history-older"])el(id).disabled=true;el("history-status").textContent="";clearRevisionComparison();}
+async function loadHistory(offset=0){
+ clearHistory();const epoch=historyEpoch,session=token,project=currentProject;
+ el("duplicate-project").disabled=!project;el("archive-project").disabled=!project;
+ if(!project)return;
+ const result=await api("/projects/history/page",{project_id:project.id,limit:50,offset});
+ if(epoch!==historyEpoch||session!==token||currentProject!==project)return;
+ historyOffset=offset;const select=el("revision-history");
+ for(const row of result.rows)select.add(new Option("Revision "+row.revision+" · "+row.name,String(row.revision)));
+ select.disabled=!result.rows.length;el("restore-revision").disabled=!result.rows.length;el("compare-revision").disabled=!result.rows.length;
+ el("history-newer").disabled=offset===0;el("history-older").disabled=offset+50>=result.total;
+ el("history-status").textContent=result.total+" saved revisions; showing "+(result.rows.length?offset+1:0)+"–"+(offset+result.rows.length)+".";
 }
+for(const [id,delta] of [["history-newer",-50],["history-older",50]])el(id).addEventListener("click",()=>loadHistory(Math.max(0,historyOffset+delta)).catch(err=>message(err.message)));
+el("revision-history").addEventListener("change",clearRevisionComparison);
+el("compare-revision").addEventListener("click",async()=>{
+ const session=token,project=currentProject,epoch=historyEpoch,selected=Number(el("revision-history").value);
+ if(!project||!selected)return;
+ clearRevisionComparison();
+ try{
+  const result=await api("/projects/history/compare",{project_id:project.id,from_revision:selected,to_revision:project.revision});
+  if(session!==token||project!==currentProject||epoch!==historyEpoch||selected!==Number(el("revision-history").value))return;
+  el("revision-comparison").textContent="Revision "+result.from_revision+" → "+result.to_revision+" (saved snapshots only)\n"+(result.changes.length?result.changes.map(row=>row.field+": "+row.change).join("\n"):"No changed top-level fields.");
+ }catch(err){if(session===token&&project===currentProject&&epoch===historyEpoch)message(err.message);}
+});
 el("restore-revision").addEventListener("click",async()=>{
  try{
  if(!currentProject)return;
@@ -78,7 +96,7 @@ function renderSections(){
 function setSections(brief){const active=brief?.sections||defaultSections;sectionOrder=[...active,...availableSections.filter(s=>!active.includes(s))];enabledSections=new Set(active);renderSections();}
 renderSections();
 el("saved-projects").addEventListener("change",()=>{setSections(currentProject?.brief);setFragments(currentProject?.brief);applyDesign(currentProject?.brief?.design);applyContent(currentProject?.brief?.content);applyEffect(currentProject?.brief?.effect);applyComponents(currentProject?.brief?.component_blocks);applyBusiness(currentProject?.brief?.business_settings);applyCommerce(currentProject?.brief?.commerce);applyApplication(currentProject?.brief?.application);applyPages(currentProject?.brief?.pages);applyMedia(currentProject?.brief?.media);applySiteMotion(currentProject?.brief?.canvas_motion);applyCanvas(currentProject?.brief?.canvas);});
-el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);applyComponents(null);applyBusiness(null);applyCommerce(null);applyApplication(null);applyPages(null);applyMedia(null);applySiteMotion(null);applyCanvas(null);el("revision-history").replaceChildren();el("revision-history").disabled=true;el("restore-revision").disabled=true;});
+el("logout").addEventListener("click",()=>{setSections(null);setFragments(null);applyDesign(null);applyContent(null);applyEffect(null);applyComponents(null);applyBusiness(null);applyCommerce(null);applyApplication(null);applyPages(null);applyMedia(null);applySiteMotion(null);applyCanvas(null);clearHistory();});
 
 async function loadUpstream(){const rows=await api("/upstream");const select=el("upstream-list"), project=el("project-fragments"), selected=Array.from(project.selectedOptions,o=>Number(o.value));select.replaceChildren(new Option("Choose fragment",""));project.replaceChildren();for(const row of rows){const label=row.path+" @ "+row.sha.slice(0,8);select.add(new Option(label+(row.exportable?"":" (preview only)"),String(row.id)));if(row.exportable)project.add(new Option(label,String(row.id)));}setFragments({fragment_ids:selected});syncCanvas();}
 bind("upstream-import",async data=>{data.resource_id=Number(data.resource_id);await api("/upstream/import",data);await loadUpstream();message("Reviewed HTML fragment imported");});

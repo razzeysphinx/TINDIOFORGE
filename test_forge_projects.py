@@ -32,6 +32,30 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(p.list(a)[0]["brief"]["name"],"Shop")
         self.assertEqual(len(p.history(a,saved["id"])),3)
 
+    def test_bounded_revision_summary_and_comparison(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for name in ("a","b"):
+            s.auth.create_account(name,"long-password-1")
+        a=s.auth.login("a","long-password-1")
+        b=s.auth.login("b","long-password-1")
+        p=Projects(s)
+        brief=dict(name="Shop",industry="retail",description="Original",items=["Item"])
+        pid=p.save(a,brief)["id"]
+        p.save(a,dict(brief,name="Changed",sections=["catalog"]),pid,1)
+        p.save(a,brief,pid,2)
+        self.assertEqual(p.history_page(a,pid,2),{"total":3,"rows":[{"revision":3,"name":"Shop"},{"revision":2,"name":"Changed"}]})
+        self.assertEqual(p.history_page(a,pid,2,2)["rows"],[{"revision":1,"name":"Shop"}])
+        self.assertEqual(p.compare(a,pid,1,2)["changes"],[{"field":"name","change":"changed"},{"field":"sections","change":"added"}])
+        self.assertEqual(p.compare(a,pid,2,3)["changes"],[{"field":"name","change":"changed"},{"field":"sections","change":"removed"}])
+        self.assertEqual(p.compare(a,pid,1,3)["changes"],[])
+        for action in (lambda:p.history_page(b,pid),lambda:p.compare(b,pid,1,2),lambda:p.compare(a,pid,1,999),lambda:p.history_page(a,pid,101),lambda:p.history_page(a,pid,1,-1),lambda:p.compare(a,pid,True,1)):
+            with self.assertRaises(ValueError):
+                action()
+        self.assertEqual(p.restore(a,pid,3,2)["revision"],4)
+        self.assertEqual(p.list(a)[0]["brief"]["name"],"Changed")
+
     def test_duplicate_saved_revision_and_owner(self):
         r=Registry(":memory:")
         self.addCleanup(r.close)

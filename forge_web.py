@@ -286,6 +286,10 @@ def handler(service):
             if path.path=="/pages/validate":
                 service.auth.identity(self.token())
                 return normalize_pages([data["page"]])[0]
+            if path.path=="/projects/history/page":
+                return projects.history_page(self.token(),**data)
+            if path.path=="/projects/history/compare":
+                return projects.compare(self.token(),**data)
             if path.path=="/projects/history":
                 return projects.history(self.token(),**data)
             if path.path=="/projects/restore":
