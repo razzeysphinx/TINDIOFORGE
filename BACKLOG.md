@@ -235,3 +235,5 @@ Builder property increment: responsive padding overrides, bounded minimum height
 Library expansion: 84 configurable entries and 40 layouts, three new render patterns (indexed list, feature pairs, compact native disclosure). Pattern metadata searchable in home/page selectors. No imported code or fabricated copy. All generation tests and dashboard count updated; CI pending.
 
 Research/inventory increment: three further pinned MDN references (visual-heading anti-pattern, long image description, minimal table CSS) inspected reference-only. Manifest duplicate keys and non-object roots rejected, npm/Cargo exact SemVer validated, scoped dot path identities excluded; direct OSV declaration extraction uses shared npm validation. Concurrent lockfile publication now merges current inventory inside serialized transaction. Regression tests and live CI pending.
+
+Interim catalog target reached in source: 100 configurable component entries and 50 layout presets, including three new render patterns (matrix, ordered rail, summary cards). These are not 100 independent rendering engines or 50 complete business applications. All generation/count tests updated. CI pending.

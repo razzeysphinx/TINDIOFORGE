@@ -86,6 +86,22 @@ COMPONENTS={
  "access-arrangements":("Access arrangements","Describe verified accommodations and access options","note-stack"),
  "collection-highlights":("Collection highlights","Describe actual collection items and attributes","cards"),
  "maintenance-schedule":("Maintenance schedule","Publish actual maintenance intervals and tasks","table"),
+ "feature-matrix":("Feature matrix","Explain verified features and their associated details","matrix"),
+ "policy-matrix":("Policy matrix","List actual policy topics and terms","matrix"),
+ "equipment-specifications":("Equipment specifications","Publish verified specifications and limitations","matrix"),
+ "visit-overview":("Visit overview","Explain actual visit requirements and what to expect","section-rail"),
+ "service-journey":("Service journey","Describe actual stages of service delivery","section-rail"),
+ "project-phases":("Project phases","Describe agreed phases and milestones","section-rail"),
+ "key-takeaways":("Key takeaways","Summarize authored information in emphasized cards","summary-cards"),
+ "program-highlights":("Program highlights","Describe actual program features","summary-cards"),
+ "package-inclusions":("Package inclusions","List verified included services or products","summary-cards"),
+ "support-questions":("Support questions","Answer genuine support questions","compact-disclosure"),
+ "location-directory":("Location directory","List actual locations and details","index-list"),
+ "session-preparation":("Session preparation","List actual preparation requirements","checklist"),
+ "product-compatibility":("Product compatibility","Describe verified compatibility and restrictions","split-list"),
+ "event-recap":("Event recap","Present documented events and outcomes","timeline"),
+ "community-notices":("Community notices","Display actual community information","note-stack"),
+ "service-commitments":("Service commitments","Describe actual agreed commitments without invented guarantees","callout"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],pattern=v[2],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -125,6 +141,12 @@ def render(block):
         body='<ul class="forge-checklist">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
     elif kind=="callout":
         body='<div class="forge-callout">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="matrix":
+        body='<dl class="forge-matrix">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
+    elif kind=="section-rail":
+        body='<ol class="forge-section-rail">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
+    elif kind=="summary-cards":
+        body='<div class="forge-summary-cards">'+"".join('<article><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></article>' for r in block["rows"])+'</div>'
     elif kind=="index-list":
         body='<ol class="forge-index-list">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
     elif kind=="feature-pairs":
@@ -154,6 +176,7 @@ CSS+=".forge-component .forge-checklist{display:block;list-style:disc;padding-in
 CSS+=".forge-component .forge-definition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-definition-cards>div{min-width:0;border:1px solid #bbb;padding:1rem;border-radius:var(--forge-radius,8px)}.forge-component .forge-timeline{display:block;padding-inline-start:1.6rem}.forge-component .forge-timeline>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;margin-block:.75rem;padding:.5rem 1rem}.forge-component .forge-timeline>li p{margin-block:.4rem}.forge-component .forge-split-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem}.forge-component .forge-split-list dd{margin:0}@media(max-width:640px){.forge-component .forge-split-list>div{grid-template-columns:minmax(0,1fr);gap:.35rem}}"
 CSS+=".forge-component .forge-fact-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-fact-tiles>div{min-width:0;border-block-start:3px solid var(--forge-accent,#555);border-bottom:0;padding:1rem .5rem}.forge-fact-tiles dt{font-size:.9rem}.forge-fact-tiles dd{font-weight:600;font-size:1.1rem}.forge-component .forge-note-stack{display:block;padding:0;list-style:none}.forge-component .forge-note-stack>li{border:0;border-block-end:1px solid #bbb;border-radius:0;padding:1rem 0}.forge-note-stack p{margin-block:.35rem}"
 CSS+=".forge-component .forge-index-list{display:block;padding-inline-start:1.8rem}.forge-index-list>li{display:list-item;list-style:decimal;border:0;border-block-end:1px solid #bbb;border-radius:0;padding:.75rem .5rem}.forge-index-list li::marker{font-weight:bold}.forge-index-list p{margin-block:.3rem}.forge-feature-pairs>article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;border-block-start:1px solid #bbb;padding:1.5rem 0}.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.forge-feature-pairs>article p{margin:0}.forge-compact-disclosure details{border:0;border-block-end:1px solid #bbb;margin:0;padding:.75rem 0}.forge-compact-disclosure summary{min-height:44px;align-content:center}.forge-compact-disclosure p{margin:.25rem 0 .75rem}@media(max-width:640px){.forge-feature-pairs>article,.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,1fr);gap:.3rem}}"
+CSS+=".forge-component .forge-matrix{border:1px solid #bbb;border-radius:var(--forge-radius,8px);overflow-wrap:anywhere}.forge-component .forge-matrix>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;padding:.75rem}.forge-matrix>div:last-child{border-bottom:0}.forge-matrix dd{margin:0}.forge-component .forge-section-rail{display:block;padding-inline-start:2rem}.forge-section-rail>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;padding:.75rem 1rem;margin-block:.5rem}.forge-section-rail li::marker{font-weight:700}.forge-section-rail p{margin-block:.25rem}.forge-summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing,1rem)}.forge-summary-cards>article{min-width:0;padding:1rem;border:1px solid #bbb;border-block-start:3px solid var(--forge-accent,#555);border-radius:var(--forge-radius,8px)}@media(max-width:640px){.forge-component .forge-matrix>div{grid-template-columns:minmax(0,1fr);gap:.3rem}}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]
