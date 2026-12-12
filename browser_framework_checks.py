@@ -9,10 +9,10 @@ from forge_framework import adapt
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
-        for target in ("react","vue","tailwind","next","react-client","vue-client"):
+        for target in ("react","vue","tailwind","next","react-client","vue-client","next-client"):
             folder=Path(tmp)/target
             folder.mkdir()
-            interactive=target in ("react-client","vue-client")
+            interactive=target in ("react-client","vue-client","next-client")
             is_cart=target=="vue" or interactive
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
             files=adapt(generate("Cafe","retail" if is_cart else "restaurant","Local coffee",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config),target)
@@ -28,7 +28,7 @@ def main():
                 self_bytes=(output/entry["path"]).read_bytes()
                 assert hashlib.sha256(self_bytes).hexdigest()==entry["sha256"]
             assert (output/"FRAMEWORK_LOCK.json").is_file() and (output/"FRAMEWORK_LICENSE.txt").is_file()
-            if target=="next":
+            if target in ("next","next-client"):
                 assert (folder/"framework/out/index.html").is_file()
                 assert (output/"FRAMEWORK_REACT_LICENSE.txt").is_file()
                 assert "data-forge-next-root" not in (output/"index.html").read_text()

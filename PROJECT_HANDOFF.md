@@ -38,3 +38,5 @@ Section snapshot f0da751 Registry 48926136133 passed 108 tests, Docker 489261361
 Baseline 118b904 Registry 48926336785 passed 109 tests, Docker 48926336827 passed, browser 48926336786 last observed running. New catalog increment: 60 original configurable components and 28 layouts, three additional semantic rendering patterns. CI pending.
 
 Additional increment: shared React/Vue client helper, actionable catalog selection, itemized cart totals, quantity clearing, data minimization for hidden requests. No new dependencies; original native forms and server validation remain authoritative. CI pending. Next adapter still static; full framework editing remains open.
+
+Next-client adapter added using existing pinned Next/React/esbuild versions and notices; native server serves only the named local enhancement bundle. Real build/browser checks extended to the seventh target. Previous catalog 007c195 Registry 48926707395 and Docker 48926707298 passed; browser pending. React/Vue enhancement e765899 Registry 48926848971 passed. New CI pending.

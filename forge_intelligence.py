@@ -33,7 +33,7 @@ FEATURES={
  "contact":(("contact","address","opening hours"),"Editable contact details and business information"),
  "multipage":(("multipage","multiple pages","additional pages"),"Up to six additional pages with custom navigation and responsive components"),
  "inventory":(("inventory","stock","stock management"),"Local stock constraints and retail variant stock audit; no external inventory sync"),
- "framework":(("react","vue","next.js","tailwind"),"Isolated optional export builds; limited interactive React/Vue enhancements, not a full SPA or arbitrary client-side editing"),
+ "framework":(("react","vue","next.js","tailwind"),"Isolated optional export builds; limited interactive React/Vue/Next enhancements, not a full SPA or arbitrary client-side editing"),
 }
 
 def has(text,phrase):

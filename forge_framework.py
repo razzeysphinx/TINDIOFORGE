@@ -7,7 +7,7 @@ from forge_quality import audit
 from forge_site_motion import TAG
 from pathlib import Path
 
-TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"react-client":{"react":"19.3.1","react-dom":"19.3.1","esbuild":"0.25.12"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"},"vue-client":{"vue":"3.5.47","@vue/server-renderer":"3.5.47","esbuild":"0.25.12"},"tailwind":{"tailwindcss":"4.1.18","@tailwindcss/cli":"4.1.18"},"next":{"next":"16.5.1","react":"19.3.1","react-dom":"19.3.1"}}
+TARGETS={"react":{"react":"19.3.1","react-dom":"19.3.1"},"react-client":{"react":"19.3.1","react-dom":"19.3.1","esbuild":"0.25.12"},"vue":{"vue":"3.5.47","@vue/server-renderer":"3.5.47"},"vue-client":{"vue":"3.5.47","@vue/server-renderer":"3.5.47","esbuild":"0.25.12"},"tailwind":{"tailwindcss":"4.1.18","@tailwindcss/cli":"4.1.18"},"next":{"next":"16.5.1","react":"19.3.1","react-dom":"19.3.1"},"next-client":{"next":"16.5.1","react":"19.3.1","react-dom":"19.3.1","esbuild":"0.25.12"}}
 VOID={"img","input","br","hr"}
 TAGS=set("header main nav a h1 h2 h3 h4 h5 h6 p section article aside div span ul ol li strong em small blockquote code pre hr br button footer figure figcaption dl dt dd details summary table caption tbody tr th td form label input select option textarea img canvas".split())
 ATTR=set("class id title role type name value required maxlength minlength min max step autocomplete action method href src alt width height scope hidden checked selected disabled open multiple size for".split())
@@ -64,12 +64,13 @@ const packageManifest=JSON.parse(fs.readFileSync(path.join(here,'package.json'),
 const lock=JSON.parse(fs.readFileSync(path.join(here,'package-lock.json'),'utf8'));
 for(const [name,version] of Object.entries(packageManifest.dependencies)){if(lock.packages?.['node_modules/'+name]?.version!==version)throw Error('Direct build dependency version mismatch: '+name);}
 const target=input.target;
-const interactive=['react-client','vue-client'].includes(target);
+const interactive=['react-client','vue-client','next-client'].includes(target);
+const nextTarget=['next','next-client'].includes(target);
 const bundle='forge-'+target+'.js';
 const bool=new Set(['required','hidden','checked','selected','disabled','open','multiple']);
 const aliases={class:'className',for:'htmlFor',maxlength:'maxLength',minlength:'minLength',autocomplete:'autoComplete'};
 let render;
-if(target==='next'){
+if(nextTarget){
  execFileSync(process.execPath,[path.join(here,'node_modules/next/dist/bin/next'),'build','--webpack'],{cwd:here,stdio:'inherit',env:{...process.env,NEXT_TELEMETRY_DISABLED:'1'}});
  render=async(nodes,name)=>{
   const slug=name.slice(0,-5),built=fs.readFileSync(path.join(here,'out',name),'utf8');
@@ -126,7 +127,7 @@ try{
  }
  if(interactive){
   const {build}=await import('esbuild');
-  await build({entryPoints:[path.join(here,target==='react-client'?'client.jsx':'client.js')],bundle:true,minify:true,platform:'browser',format:'iife',target:['es2020'],outfile:path.join(out,bundle),define:{'process.env.NODE_ENV':'"production"','__VUE_OPTIONS_API__':'false','__VUE_PROD_DEVTOOLS__':'false','__VUE_PROD_HYDRATION_MISMATCH_DETAILS__':'false'},legalComments:'inline'});
+  await build({entryPoints:[path.join(here,target==='vue-client'?'client.js':'client.jsx')],bundle:true,minify:true,platform:'browser',format:'iife',target:['es2020'],outfile:path.join(out,bundle),define:{'process.env.NODE_ENV':'"production"','__VUE_OPTIONS_API__':'false','__VUE_PROD_DEVTOOLS__':'false','__VUE_PROD_HYDRATION_MISMATCH_DETAILS__':'false'},legalComments:'inline'});
   fs.copyFileSync(path.join(here,'LICENSE-esbuild.txt'),path.join(out,'FRAMEWORK_BUILD_TOOL_LICENSE.txt'));
   fs.appendFileSync(path.join(out,'style.css'),'\n.forge-react-catalog{grid-column:1/-1;min-width:0}.forge-react-estimate{margin-block:1rem}');
  }
@@ -142,12 +143,12 @@ try{
  fs.writeFileSync(path.join(out,'FRAMEWORK_BUILD.json'),JSON.stringify({target,dependencies:packageManifest.dependencies,mode:interactive?'Client enhancement with native form fallback; Python business server retained':target==='tailwind'?'compiled Tailwind utility layer plus original CSS; Python business server retained':target==='next'?'Next static export markup; no Next runtime or hydration; Python business server retained':'static server rendering; no hydration; Python business server retained',quality:'QUALITY.json reports original generated source before framework build; browser tests are separate'},null,2));
  fs.copyFileSync(path.join(here,'package-lock.json'),path.join(out,'FRAMEWORK_LOCK.json'));
  fs.copyFileSync(path.join(here,'LICENSE-'+target+'.txt'),path.join(out,'FRAMEWORK_LICENSE.txt'));
- if(target==='next')fs.copyFileSync(path.join(here,'LICENSE-react.txt'),path.join(out,'FRAMEWORK_REACT_LICENSE.txt'));
+ if(nextTarget)fs.copyFileSync(path.join(here,'LICENSE-react.txt'),path.join(out,'FRAMEWORK_REACT_LICENSE.txt'));
  // Recompute export hashes because HTML was rebuilt. Never retain stale hashes.
  const crypto=await import('node:crypto');
  const manifest=JSON.parse(fs.readFileSync(path.join(root,'DEPENDENCIES.json'),'utf8'));
- if(interactive){manifest.target='html-css+'+target+'+python-stdlib';manifest.runtime.browser_bundle=bundle;manifest.runtime.browser_dependencies=target==='react-client'?{react:packageManifest.dependencies.react,'react-dom':packageManifest.dependencies['react-dom']}:{vue:packageManifest.dependencies.vue};}
- manifest.files=[...input.files,'FRAMEWORK_BUILD.json','FRAMEWORK_LOCK.json','FRAMEWORK_LICENSE.txt',...(target==='next'?['FRAMEWORK_REACT_LICENSE.txt']:[]),...(interactive?[bundle,'FRAMEWORK_BUILD_TOOL_LICENSE.txt']:[])].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
+ if(interactive){manifest.target='html-css+'+target+'+python-stdlib';manifest.runtime.browser_bundle=bundle;manifest.runtime.browser_dependencies=target==='vue-client'?{vue:packageManifest.dependencies.vue}:{react:packageManifest.dependencies.react,'react-dom':packageManifest.dependencies['react-dom']};}
+ manifest.files=[...input.files,'FRAMEWORK_BUILD.json','FRAMEWORK_LOCK.json','FRAMEWORK_LICENSE.txt',...(nextTarget?['FRAMEWORK_REACT_LICENSE.txt']:[]),...(interactive?[bundle,'FRAMEWORK_BUILD_TOOL_LICENSE.txt']:[])].filter(n=>n!=='DEPENDENCIES.json').sort().map(name=>{const b=fs.readFileSync(path.join(out,name));return {path:name,sha256:crypto.createHash('sha256').update(b).digest('hex'),bytes:b.length};});
  fs.writeFileSync(path.join(out,'DEPENDENCIES.json'),JSON.stringify(manifest,null,2));
 }catch(e){fs.rmSync(out,{recursive:true,force:true});throw e;}
 console.log('Built independent '+target+' static site: '+out);
@@ -311,16 +312,16 @@ def adapt(files,target):
     original["framework/package.json"]=json.dumps({"name":"forge-generated-"+target,"version":"1.0.0","private":True,"type":"module","scripts":{"build":"node build.mjs"},"dependencies":TARGETS[target]},indent=2)
     original["framework/pages.json"]=json.dumps({"target":target,"files":sorted(files),"pages":pages},ensure_ascii=False)
     original["framework/build.mjs"]=BUILD
-    original["framework/LICENSE-"+target+".txt"]=Path(__file__).with_name("framework_"+("react" if target=="react-client" else "vue" if target=="vue-client" else target)+"_LICENSE.txt").read_text(encoding="utf-8")
-    if target in {"react-client","vue-client"}:
+    original["framework/LICENSE-"+target+".txt"]=Path(__file__).with_name("framework_"+("react" if target=="react-client" else "vue" if target=="vue-client" else "next" if target=="next-client" else target)+"_LICENSE.txt").read_text(encoding="utf-8")
+    if target in {"react-client","vue-client","next-client"}:
         project=json.loads(files["project.json"])
         commerce=project.get("commerce")
         public_commerce={"currency":commerce["currency"],"variants":[{k:v[k] for k in ("sku","item","label","price_minor")} for v in commerce["variants"]]} if commerce and "request" in project["sections"] else None
         original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce},ensure_ascii=False)
-        original["framework/client.jsx" if target=="react-client" else "framework/client.js"]=REACT_CLIENT if target=="react-client" else VUE_CLIENT
+        original["framework/client.js" if target=="vue-client" else "framework/client.jsx"]=VUE_CLIENT if target=="vue-client" else REACT_CLIENT
         original["framework/client-helpers.js"]=CLIENT_HELPERS
         original["framework/LICENSE-esbuild.txt"]=Path(__file__).with_name("framework_esbuild_LICENSE.txt").read_text(encoding="utf-8")
-    if target=="next":
+    if target in {"next","next-client"}:
         original["framework/LICENSE-react.txt"]=Path(__file__).with_name("framework_react_LICENSE.txt").read_text(encoding="utf-8")
         original["framework/next.config.mjs"]="export default {output:'export',images:{unoptimized:true},experimental:{cpus:1}};\n"
         original["framework/lib/forge-page.js"]=NEXT_PAGE
@@ -329,8 +330,8 @@ def adapt(files,target):
             original["framework/pages/"+slug+".js"]="import {ForgePage} from '../lib/forge-page';\nexport default function Page(){return <ForgePage slug="+json.dumps(slug)+" />;}\n"
     if target=="tailwind":
         original["framework/tailwind.input.css"]='@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities) source(none);\n@source inline("min-w-0 max-w-full wrap-break-word text-balance");\n'
-    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. React-client and Vue-client add bundled first-party catalog search and cart estimates; existing native forms and server validation remain intact if JavaScript is unavailable. No full-page hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. Next target performs a Next.js static export, then retains the server-rendered page markup and original business runtime, without Next bootstrap scripts or hydration. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
-    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"React client enhancement" if target=="react-client" else "Vue client enhancement" if target=="vue-client" else "compiled Tailwind utility layer" if target=="tailwind" else "Next static-export markup" if target=="next" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"vue-client":"https://github.com/vuejs/core/tree/v3.5.47","react-client":"https://github.com/react/react/tree/v19.3.1","react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18","next":"https://github.com/vercel/next.js/tree/v16.5.1"}[target]},indent=2)
+    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. React-client, Vue-client and Next-client add bundled first-party catalog selection and itemized cart estimates; existing native forms and server validation remain intact if JavaScript is unavailable. No full-page hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. Next and Next-client perform a Next.js static export, then retain the server-rendered page markup and original business runtime, without Next bootstrap scripts or hydration. Next-client adds the same isolated React client enhancements. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
+    original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"Next static-export markup with isolated React client enhancement" if target=="next-client" else "React client enhancement" if target=="react-client" else "Vue client enhancement" if target=="vue-client" else "compiled Tailwind utility layer" if target=="tailwind" else "Next static-export markup" if target=="next" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"next-client":"https://github.com/vercel/next.js/tree/v16.5.1","vue-client":"https://github.com/vuejs/core/tree/v3.5.47","react-client":"https://github.com/react/react/tree/v19.3.1","react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18","next":"https://github.com/vercel/next.js/tree/v16.5.1"}[target]},indent=2)
     return finalize(original,json.loads(files["THIRD_PARTY.json"]))
 
 def export_framework(service,token,brief,target):
