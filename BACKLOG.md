@@ -245,3 +245,5 @@ Original product-carousel-3d adds depth-tested perspective cards from 2–4 owne
 Fixed carousel zoom HTML argument quoting after 8dc049d failed Registry/Docker import tests. No behavior change. Retest pending.
 
 Named block style presets: account-owned bounded cosmetic snapshots, revision-checked update/delete, copy into existing clipboard and paste independently. No content/geometry or automatic changes. Unit and browser tests added; CI pending.
+
+Focused home/page block inspector: selected map/layer highlighting, effective viewport width/start, group depth, spacing, surface and component pattern/row count; shortcut to existing content editor. Read-only summary, no arbitrary CSS. Browser tests pending.
