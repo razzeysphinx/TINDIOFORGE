@@ -1540,7 +1540,7 @@ async function commitCartDraft(config,validateOnly=false){
  if(cartEditorBusy||!token)return;
  const session=token,project=currentProject,epoch=businessPresetEpoch,context=businessContext(),fields=businessFields();
  const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&JSON.stringify(fields)===JSON.stringify(businessFields())&&JSON.stringify(context)===JSON.stringify(businessContext());
- cartEditorBusy=true;renderCartEditor();
+ cartEditorBusy=true;renderCartEditor();el("cart-editor-status").textContent="Validating business and cart settings…";
  try{
   const result=await api("/business/validate",{...context,business_settings:businessBrief(),commerce:config});
   if(!unchanged())return;

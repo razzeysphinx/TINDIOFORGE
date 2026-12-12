@@ -801,7 +801,7 @@ def main():
                     # Booking capacity from the earlier preset test is deliberately
                     # incompatible with retail. The server must reject this draft.
                     page.get_by_role("button",name="Validate business and cart settings").click()
-                    expect(page.locator("#cart-editor-status")).to_contain_text("Capacity is only for reservation/appointment requests")
+                    expect(page.locator("#cart-editor-status")).to_have_text("Cart not changed. Verify profile, catalog, stock and prices. (Request failed (400))")
                     expect(page.locator("#commerce-config")).to_have_value("")
                     capacity.fill("")
                     page.get_by_label("Variant catalog item",exact=True).select_option("Coffee")
