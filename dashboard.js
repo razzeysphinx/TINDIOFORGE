@@ -260,11 +260,13 @@ function flattenLayoutTree(root){
     visit(root,[]);return result;
 }
 function firstLayerKey(node){return node.block?node.block.key:firstLayerKey(node.children[0]);}
+function layerGroupDepth(node){return node.children?1+Math.max(0,...node.children.map(layerGroupDepth)):0;}
+function layerContainsRequest(node){return node.block?node.block.key==="section:request":node.children.some(layerContainsRequest);}
 function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
     const tree=layoutTree(plan);
     const oldFocus=container.contains(document.activeElement)?document.activeElement.dataset.layerAction:null;
     container.replaceChildren();
-    function renderNodes(nodes,depth){
+    function renderNodes(nodes,depth,parent=null){
         const list=document.createElement("ul");list.className="forge-layer-list";
         nodes.forEach((node,i)=>{
             const li=document.createElement("li"),row=document.createElement("div");row.className="forge-layer-row";
@@ -281,11 +283,20 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
                 button.addEventListener("click",()=>{snapshot();[nodes[i],nodes[i+delta]]=[nodes[i+delta],nodes[i]];apply(flattenLayoutTree(tree));});
                 row.append(button);
             }
-            li.append(row);if(node.children)li.append(renderNodes(node.children,depth+1));list.append(li);
+            const previous=nodes[i-1];
+            const indent=document.createElement("button");indent.type="button";indent.textContent="→";
+            indent.setAttribute("aria-label","Move "+name+" into previous group");indent.dataset.layerAction=id+":indent";
+            indent.disabled=!previous?.children||depth+1+layerGroupDepth(node)>8||(layerContainsRequest(node)&&previous.width!=="full");
+            indent.addEventListener("click",()=>{snapshot();nodes.splice(i,1);previous.children.push(node);apply(flattenLayoutTree(tree));});
+            const outdent=document.createElement("button");outdent.type="button";outdent.textContent="←";
+            outdent.setAttribute("aria-label","Move "+name+" out of group");outdent.dataset.layerAction=id+":outdent";outdent.disabled=!parent;
+            outdent.addEventListener("click",()=>{snapshot();nodes.splice(i,1);const at=parent.siblings.indexOf(parent.node);if(nodes.length)parent.siblings.splice(at+1,0,node);else parent.siblings.splice(at,1,node);apply(flattenLayoutTree(tree));});
+            row.append(indent,outdent);
+            li.append(row);if(node.children)li.append(renderNodes(node.children,depth+1,{node,siblings:nodes}));list.append(li);
         });return list;
     }
     container.append(renderNodes(tree,0));
-    if(oldFocus){const controls=Array.from(container.querySelectorAll("button[data-layer-action]"));const exact=controls.find(b=>b.dataset.layerAction===oldFocus&&!b.disabled),other=controls.find(b=>b.dataset.layerAction.slice(0,-2)===oldFocus.slice(0,-2)&&!b.disabled);(exact||other)?.focus({preventScroll:true});}
+    if(oldFocus){const controls=Array.from(container.querySelectorAll("button[data-layer-action]"));const exact=controls.find(b=>b.dataset.layerAction===oldFocus&&!b.disabled),other=controls.find(b=>b.dataset.layerAction.slice(0,b.dataset.layerAction.lastIndexOf(":"))===oldFocus.slice(0,oldFocus.lastIndexOf(":"))&&!b.disabled);(exact||other)?.focus({preventScroll:true});}
 }
 function deepGroupParent(state,parent,b,groupWidth){if(state.parent!==parent){state.parent=parent;state.groups=[];}const levels=b.nested||[];let common=0;for(const mode of levels){if(mode!=="continue")break;common++;}state.groups.length=common;let target=state.groups[common-1]||parent;for(const mode of levels.slice(common)){const div=document.createElement("div");div.className="canvas-map-group";div.setAttribute("role","group");div.setAttribute("aria-label","Layout group level "+(state.groups.length+3));div.style.gridColumn="span "+groupWidth(mode.slice(6));target.append(div);state.groups.push(div);target=div;}return target;}
 function syncCanvas(render=true){const labels=canvasKeys();if(canvasState.length!==labels.size||canvasState.some(b=>!labels.has(b.key)))clearCanvasHistory();canvasState=canvasState.filter(b=>labels.has(b.key));for(const key of labels.keys())if(!canvasState.some(b=>b.key===key))canvasState.push({key,span:"full"});let grouped=false,subgrouped=false,outer=null,inner=null;for(const b of canvasState){normalizeColumns(b);if(b.group==="continue"&&!grouped)b.group="start";if(b.group!=="continue"){subgrouped=false;inner=null;outer=b.group==="start"?b:null;}grouped=["start","continue"].includes(b.group);if(b.group!=="start")delete b.group_span;if(!grouped){delete b.subgroup;delete b.subgroup_span;}else{if(b.subgroup==="continue"&&!subgrouped)b.subgroup="start";if(b.subgroup!=="continue")inner=b.subgroup==="start"?b:null;subgrouped=["start","continue"].includes(b.subgroup);if(b.subgroup!=="start")delete b.subgroup_span;}if(b.key==="section:request"){if(outer)delete outer.group_span;if(inner)delete inner.subgroup_span;}}normalizeNested(canvasState);if(render)renderCanvas(labels);return labels;}

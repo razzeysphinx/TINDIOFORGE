@@ -24,3 +24,5 @@ Corrective c8591b7 registry 48924751704 (103 tests) and Docker 48924751718 passe
 Next increment: sibling-safe hierarchical layer panels for home and secondary pages; complete group moves and individual sibling moves preserve nested widths and use existing layout undo/redo. Browser tests pending. Prior de5cd1e registry 48924925247 (104 tests) and Docker 48924925202 passed, browser 48924925213 last observed running.
 
 Prior de5cd1e fully green (Registry 48924925247, Docker 48924925202, Browser 48924925213). New legacy request pagination and SQLite connection cleanup committed after layer panels. Verify latest CI. No spending/deployment.
+
+Layer reparenting increment: move a layer into previous group or out to parent, with empty group removal and depth/request constraints. Latest 7a18552 Registry 48925332638 passed 105 tests with zero unclosed database warnings; Docker 48925332618 passed; browser pending. New CI pending.
