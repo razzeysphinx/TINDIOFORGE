@@ -75,7 +75,7 @@ def main():
                     page.get_by_role("button",name="Save design system").click()
                     expect(page.locator("#message")).to_have_text("Design system saved")
                     expect(page.locator('#generator [name=industry] option')).to_have_count(12)
-                    expect(page.locator('#generator [name=layout] option')).to_have_count(34)
+                    expect(page.locator('#generator [name=layout] option')).to_have_count(40)
                     page.locator("#template-search").fill("reference manual")
                     expect(page.locator("#template-search-status")).to_contain_text("1 matching layouts")
                     page.locator('#generator [name=layout]').select_option("reference-manual")

@@ -154,7 +154,7 @@ function libraryControls(kind){
 function filterLibrary(kind,preferred){
     const {select,search,status,rows}=libraryControls(kind),prior=preferred||select.value;
     const words=search.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const matches=rows.filter(row=>words.every(w=>(row.name+" "+row.description+" "+row.id).toLowerCase().includes(w)));
+    const matches=rows.filter(row=>words.every(w=>(row.name+" "+row.description+" "+row.id+" "+(row.pattern||"")).toLowerCase().includes(w)));
     const current=rows.find(row=>row.id===prior);
     const retained=current&&!matches.includes(current);
     const visible=retained?[current,...matches]:matches;

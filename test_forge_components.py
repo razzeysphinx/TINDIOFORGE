@@ -11,7 +11,7 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        self.assertEqual(len(blocks),72)
+        self.assertEqual(len(blocks),84)
         for start in range(0,len(blocks),4):
             result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
             self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
@@ -31,7 +31,7 @@ class ComponentTests(unittest.TestCase):
 
     def test_expanded_templates(self):
         from forge_templates import catalog
-        self.assertEqual(len(catalog()),34)
+        self.assertEqual(len(catalog()),40)
         for row in catalog():
             result=generate("Business","retail","",["Product"],layout=row["id"])
             self.assertIn("Product",result["index.html"])
@@ -123,3 +123,12 @@ class ComponentTests(unittest.TestCase):
             self.assertIn(marker,result["html"])
             self.assertIn("&lt;unsafe&gt;",result["html"])
             self.assertNotIn("<unsafe>",result["html"])
+
+    def test_index_pair_and_disclosure_patterns(self):
+        patterns={"service-index":("index-list",'<ol class="forge-index-list">'),"product-highlights":("feature-pairs",'<div class="forge-feature-pairs">'),"warranty-questions":("compact-disclosure",'<div class="forge-compact-disclosure">')}
+        for component,(pattern,marker) in patterns.items():
+            self.assertEqual(next(row["pattern"] for row in catalog() if row["id"]==component),pattern)
+            html=preview(dict(component=component,title="Actual",rows=[dict(label="<unsafe>",value="Real detail")]))["html"]
+            self.assertIn(marker,html)
+            self.assertIn("&lt;unsafe&gt;",html)
+            self.assertNotIn("<unsafe>",html)

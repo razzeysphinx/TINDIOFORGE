@@ -74,9 +74,21 @@ COMPONENTS={
  "service-notes":("Service notes","Display verified operational details","note-stack"),
  "visitor-guidelines":("Visitor guidelines","Display actual site rules and visitor information","note-stack"),
  "privacy-notice-summary":("Privacy notice summary","Summarize the business's actual data-handling practices; not a compliance guarantee","details"),
+ "service-index":("Service index","Index actual services and descriptions","index-list"),
+ "document-index":("Document index","List actual document titles and summaries; no invented download links","index-list"),
+ "product-highlights":("Product highlights","Explain verified product characteristics in alternating panels","feature-pairs"),
+ "project-showcase":("Project showcase","Present authorized work and actual outcomes","feature-pairs"),
+ "workshop-outline":("Workshop outline","List actual sessions and preparation","index-list"),
+ "process-comparison":("Process comparison","Describe real differences between available processes","feature-pairs"),
+ "warranty-questions":("Warranty questions","Answer common questions using the actual warranty terms","compact-disclosure"),
+ "admission-questions":("Admission questions","Explain actual admission requirements and processes","compact-disclosure"),
+ "resource-use-guide":("Resource use guide","Explain actual access and use requirements","compact-disclosure"),
+ "access-arrangements":("Access arrangements","Describe verified accommodations and access options","note-stack"),
+ "collection-highlights":("Collection highlights","Describe actual collection items and attributes","cards"),
+ "maintenance-schedule":("Maintenance schedule","Publish actual maintenance intervals and tasks","table"),
 }
 def catalog():
-    return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
+    return [dict(id=k,name=v[0],description=v[1],pattern=v[2],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
 
 def normalize(block):
     if not isinstance(block,dict) or set(block)!={"component","title","rows"} or not isinstance(block["component"],str) or block["component"] not in COMPONENTS:
@@ -113,6 +125,12 @@ def render(block):
         body='<ul class="forge-checklist">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
     elif kind=="callout":
         body='<div class="forge-callout">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="index-list":
+        body='<ol class="forge-index-list">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
+    elif kind=="feature-pairs":
+        body='<div class="forge-feature-pairs">'+"".join('<article><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></article>' for r in block["rows"])+'</div>'
+    elif kind=="compact-disclosure":
+        body='<div class="forge-compact-disclosure">'+"".join('<details><summary>'+escape(r["label"])+'</summary><p>'+escape(r["value"])+'</p></details>' for r in block["rows"])+'</div>'
     elif kind=="fact-tiles":
         body='<dl class="forge-fact-tiles">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
     elif kind=="note-stack":
@@ -135,6 +153,7 @@ CSS+=".forge-hero-points,.forge-comparison-cards{display:grid;grid-template-colu
 CSS+=".forge-component .forge-checklist{display:block;list-style:disc;padding-inline-start:1.6rem}.forge-component .forge-checklist li{display:list-item;border:0;margin-block:1rem;padding:0;overflow-wrap:anywhere}.forge-checklist li::marker{color:var(--forge-accent,#555)}.forge-callout>div{border-inline-start:4px solid var(--forge-accent,#555);padding:var(--forge-spacing,1rem);margin-block:.75rem;overflow-wrap:anywhere}"
 CSS+=".forge-component .forge-definition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-definition-cards>div{min-width:0;border:1px solid #bbb;padding:1rem;border-radius:var(--forge-radius,8px)}.forge-component .forge-timeline{display:block;padding-inline-start:1.6rem}.forge-component .forge-timeline>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;margin-block:.75rem;padding:.5rem 1rem}.forge-component .forge-timeline>li p{margin-block:.4rem}.forge-component .forge-split-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem}.forge-component .forge-split-list dd{margin:0}@media(max-width:640px){.forge-component .forge-split-list>div{grid-template-columns:minmax(0,1fr);gap:.35rem}}"
 CSS+=".forge-component .forge-fact-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-fact-tiles>div{min-width:0;border-block-start:3px solid var(--forge-accent,#555);border-bottom:0;padding:1rem .5rem}.forge-fact-tiles dt{font-size:.9rem}.forge-fact-tiles dd{font-weight:600;font-size:1.1rem}.forge-component .forge-note-stack{display:block;padding:0;list-style:none}.forge-component .forge-note-stack>li{border:0;border-block-end:1px solid #bbb;border-radius:0;padding:1rem 0}.forge-note-stack p{margin-block:.35rem}"
+CSS+=".forge-component .forge-index-list{display:block;padding-inline-start:1.8rem}.forge-index-list>li{display:list-item;list-style:decimal;border:0;border-block-end:1px solid #bbb;border-radius:0;padding:.75rem .5rem}.forge-index-list li::marker{font-weight:bold}.forge-index-list p{margin-block:.3rem}.forge-feature-pairs>article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;border-block-start:1px solid #bbb;padding:1.5rem 0}.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.forge-feature-pairs>article p{margin:0}.forge-compact-disclosure details{border:0;border-block-end:1px solid #bbb;margin:0;padding:.75rem 0}.forge-compact-disclosure summary{min-height:44px;align-content:center}.forge-compact-disclosure p{margin:.25rem 0 .75rem}@media(max-width:640px){.forge-feature-pairs>article,.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,1fr);gap:.3rem}}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]
