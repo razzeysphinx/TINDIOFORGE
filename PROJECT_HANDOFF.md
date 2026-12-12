@@ -258,3 +258,5 @@ Confirmed f656528 fully green: Registry 48993736632, Docker 48993736561, Browser
 F05 layer panels support individual and bulk group collapse/expand without changing layout or history. Search temporarily reveals matching descendants and ancestor context, restoring collapse state when cleared. View state is reset on project/page load. Browser coverage added. CI pending.
 
 Confirmed 57d2a8b fully green: Registry 48994785573, Docker 48994785545, Browser 48994785554. F05 reusable component search by name/title/pattern and separate sandboxed saved-component preview with exact viewport control; no editor or project mutation, stale session/selection responses ignored. Browser coverage verifies saved content preview, editor preservation, search and preview invalidation. CI pending.
+
+F05 saved section search indexes private preset name and component titles/patterns; preserves visible selection, clears stale previews when filtered out and resets search on successful save/logout. Browser regression covers no-match and re-selection. CI pending.
