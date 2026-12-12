@@ -2,6 +2,7 @@
 from html import escape
 SPANS={"full":12,"half":6,"third":4,"quarter":3}
 OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":{"none","small","medium","large"},"align":{"start","center","end"},"surface":{"plain","panel"},"group":{"none","start","continue"},"subgroup":{"none","start","continue"},"group_span":set(SPANS),"subgroup_span":set(SPANS)}
+MAX_EXTRA_DEPTH=6
 COLUMNS={"auto"}|{str(n) for n in range(1,13)}
 OPTIONS.update({key:COLUMNS for key in ("column","tablet_column","mobile_column")})
 CSS="main.forge-canvas{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item,.forge-canvas-group{min-width:0;overflow-wrap:anywhere;box-sizing:border-box}.forge-canvas-group{grid-column:span 12;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item>section{margin:0}.forge-pad-small{padding:.5rem}.forge-pad-medium{padding:1rem}.forge-pad-large{padding:2rem}.forge-align-center{text-align:center}.forge-align-end{text-align:end}.forge-surface-panel{border:1px solid #bbb;border-radius:var(--forge-radius,8px)}"
@@ -45,8 +46,9 @@ def arrange(blocks,plan):
     subgrouped=False
     group_span="full"
     subgroup_span="full"
+    nested=[]
     for entry in plan:
-        if not isinstance(entry,dict) or not {"key","span"}<=set(entry) or set(entry)-({"key","span"}|set(OPTIONS)):
+        if not isinstance(entry,dict) or not {"key","span"}<=set(entry) or set(entry)-({"key","span","nested"}|set(OPTIONS)):
             raise ValueError("Invalid layout block")
         key,span=entry["key"],entry["span"]
         if not isinstance(key,str) or key not in blocks or key in seen or not isinstance(span,str) or span not in SPANS:
@@ -79,16 +81,40 @@ def arrange(blocks,plan):
         if sub!="continue":
             subgroup_span=entry.get("subgroup_span","full") if sub=="start" else "full"
         subgrouped=sub in {"start","continue"}
-        if key=="section:request" and (group_span!="full" or subgroup_span!="full"):
+        levels=entry.get("nested",[])
+        if not isinstance(levels,list) or len(levels)>MAX_EXTRA_DEPTH:
+            raise ValueError("Invalid nested group depth")
+        if levels and not subgrouped:
+            raise ValueError("Nested groups require an inner group")
+        previous=nested if group=="continue" and sub=="continue" else []
+        nested=[]
+        for depth,mode in enumerate(levels):
+            if mode=="continue" and depth<len(previous) and all(x=="continue" for x in levels[:depth]):
+                nested.append(previous[depth])
+            elif isinstance(mode,str) and mode.startswith("start:") and mode[6:] in SPANS:
+                nested.append(mode[6:])
+            else:
+                raise ValueError("Invalid nested group or continuation")
+        if key=="section:request" and (group_span!="full" or subgroup_span!="full" or any(width!="full" for width in nested)):
             raise ValueError("Request form requires full-width parent groups")
         seen.add(key)
         validated.append(dict(entry))
     result=[]
     grouped=False
     subgrouped=False
+    depth=0
     for e in validated:
         group=e.get("group","none")
         sub=e.get("subgroup","none")
+        levels=e.get("nested",[])
+        common=0
+        if group=="continue" and sub=="continue":
+            for mode in levels:
+                if mode!="continue":
+                    break
+                common+=1
+        result.extend("</div>" for _ in range(depth-common))
+        depth=common
         if subgrouped and (group!="continue" or sub!="continue"):
             result.append("</div>")
             subgrouped=False
@@ -103,12 +129,17 @@ def arrange(blocks,plan):
             width=e.get("subgroup_span","full")
             result.append('<div class="forge-canvas-group forge-canvas-subgroup'+(' forge-group-span-'+width if width!="full" else '')+'">')
             subgrouped=True
+        for mode in levels[common:]:
+            width=mode[6:]
+            result.append('<div class="forge-canvas-group forge-canvas-deep-group forge-group-span-'+width+'">')
+            depth+=1
         if blocks[e["key"]]:
             classes=["forge-canvas-item","forge-span-"+e["span"]]
             for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column")):
                 if key in e:
                     classes.append("forge-"+prefix+"-"+e[key])
             result.append('<div class="'+" ".join(classes)+'" data-forge-block="'+escape(e["key"],quote=True)+'">'+blocks[e["key"]]+'</div>')
+    result.extend("</div>" for _ in range(depth))
     if subgrouped:
         result.append("</div>")
     if grouped:

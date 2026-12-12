@@ -59,3 +59,42 @@ class CanvasTests(unittest.TestCase):
                 generate("Store","retail","",["Item"],canvas=[dict(plan[0],**patch),*plan[1:]])
         with self.assertRaises(ValueError):
             generate("Store","retail","",["Item"],canvas=[*plan[:2],dict(plan[2],column="2")])
+
+    def test_deep_groups_and_invalid_continuations(self):
+        from forge_canvas import arrange,MAX_EXTRA_DEPTH
+        from html.parser import HTMLParser
+        class Depth(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.depth=0
+                self.blocks={}
+            def handle_starttag(self,tag,attrs):
+                if tag=="div":
+                    self.depth+=1
+                    block=dict(attrs).get("data-forge-block")
+                    if block:
+                        self.blocks[block]=self.depth
+            def handle_endtag(self,tag):
+                if tag=="div":
+                    self.depth-=1
+        plan=[{"key":"section:catalog","span":"half","group":"start","subgroup":"start","nested":["start:full"]*MAX_EXTRA_DEPTH},{"key":"section:information","span":"half","group":"continue","subgroup":"continue","nested":["continue"]*MAX_EXTRA_DEPTH},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        html,_,_=arrange({p["key"]:"<section>content</section>" for p in plan},plan)
+        parser=Depth()
+        parser.feed(html)
+        self.assertEqual(parser.blocks,{"section:catalog":9,"section:information":9,"section:request":1})
+        self.assertEqual(parser.depth,0)
+        for first,second in (
+            (dict(plan[0],nested=["continue"]),plan[1]),
+            (dict(plan[0],nested=["start:full"]*(MAX_EXTRA_DEPTH+1)),plan[1]),
+            (dict(plan[0],nested=["start:full"],subgroup="none"),plan[1]),
+            (plan[0],dict(plan[1],nested=["start:full","continue"])),
+            (dict(plan[0],nested=[{"html":"evil"}]),plan[1]),
+        ):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=[first,second,plan[2]])
+        with self.assertRaises(ValueError):
+            generate("Store","retail","",["Item"],canvas=[dict(plan[0],nested=["start:half"]),dict(plan[1],nested=["continue"]),dict(plan[2],group="continue",subgroup="continue",nested=["continue"])])
+        secondary=[{"slug":"team","title":"Team","body":"Actual team","canvas":[{"key":"body","span":"full","group":"start","subgroup":"start","nested":["start:full"]*3}]}]
+        self.assertIn("forge-canvas-deep-group",generate("Store","retail","",["Item"],pages=secondary)["team.html"])

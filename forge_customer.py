@@ -6,6 +6,7 @@ from http.cookies import SimpleCookie,CookieError
 from urllib.parse import parse_qs
 from forge_commerce import money
 import json
+from contextlib import closing
 
 COOKIE="forge_customer"
 USERNAME=re.compile(r"[a-z0-9][a-z0-9_.-]{2,63}")
@@ -21,7 +22,7 @@ def _register_identity(db,username,password):
     valid(username,password)
     salt=secrets.token_bytes(16)
     digest=derive(password,salt)
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         if conn.execute("SELECT count(*) FROM customer_account").fetchone()[0]>=1000:
@@ -38,7 +39,7 @@ def register(db,username,password):
     return _register_identity(db,username,password)[0]
 def _login_identity(db,username,password):
     valid(username,password)
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         schema(conn)
         row=conn.execute("SELECT id,salt,password_hash FROM customer_account WHERE username=?",(username,)).fetchone()
     supplied=derive(password,row[1] if row else b"\0"*16)
@@ -50,7 +51,7 @@ def login(db,username,password):
 def change_password(db,account,current,new):
     if not isinstance(current,str) or not 12<=len(current)<=256 or not isinstance(new,str) or not 12<=len(new)<=256 or current==new:
         raise ValueError("Choose a different password of 12–256 characters")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         row=conn.execute("SELECT salt,password_hash FROM customer_account WHERE id=?",(account,)).fetchone()
@@ -60,7 +61,7 @@ def change_password(db,account,current,new):
         conn.execute("UPDATE customer_account SET salt=?,password_hash=? WHERE id=?",(salt,derive(new,salt),account))
 
 def account_data(db,account):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN")
         schema(conn)
         row=conn.execute("SELECT username,created_at FROM customer_account WHERE id=?",(account,)).fetchone()
@@ -74,7 +75,7 @@ def account_data(db,account):
 def close_account(db,account,password):
     if not isinstance(password,str) or not 12<=len(password)<=256:
         raise ValueError("Invalid credentials")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn)
         row=conn.execute("SELECT salt,password_hash FROM customer_account WHERE id=?",(account,)).fetchone()
@@ -109,7 +110,7 @@ class Portal:
         key=hashlib.sha256(token.encode()).hexdigest()
         session=self.sessions.get(key)
         if session:
-            with sqlite3.connect(self.db) as conn:
+            with closing(sqlite3.connect(self.db)) as conn, conn:
                 row=conn.execute("SELECT salt FROM customer_account WHERE id=?",(session[1],)).fetchone()
             if not row or not hmac.compare_digest(row[0],session[3]):
                 self.sessions.pop(key,None)
@@ -163,7 +164,7 @@ class Portal:
             body='<p>Create a local account to see new cart requests placed while signed in. Existing guest orders cannot be claimed by email. No email verification or password recovery service is enabled.</p><h2>Sign in</h2><form action="/account/login" method="post">'+fields+'<label>Password <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="current-password"></label><button>Sign in</button></form><h2>Create account</h2><form action="/account/register" method="post">'+fields+'<label>Password <input type="password" name="password" required minlength="12" maxlength="256" autocomplete="new-password"></label><button>Create local account</button></form>'
             return self.respond(handler,200,page("Customer account",body))
         account=session[1]
-        with sqlite3.connect(self.db) as conn:
+        with closing(sqlite3.connect(self.db)) as conn, conn:
             schema(conn)
             row=conn.execute("SELECT username FROM customer_account WHERE id=?",(account,)).fetchone()
             if not row:
