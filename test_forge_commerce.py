@@ -116,6 +116,14 @@ class CommerceTests(unittest.TestCase):
             self.assertEqual(follow["rows"][0]["id"],last["id"])
             self.assertEqual(contact_page(db,config,50,1,"follow-up")["rows"],[])
             self.assertEqual(contact_page(db,config,50,0,"new")["total"],54)
+            self.assertEqual(contact_page(db,config,50,0,"all","BUYER54@")["total"],1)
+            self.assertEqual(contact_page(db,config,50,0,"new","Buyer 54")["total"],0)
+            self.assertEqual(contact_page(db,config,50,0,"follow-up","Buyer 54")["rows"][0]["id"],last["id"])
+            self.assertEqual(contact_page(db,config,50,0,"all","%")["total"],0)
+            self.assertEqual(contact_page(db,config,50,0,"all","' OR 1=1 --")["total"],0)
+            for invalid in (None,"x"*255,"\n"):
+                with self.assertRaises(ValueError):
+                    contact_page(db,config,search=invalid)
             for label in ("missing",None,True,["new"]):
                 with self.assertRaises(ValueError):
                     contact_page(db,config,50,0,label)

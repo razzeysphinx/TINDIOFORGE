@@ -122,21 +122,29 @@ def customers(db,config):
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(id=i,email=e,name=n,requests=count,label=label,note=note,revision=revision) for i,e,n,count,label,note,revision in conn.execute("SELECT c.id,c.email,c.name,count(o.id),COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id LEFT JOIN cart_contact_profile p ON p.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
-def contact_page(db,config,limit=50,offset=0,label="all"):
+def contact_page(db,config,limit=50,offset=0,label="all",search=""):
     """Bounded contacts with optional operational label and per-contact counts."""
     if type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000 or not isinstance(label,str) or label not in ("all",*CONTACT_LABELS):
         raise ValueError("Invalid contact page")
+    if not isinstance(search,str) or len(search)>254 or any(ord(ch)<32 or ord(ch)==127 for ch in search):
+        raise ValueError("Invalid contact search")
+    search=search.strip()
     with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         predicate="(?='all' OR COALESCE(p.label,'new')=?)"
-        total=conn.execute("SELECT count(*) FROM cart_customer c LEFT JOIN cart_contact_profile p ON p.customer_id=c.id WHERE "+predicate,(label,label)).fetchone()[0]
+        params=(label,label)
+        if search:
+            # Literal substring, not SQL wildcard syntax; ASCII-insensitive SQLite lower.
+            predicate+=" AND (instr(lower(c.name),lower(?))>0 OR instr(lower(c.email),lower(?))>0)"
+            params=(*params,search,search)
+        total=conn.execute("SELECT count(*) FROM cart_customer c LEFT JOIN cart_contact_profile p ON p.customer_id=c.id WHERE "+predicate,params).fetchone()[0]
         rows=[dict(id=i,email=e,name=n,requests=count,label=tag,note=note,revision=revision) for i,e,n,count,tag,note,revision in conn.execute("""
           SELECT c.id,c.email,c.name,
                  (SELECT count(*) FROM cart_order o WHERE o.customer_id=c.id),
                  COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0)
           FROM cart_customer c LEFT JOIN cart_contact_profile p ON p.customer_id=c.id
-          WHERE """+predicate+" ORDER BY c.id LIMIT ? OFFSET ?",(label,label,limit,offset))]
+          WHERE """+predicate+" ORDER BY c.id LIMIT ? OFFSET ?",(*params,limit,offset))]
         return {"rows":rows,"total":total}
 
 def update_contact(db,config,customer_id,revision,label,note):

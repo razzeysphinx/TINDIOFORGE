@@ -224,7 +224,8 @@ def handler(root,api,password):
                         body+='<details><summary>Stock history — '+escape(sku)+'</summary><ul>'+"".join('<li>'+escape(str(e["previous"])+" → "+str(e["current"])+" · "+e["reason"]+(" · Cart #"+str(e["order_id"]) if e["order_id"] is not None else "")+" · "+e["created_at"])+'</li>' for e in events)+'</ul></details>'
                 body+='</section><section><h2>Customer directory</h2><p>Local order contacts only; email addresses are not verified identities. Keep notes relevant to order administration; do not include sensitive information.</p>'
                 contact_offset=(contact_index-1)*50
-                contacts=commerce.contact_page(db,config,50,contact_offset,contact_filter)
+                contacts=commerce.contact_page(db,config,50,contact_offset,contact_filter,session[2])
+                body+='<form method="post" action="/contact-search">'+csrf+hidden("status",state_filter)+hidden("page",page_index)+hidden("contact_label",contact_filter)+'<label>Search contact name or email <input name="search" maxlength="254" value="'+escape(session[2],quote=True)+'"></label><button>Search contacts</button><button name="clear" value="yes">Clear contact search</button></form><p>Search is stored only for this operator session; not in the URL or database. ASCII case-insensitive literal matching.</p>'
                 body+='<form method="get" action="/">'+hidden("status",state_filter)+hidden("page",page_index)+'<label>Filter contact label <select name="contact_label" aria-label="Filter contact label">'+"".join('<option'+(" selected" if tag==contact_filter else "")+'>'+tag+'</option>' for tag in ("all",*commerce.CONTACT_LABELS))+'</select></label><button>Apply contact filter</button></form>'
                 body+="<p>"+str(contacts["total"])+" contacts · Page "+str(contact_index)+"</p>"
                 for c in contacts["rows"]:
@@ -276,7 +277,7 @@ def handler(root,api,password):
                     if len(sessions)>=20:
                         return self.login_page(429,"Too many operator sessions.")
                     key=secrets.token_urlsafe(32)
-                    sessions[key]=(now+3600,secrets.token_urlsafe(32))
+                    sessions[key]=(now+3600,secrets.token_urlsafe(32),"")
                     attempts.clear()
                     return self.redirect(cookie_name+"="+key+"; HttpOnly; SameSite=Strict; Path=/; Max-Age=3600")
                 if not session or not hmac.compare_digest(fields.pop("csrf",""),session[1]):
@@ -284,6 +285,16 @@ def handler(root,api,password):
                 if self.path=="/logout" and not fields:
                     sessions.pop(key,None)
                     return self.redirect(cookie_name+"=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0")
+                if self.path=="/contact-search":
+                    if set(fields) not in ({"status","page","contact_label","search"},{"status","page","contact_label","search","clear"}):
+                        raise ValueError()
+                    status,label=fields["status"],fields["contact_label"]
+                    number=int(fields["page"])
+                    search=fields["search"]
+                    if status not in ("all","pending","accepted","declined","cancelled","fulfilled") or label not in ("all",*commerce.CONTACT_LABELS) or not 1<=number<=100000 or len(search)>254 or any(ord(ch)<32 or ord(ch)==127 for ch in search) or fields.get("clear","yes")!="yes":
+                        raise ValueError()
+                    sessions[key]=(session[0],session[1],"" if "clear" in fields else search.strip())
+                    return self.reply(303,location="/?status="+status+"&page="+str(number)+"&contact_label="+label)
                 settings=api.project_settings()
                 if self.path=="/status" and set(fields)=={"id","status"}:
                     api.set_status(db,int(fields["id"]),fields["status"],settings)
