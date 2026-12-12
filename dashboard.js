@@ -766,6 +766,10 @@ for(const scope of ["home","page"]){
 }
 el("logout").addEventListener("click",()=>{inspectorSelection.home=null;inspectorSelection.page=null;for(const scope of ["home","page"])renderInlineContent(scope,null);});
 function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
+    const page=container.id==="page-layers",blocks=page?pageVisualBlocks:projectComponents;
+    function componentKeys(node){
+        return node.children?node.children.flatMap(componentKeys):[node.block.key];
+    }
     const tree=layoutTree(plan),dragScope={};
     const oldFocus=container.contains(document.activeElement)?document.activeElement.dataset.layerAction:null;
     container.replaceChildren();
@@ -814,6 +818,24 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
                     snapshot();nodes.splice(i,1,...node.children);apply(flattenLayoutTree(tree));message("Group dissolved; child order preserved");
                 });
                 row.append(width,dissolve);
+                const keys=componentKeys(node);
+                if(keys.every(k=>k.startsWith("component:")&&blocks[Number(k.slice(10))])){
+                    const duplicate=document.createElement("button");duplicate.type="button";duplicate.textContent="Duplicate group";
+                    duplicate.setAttribute("aria-label","Duplicate "+name);duplicate.dataset.layerAction=id+":duplicate";
+                    duplicate.disabled=blocks.length+keys.length>5;
+                    duplicate.addEventListener("click",()=>{
+                        if(!duplicate.isConnected||blocks!==(page?pageVisualBlocks:projectComponents)||blocks.length+keys.length>5)return;
+                        const copies=keys.map(k=>structuredClone(blocks[Number(k.slice(10))]));
+                        const remap=new Map(keys.map((k,index)=>[k,"component:"+(blocks.length+index)]));
+                        function clone(n){return n.children?{width:n.width,children:n.children.map(clone)}:{block:{...n.block,key:remap.get(n.block.key)}};}
+                        const copy=clone(node);
+                        snapshot();nodes.splice(i+1,0,copy);blocks.push(...copies);
+                        if(page){pageVisualEpoch++;clearPageComponent();}
+                        else{componentEditIndex=-1;renderProjectComponents();}
+                        apply(flattenLayoutTree(tree));message("Component group duplicated");
+                    });
+                    row.append(duplicate);
+                }
             }
             li.append(row);if(node.children)li.append(renderNodes(node.children,depth+1,{node,siblings:nodes}));list.append(li);
         });return list;
@@ -1300,14 +1322,15 @@ function insertSection(page){
     if(start+blocks.length>5)throw Error("Insertion would exceed five components; existing blocks unchanged");
     const remapped=canvas.map(b=>({...b,key:"component:"+(start+Number(b.key.slice(10)))}));
     let placed=null;
-    if(el("section-insertion-position").value==="after"){
+    const position=el("section-insertion-position").value;
+    if(position==="after"||position==="before"){
         if(!el(page?"page-layout-enabled":"canvas-enabled").checked)throw Error("Enable custom layout and select a block first");
         const tree=layoutTree(page?pageVisualLayout:canvasState),insert=layoutTree(remapped),key=inspectorSelection[page?"page":"home"];
         function place(nodes,depth=0){
             const index=nodes.findIndex(node=>node.block?.key===key);
             if(index>=0){
                 if(depth+Math.max(0,...insert.map(layerGroupDepth))>8)throw Error("Insertion would exceed eight group levels; existing blocks unchanged");
-                nodes.splice(index+1,0,...insert);return true;
+                nodes.splice(index+(position==="after"?1:0),0,...insert);return true;
             }
             return nodes.some(node=>node.children&&place(node.children,depth+1));
         }

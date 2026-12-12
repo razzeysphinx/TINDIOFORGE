@@ -187,6 +187,14 @@ def main():
                     assert order[index+1:index+3]==["component:1","component:2"],order
                     page.get_by_role("button",name="Undo layout change").click()
                     expect(page.locator("#project-components > li")).to_have_count(1)
+                    page.get_by_label("Section insertion position").select_option("before")
+                    page.get_by_role("button",name="Insert section into home").click()
+                    expect(page.locator("#message")).to_have_text("Section copied; existing components preserved")
+                    order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
+                    index=order.index("section:catalog")
+                    assert order[index-2:index]==["component:1","component:2"],order
+                    page.get_by_role("button",name="Undo layout change").click()
+                    expect(page.locator("#project-components > li")).to_have_count(1)
                     page.get_by_label("Section insertion position").select_option("append")
                     page.get_by_role("button",name="Insert section into home").click()
                     expect(page.locator("#message")).to_have_text("Section copied; existing components preserved")
@@ -707,6 +715,20 @@ def main():
                     page.get_by_role("button",name="Duplicate page component 1",exact=True).click()
                     grouped=json.loads(page.locator("#page-canvas-config").input_value())
                     assert next(b for b in grouped if b["key"]=="component:1")["group"]=="continue"
+                    page_layers.get_by_role("button",name="Duplicate Group 1 · Team services",exact=True).click()
+                    expect(page.locator("#message")).to_have_text("Component group duplicated")
+                    expect(page.locator("#page-component-list li")).to_have_count(4)
+                    duplicated=json.loads(page.locator("#page-canvas-config").input_value())
+                    new_start=next(b for b in duplicated if b["key"]=="component:2")
+                    assert new_start["group"]=="start" and new_start["group_span"]=="half" and new_start["column"]=="7",new_start
+                    assert next(b for b in duplicated if b["key"]=="component:3")["group"]=="continue"
+                    for duplicate in page_layers.get_by_role("button",name="Duplicate Group 1 · Team services",exact=True).all():
+                        expect(duplicate).to_be_disabled()
+                    page.get_by_role("button",name="Undo page layout").click()
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==grouped
+                    page.get_by_role("button",name="Redo page layout").click()
+                    assert json.loads(page.locator("#page-canvas-config").input_value())==duplicated
+                    page.get_by_role("button",name="Undo page layout").click()
                     page.get_by_role("button",name="Remove page component 1",exact=True).click()
                     remaining=json.loads(page.locator("#page-canvas-config").input_value())
                     survivor=next(b for b in remaining if b["key"]=="component:0")
