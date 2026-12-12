@@ -168,3 +168,5 @@ Added reversible owner-scoped project archive/restore with optimistic revision i
 Operator inbox now shows actual status counts, filters requests/carts by status, and limits each rendered inbox list to 50 entries per page. Contacts and inventory still load in full; this is not production-scale query pagination. Variant stock change audit captures successful allocations, releases and manual adjustments in the same transaction, with recent history in operator UI; no retroactive history fabricated. Added browser archive/restore, status filter and stock audit checks. CI pending.
 
 Added optional Vue interactive catalog/cart build alongside React, with native fallback and local-only script route. Both client adapters now bundle only public item names and variant price/SKU, excluding stock and hidden catalog data. React reset event handling repaired. Browser builds and fallback tests pending.
+
+Browser run 48816542902 built and exercised Vue-client successfully, then failed in the operator test because the new filter and cart action labels overlapped. Scoped cart action selector to its actual form; rerun pending.
