@@ -1431,7 +1431,7 @@ function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id
 function businessContext(){return {industry:el("generator").elements.namedItem("industry").value,items:el("generator").elements.namedItem("items").value.split("\n").map(x=>x.trim()).filter(Boolean)};}
 function businessDraftKey(){return JSON.stringify([businessContext(),businessFields()]);}
 let observedBusinessDraft=businessDraftKey();
-function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();renderDurationEditor();resetProviderEditor();renderProviderEditor();}
+function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();renderDurationEditor();resetProviderEditor();renderProviderEditor();renderStockEditor();}
 function chosenBusinessPreset(){return businessPresets.find(r=>String(r.id)===el("business-preset-select").value);}
 function businessPresetControls(){
  const row=chosenBusinessPreset(),loaded=loadedBusinessPreset;
@@ -1583,7 +1583,7 @@ for(const id of [...businessFieldIds,"industry","items"]){
   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();resetCartHistory();
   if(["commerce-config","stock-config","industry","items"].includes(id))resetCartEditor();
   else el("cart-editor-status").textContent="";
-  renderCartEditor();renderHoursEditor();renderDurationEditor();if(["providers-config","industry","items"].includes(id))resetProviderEditor();renderProviderEditor();
+  renderCartEditor();renderHoursEditor();renderDurationEditor();if(["providers-config","industry","items"].includes(id))resetProviderEditor();renderProviderEditor();renderStockEditor();
  });
 }
 for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
@@ -1777,6 +1777,60 @@ el("provider-apply").addEventListener("click",()=>{
 for(const event of ["input","change"])el("provider-editor").addEventListener(event,e=>e.stopPropagation());
 el("logout").addEventListener("click",()=>{resetProviderEditor();renderProviderEditor();});
 renderProviderEditor();
+
+let stockBusy=false;
+function stockDraft(){
+ const rows=Object.create(null);
+ for(const line of el("stock-config").value.split("\n").filter(s=>s.trim())){
+  const i=line.lastIndexOf("|"),name=line.slice(0,i).trim(),raw=line.slice(i+1).trim();
+  if(i<0||!name||Object.hasOwn(rows,name)||!/^\d{1,7}$/.test(raw)||Number(raw)>1000000)throw Error("Repair advanced stock rows before visual editing.");
+  rows[name]=Number(raw);
+ }
+ return rows;
+}
+function renderStockEditor(){
+ const list=el("initial-stock-rows"),items=applicationCatalog(),module=businessProfiles.find(p=>p.id===businessContext().industry)?.module;
+ let active=module==="quantity"&&!stockBusy,rows;
+ list.replaceChildren();
+ try{rows=stockDraft();}catch(err){active=false;el("initial-stock-status").textContent=err.message;}
+ const incompatible=!!el("commerce-config").value.trim();
+ if(rows&&Object.keys(rows).some(name=>!items.includes(name))){active=false;el("initial-stock-status").textContent="Repair stock rows for missing catalog items.";}
+ for(const item of items){
+  const label=document.createElement("label"),input=document.createElement("input");label.textContent="Initial quantity for "+item+" ";input.type="number";input.min="0";input.max="1000000";input.step="1";input.value=rows&&Object.hasOwn(rows,item)?rows[item]:"";input.dataset.stockItem=item;input.disabled=!active||incompatible;label.append(input);list.append(label);
+ }
+ el("initial-stock-apply").disabled=!active||incompatible||!items.length;
+ el("initial-stock-clear").disabled=!active||!Object.keys(rows??{}).length;
+}
+async function commitStock(rows){
+ if(stockBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,key=businessDraftKey();
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&key===businessDraftKey();
+ stockBusy=true;renderStockEditor();el("initial-stock-status").textContent="Validating initial inventory…";
+ try{
+  const settings=businessBrief(),raw=el("commerce-config").value.trim();settings.stock=rows;
+  const result=await api("/business/validate",{...businessContext(),business_settings:settings,commerce:raw?JSON.parse(raw):null});
+  if(!unchanged())return;
+  el("stock-config").value=Object.entries(result.business_settings.stock).map(([name,qty])=>name+" | "+qty).join("\n");
+  el("stock-config").dispatchEvent(new Event("input",{bubbles:true}));
+  el("initial-stock-status").textContent="Initial catalog stock updated; no live inventory changed.";
+ }catch(err){if(unchanged())el("initial-stock-status").textContent="Stock not changed. Check catalog and business settings. ("+err.message+")";}
+ finally{stockBusy=false;renderStockEditor();}
+}
+el("initial-stock-apply").addEventListener("click",()=>{
+ try{
+  const rows=Object.create(null);
+  for(const input of el("initial-stock-rows").querySelectorAll("input")){
+   if(!/^\d{1,7}$/.test(input.value)||Number(input.value)>1000000)throw Error("Enter an integer quantity from 0 to 1000000 for every item.");
+   rows[input.dataset.stockItem]=Number(input.value);
+  }
+  commitStock(rows);
+ }catch(err){el("initial-stock-status").textContent=err.message;}
+});
+el("initial-stock-clear").addEventListener("click",()=>commitStock({}));
+for(const event of ["input","change"])el("initial-stock-editor").addEventListener(event,e=>e.stopPropagation());
+el("stock-config").addEventListener("input",()=>{el("initial-stock-status").textContent="";});
+el("logout").addEventListener("click",()=>{el("initial-stock-status").textContent="";renderStockEditor();});
+renderStockEditor();
 
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
