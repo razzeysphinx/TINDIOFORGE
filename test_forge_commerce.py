@@ -52,3 +52,23 @@ class CommerceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 update_contact(db,config,contact["id"],0,"closed","Stale note")
             self.assertEqual(customers(db,config)[0]["note"],"Confirm pickup")
+
+    def test_bounded_cart_pages_and_consistent_counts(self):
+        from forge_commerce import order_page
+        config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            ids=[submit(db,config,{"name":"Buyer","email":"buyer@example.invalid","qty-a":"1"})["id"] for _ in range(55)]
+            transition(db,config,ids[0],"accepted")
+            transition(db,config,ids[1],"cancelled")
+            page=order_page(db,config)
+            self.assertEqual(page["total"],55)
+            self.assertEqual(page["counts"],{"pending":53,"accepted":1,"cancelled":1})
+            self.assertEqual([r["id"] for r in page["rows"]],list(reversed(ids[5:])))
+            pending=order_page(db,config,"pending",50,50)
+            self.assertEqual(pending["total"],53)
+            self.assertEqual([r["id"] for r in pending["rows"]],list(reversed(ids[2:5])))
+            self.assertEqual(order_page(db,config,"fulfilled")["rows"],[])
+            for args in (("unknown",50,0),("all",101,0),("all",True,0),("all",50,-1)):
+                with self.assertRaises(ValueError):
+                    order_page(db,config,*args)

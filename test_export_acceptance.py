@@ -1,5 +1,6 @@
 import datetime as dt
 import io,json,sqlite3,subprocess,sys,tempfile,time,unittest,zipfile,socket
+from contextlib import closing
 from pathlib import Path
 from urllib.request import urlopen,Request
 from urllib.parse import urlencode
@@ -52,12 +53,12 @@ class ExportAcceptance(unittest.TestCase):
                     with self.assertRaises(HTTPError) as error:
                         submit(item,{})
                     self.assertEqual(error.exception.code,400)
-                    with sqlite3.connect(Path(tmp)/"requests.db") as db:
+                    with closing(sqlite3.connect(Path(tmp)/"requests.db")) as db, db:
                         self.assertEqual(db.execute("SELECT name,item,industry,status FROM requests").fetchall(),[("Customer",item,industry,"pending")])
                     listed=json.loads(subprocess.check_output([sys.executable,"server.py","--list-requests"],cwd=tmp))
                     self.assertEqual(listed[0]["industry"],industry)
                     subprocess.check_call([sys.executable,"server.py","--set-status","1","accepted"],cwd=tmp)
-                    with sqlite3.connect(Path(tmp)/"requests.db") as db:
+                    with closing(sqlite3.connect(Path(tmp)/"requests.db")) as db, db:
                         self.assertEqual(db.execute("SELECT status FROM requests").fetchone(),("accepted",))
                     if industry=="clinic":
                         subprocess.check_call([sys.executable,"server.py","--reschedule","1",details["date"],"11:30"],cwd=tmp)

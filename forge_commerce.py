@@ -1,6 +1,7 @@
 """Local multi-item order requests and variant inventory; no payments or automatic confirmations."""
 import json,re,sqlite3
 from html import escape
+from contextlib import closing
 SKU=re.compile(r"[a-z0-9][a-z0-9-]{0,39}")
 EMAIL=re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 TRANSITIONS={"pending":{"accepted","declined","cancelled"},"accepted":{"fulfilled","cancelled"}}
@@ -36,6 +37,7 @@ def schema(conn,config):
     conn.execute("CREATE TABLE IF NOT EXISTS cart_stock_event(id INTEGER PRIMARY KEY,sku TEXT NOT NULL,previous INTEGER NOT NULL,current INTEGER NOT NULL,reason TEXT NOT NULL,order_id INTEGER,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+    conn.execute("CREATE INDEX IF NOT EXISTS cart_order_status_id ON cart_order(status,id DESC)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_profile(customer_id INTEGER PRIMARY KEY REFERENCES cart_customer(id),label TEXT NOT NULL DEFAULT 'new',note TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 1)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_event(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL,previous TEXT NOT NULL,current TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -64,7 +66,7 @@ def submit(db,config,fields,account_id=None):
     if not lines:
         raise ValueError("Choose at least one item")
     total=sum(v["price_minor"]*v["quantity"] for v in lines)
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         conn.execute("INSERT OR IGNORE INTO cart_customer(email,name) VALUES (?,?)",(email,name))
@@ -74,20 +76,36 @@ def submit(db,config,fields,account_id=None):
         rid=conn.execute("INSERT INTO cart_order(customer_id,name,email,currency,lines,total_minor,status,account_id) VALUES (?,?,?,?,?,?,'pending',?)",(customer,name,email,config["currency"],json.dumps(lines,ensure_ascii=False),total,account_id)).lastrowid
         return {"id":rid,"total_minor":total,"currency":config["currency"]}
 def orders(db,config):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(id=i,customer_id=c,name=n,email=e,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,c,n,e,u,l,t,s,d in conn.execute("SELECT id,customer_id,name,email,currency,lines,total_minor,status,created_at FROM cart_order ORDER BY id DESC")]
+def order_page(db,config,status="all",limit=50,offset=0):
+    """Return one bounded operator page and consistent status counts."""
+    if status not in ("all","pending","accepted","declined","cancelled","fulfilled") or type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+        raise ValueError("Invalid cart page")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        counts={key:count for key,count in conn.execute("SELECT status,count(*) FROM cart_order GROUP BY status")}
+        query="SELECT id,customer_id,name,email,currency,lines,total_minor,status,created_at FROM cart_order"
+        params=()
+        if status!="all":
+            query+=" WHERE status=?"
+            params=(status,)
+        query+=" ORDER BY id DESC LIMIT ? OFFSET ?"
+        rows=[dict(id=i,customer_id=c,name=n,email=e,currency=u,lines=json.loads(l),total_minor=t,status=s,created_at=d) for i,c,n,e,u,l,t,s,d in conn.execute(query,(*params,limit,offset))]
+        return {"rows":rows,"counts":counts,"total":sum(counts.values()) if status=="all" else counts.get(status,0)}
 CONTACT_LABELS=("new","active","follow-up","closed")
 def customers(db,config):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(id=i,email=e,name=n,requests=count,label=label,note=note,revision=revision) for i,e,n,count,label,note,revision in conn.execute("SELECT c.id,c.email,c.name,count(o.id),COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id LEFT JOIN cart_contact_profile p ON p.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
 def update_contact(db,config,customer_id,revision,label,note):
     if type(customer_id) is not int or type(revision) is not int or label not in CONTACT_LABELS or not isinstance(note,str) or len(note)>1000:
         raise ValueError("Invalid contact update")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         if not conn.execute("SELECT 1 FROM cart_customer WHERE id=?",(customer_id,)).fetchone():
@@ -100,7 +118,7 @@ def update_contact(db,config,customer_id,revision,label,note):
         return revision+1
 
 def stock(db,config,sku=None,quantity=None):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         allowed={v["sku"] for v in config["variants"]}
@@ -113,7 +131,7 @@ def stock(db,config,sku=None,quantity=None):
                 conn.execute("INSERT INTO cart_stock_event(sku,previous,current,reason) VALUES (?,?,?,'manual')",(sku,previous,quantity))
         return {k:v for k,v in conn.execute("SELECT sku,quantity FROM cart_stock ORDER BY sku") if k in allowed}
 def transition(db,config,order,status):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         row=conn.execute("SELECT status,lines FROM cart_order WHERE id=?",(order,)).fetchone()
@@ -137,14 +155,14 @@ def transition(db,config,order,status):
         conn.execute("UPDATE cart_order SET status=? WHERE id=?",(status,order))
         conn.execute("INSERT INTO cart_event(order_id,previous,status) VALUES (?,?,?)",(order,previous,status))
 def history(db,config,order):
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(previous=p,status=s,created_at=t) for p,s,t in conn.execute("SELECT previous,status,created_at FROM cart_event WHERE order_id=? ORDER BY id",(order,))]
 
 def cancel_pending_owned(db,account_id,order_id):
     """Owner may cancel only a pending request; never release accepted stock here."""
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='cart_order'").fetchone():
             raise ValueError("Order unavailable")
@@ -157,7 +175,7 @@ def cancel_pending_owned(db,account_id,order_id):
 def stock_history(db,config,sku,limit=20):
     if sku not in {v["sku"] for v in config["variants"]} or type(limit) is not int or not 1<=limit<=100:
         raise ValueError("Invalid stock history request")
-    with sqlite3.connect(db) as conn:
+    with closing(sqlite3.connect(db)) as conn, conn:
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(previous=p,current=c,reason=r,order_id=o,created_at=t) for p,c,r,o,t in conn.execute("SELECT previous,current,reason,order_id,created_at FROM cart_stock_event WHERE sku=? ORDER BY id DESC LIMIT ?",(sku,limit))]

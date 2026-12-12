@@ -18,3 +18,5 @@ Next increment: 48 first-party components, 22 layouts, responsive grid resize ha
 Third increment: 13 pinned research records, industry starter design and first-party suggestions, stricter lockfile identity parsing and static link names. First nesting commit 0bc01a0 all 3 workflows passed. Resize commit 047de65 registry and Docker passed; browser builder and accessibility steps passed, full workflow last observed running. Verify new commit CI. No untrusted source imports, paid integrations or deployment.
 
 50242fd regression identified by Registry CI: component recommendation loop overwrote the name field. Fixed variable shadowing and added explicit assertion for empty name. Latest fix awaits CI. The resize batch 047de65 is fully green.
+
+Corrective c8591b7 registry 48924751704 (103 tests) and Docker 48924751718 passed, browser pending at last observation. New increment closes commerce SQLite connections and adds bounded SQL cart inbox pagination, including status counts. Existing legacy request and contact list reads remain unbounded. CI pending.
