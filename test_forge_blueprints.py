@@ -13,9 +13,9 @@ class BlueprintTests(unittest.TestCase):
         for industry,label in (("restaurant","Menu"),("clinic","Services"),("retail","Products")):
             result=recommend(service,token,industry)
             self.assertEqual(result["catalog_label"],label)
-            self.assertEqual(len(result["first_party_components"]),3)
+            self.assertEqual(len(result["first_party_components"]),5)
             self.assertTrue(result["required_business_information"])
-            self.assertEqual(len({row["id"] for row in result["first_party_components"]}),3)
+            self.assertEqual(len({row["id"] for row in result["first_party_components"]}),5)
         with self.assertRaises(ValueError):
             recommend(service,token,"unknown")
         with self.assertRaises(PermissionError):
