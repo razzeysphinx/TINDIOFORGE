@@ -250,3 +250,5 @@ Verified 5247169 fully green: Registry 48992253570, Docker 48992253587, Browser 
 F05 visual initial catalog stock authoring sets all catalog quantities atomically, supports zero stock and disabling stock, rejects malformed rows and variant cart conflicts, validates using existing business endpoint. Initial stock is authored only, not live inventory. Browser regression checks zero stock and disabling; CI pending.
 
 Confirmed 9ef8339 all green: Registry 48993030324, Docker 48993030275, Browser 48993030286. F05 direct first/last sibling ordering for blocks and whole groups in home and secondary-page layer panels; preserves nesting, uses existing unified undo/redo, disables boundary actions and keeps accessible focus. Browser regression exercises nested and page group ordering and undo. CI pending.
+
+F05 searchable home/page layer trees filter labels without changing layout, preserve ancestor context, announce match counts and keep all-sibling ordering semantics. Queries are cleared on project/page load. Browser regression exercises no-match and matching layer visibility. CI pending.
