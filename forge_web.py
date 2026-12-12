@@ -153,7 +153,7 @@ def handler(service):
             # Keep public and unrelated routes at the small default limit.
             if path.path in {"/projects/save","/preview","/generate","/quality","/source/list","/source/read","/framework/export"}:
                 limit=4*1024*1024
-            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save","/application/presets/save","/application/presets/read","/business/presets/save","/business/presets/read"}:
+            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save","/application/presets/save","/application/presets/read","/business/presets/save","/business/presets/read","/business/validate"}:
                 limit=512*1024
             elif path.path in {"/components/preview","/components/presets/save"}:
                 limit=64*1024
@@ -298,6 +298,12 @@ def handler(service):
                 service.auth.identity(self.token())
                 from forge_application import normalize as normalize_application
                 return normalize_application(data['application'],data['items'])
+            if path.path=="/business/validate":
+                service.auth.identity(self.token())
+                from forge_business_presets import validate
+                if set(data)!={"industry","items","business_settings","commerce"}:
+                    raise ValueError("Invalid business validation request")
+                return validate(data["industry"],data["items"],data["business_settings"],data["commerce"])
             if path.path=="/business/presets/read":
                 return business_presets.read(self.token(),**data)
             if path.path=="/business/presets/save":

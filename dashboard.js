@@ -1423,7 +1423,7 @@ el("application-preset-confirm").addEventListener("change",applicationPresetCont
 for(const event of ["input","change"])el("application-preset-controls").addEventListener(event,e=>e.stopPropagation());
 el("logout").addEventListener("click",()=>{applicationPresetEpoch++;applicationPresets=[];loadedApplicationPreset=null;el("application-preset-select").replaceChildren(new Option("Choose saved settings",""));el("application-preset-name").value="";el("application-preset-status").textContent="";el("application-preset-confirm").checked=false;applicationPresetControls();});
 applicationPresetControls();
-function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
+function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";resetCartEditor();renderCartEditor();}
 const businessFieldIds=["slot-capacity","slot-minutes","service-minutes","providers-config","hours-config","stock-config","commerce-config"];
 let businessPresets=[],loadedBusinessPreset=null,businessPresetUndo=null,businessPresetEpoch=0,businessPresetBusy=false;
 function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id,el(id).value]));}
@@ -1488,7 +1488,7 @@ el("business-preset-undo").addEventListener("click",()=>{
  const undo=businessPresetUndo;
  if(!undo||undo.project!==currentProject||JSON.stringify(undo.context)!==JSON.stringify(businessContext()))return;
  for(const id of businessFieldIds)el(id).value=undo.fields[id];
- loadedBusinessPreset=undo.loaded;el("business-preset-name").value=undo.name;businessPresetUndo=null;businessPresetControls();queuePreview();el("business-preset-status").textContent="Business settings application undone.";
+ loadedBusinessPreset=undo.loaded;el("business-preset-name").value=undo.name;businessPresetUndo=null;businessPresetControls();resetCartEditor();renderCartEditor();queuePreview();el("business-preset-status").textContent="Business settings application undone.";
 });
 for(const id of [...businessFieldIds,"industry","items"]){
  const input=businessFieldIds.includes(id)?el(id):el("generator").elements.namedItem(id);
@@ -1498,6 +1498,76 @@ for(const event of ["input","change"])el("business-preset-controls").addEventLis
 el("logout").addEventListener("click",()=>{businessPresetEpoch++;businessPresets=[];loadedBusinessPreset=null;businessPresetUndo=null;el("business-preset-select").replaceChildren(new Option("Choose saved settings",""));el("business-preset-name").value="";el("business-preset-status").textContent="";el("business-preset-confirm").checked=false;businessPresetControls();});
 businessPresetControls();
 
+let cartEditSKU=null,cartEditorBusy=false;
+const cartCurrencies=["PHP","USD","EUR","GBP","SGD","AUD","CAD"];
+function cartDraft(){
+ const raw=el("commerce-config").value.trim(),config=raw?JSON.parse(raw):null;
+ if(config===null)return null;
+ const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+ if(!exact(config,["currency","variants"])||!cartCurrencies.includes(config.currency)||!Array.isArray(config.variants)||config.variants.length<1||config.variants.length>20||new Set(config.variants.map(v=>v?.sku)).size!==config.variants.length||config.variants.some(v=>!exact(v,["sku","item","label","price_minor","stock"])||typeof v.sku!=="string"||!/^[a-z0-9][a-z0-9-]{0,39}$/.test(v.sku)||typeof v.item!=="string"||typeof v.label!=="string"||!v.label.trim()||v.label.length>100||!Number.isSafeInteger(v.price_minor)||v.price_minor<0||v.price_minor>100000000||!Number.isSafeInteger(v.stock)||v.stock<0||v.stock>1000000))throw Error("Correct advanced cart JSON before visual editing");
+ return config;
+}
+function resetCartEditor(){
+ cartEditSKU=null;
+ for(const k of ["sku","label","price","stock"])el("cart-"+k).value="";
+ el("cart-item").value="";el("cart-sku").disabled=false;
+ el("cart-variant-apply").textContent="Add cart variant";el("cart-editor-status").textContent="";
+}
+function renderCartEditor(){
+ const list=el("cart-variants"),select=el("cart-item"),selected=select.value,items=applicationCatalog();
+ select.replaceChildren(new Option("Choose catalog item",""),...items.map(i=>new Option(i,i)));select.value=items.includes(selected)?selected:"";
+ list.replaceChildren();let config;
+ try{config=cartDraft();}catch(err){el("cart-editor-status").textContent=err.message;for(const id of ["cart-variant-apply","cart-currency-apply","cart-validate"])el(id).disabled=true;return;}
+ if(config)el("cart-currency").value=config.currency;
+ const active=businessContext().industry==="retail"&&!el("stock-config").value.trim()&&!cartEditorBusy;
+ el("cart-variant-apply").disabled=!active||(!cartEditSKU&&config?.variants.length>=20);
+ el("cart-currency-apply").disabled=!active||!config;
+ el("cart-validate").disabled=cartEditorBusy;
+ for(const v of config?.variants||[]){
+  const li=document.createElement("li");li.textContent=v.sku+" · "+v.item+" · "+v.label+" · "+v.price_minor+" minor units · "+v.stock+" initial stock ";
+  const edit=document.createElement("button"),remove=document.createElement("button");edit.type=remove.type="button";edit.textContent="Edit";remove.textContent="Remove";
+  edit.setAttribute("aria-label","Edit cart variant "+v.sku);remove.setAttribute("aria-label","Remove cart variant "+v.sku);edit.disabled=remove.disabled=!active;
+  edit.addEventListener("click",()=>{cartEditSKU=v.sku;el("cart-sku").value=v.sku;el("cart-sku").disabled=true;select.value=items.includes(v.item)?v.item:"";el("cart-label").value=v.label;el("cart-price").value=v.price_minor;el("cart-stock").value=v.stock;el("cart-variant-apply").textContent="Update cart variant";el("cart-variant-apply").disabled=false;});
+  remove.addEventListener("click",()=>{const variants=config.variants.filter(x=>x.sku!==v.sku);commitCartDraft(variants.length?{currency:config.currency,variants}:null);});
+  li.append(edit,remove);list.append(li);
+ }
+}
+async function commitCartDraft(config,validateOnly=false){
+ if(cartEditorBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,context=businessContext(),fields=businessFields();
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&JSON.stringify(fields)===JSON.stringify(businessFields())&&JSON.stringify(context)===JSON.stringify(businessContext());
+ cartEditorBusy=true;renderCartEditor();
+ try{
+  const result=await api("/business/validate",{...context,business_settings:businessBrief(),commerce:config});
+  if(!unchanged())return;
+  if(!validateOnly){
+   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();applyCommerce(result.commerce);queuePreview();
+  }
+  el("cart-editor-status").textContent=validateOnly?"Business and cart settings validated.":"Cart draft updated; no live inventory changed.";
+ }catch(err){if(unchanged())el("cart-editor-status").textContent="Cart not changed. Verify profile, catalog, stock and prices. ("+err.message+")";}
+ finally{cartEditorBusy=false;renderCartEditor();}
+}
+el("cart-variant-apply").addEventListener("click",()=>{
+ try{
+  const config=cartDraft(),variants=[...(config?.variants||[])],sku=el("cart-sku").value.trim(),item=el("cart-item").value,label=el("cart-label").value.trim();
+  const price=el("cart-price").value,stock=el("cart-stock").value,price_minor=Number(price),quantity=Number(stock);
+  if(!/^[a-z0-9][a-z0-9-]{0,39}$/.test(sku)||!applicationCatalog().includes(item)||!label||!price||!stock||!Number.isSafeInteger(price_minor)||price_minor<0||price_minor>100000000||!Number.isSafeInteger(quantity)||quantity<0||quantity>1000000)throw Error("Enter valid SKU, item, label, price and stock");
+  const index=variants.findIndex(v=>v.sku===sku);
+  if(cartEditSKU===null&&index>=0)throw Error("SKU already exists; select Edit");
+  if(cartEditSKU!==null&&(sku!==cartEditSKU||index<0))throw Error("Select the existing variant again");
+  const next={sku,item,label,price_minor,stock:quantity};
+  if(index>=0)variants[index]=next;else variants.push(next);
+  if(variants.length>20)throw Error("Maximum 20 variants");
+  commitCartDraft({currency:config?.currency||el("cart-currency").value,variants});
+ }catch(err){el("cart-editor-status").textContent=err.message;}
+});
+el("cart-currency-apply").addEventListener("click",()=>{try{const config=cartDraft();if(config)commitCartDraft({...config,currency:el("cart-currency").value});}catch(err){el("cart-editor-status").textContent=err.message;}});
+el("cart-validate").addEventListener("click",()=>{try{commitCartDraft(cartDraft(),true);}catch(err){el("cart-editor-status").textContent=err.message;}});
+el("cart-variant-clear").addEventListener("click",()=>{resetCartEditor();renderCartEditor();});
+for(const input of [el("commerce-config"),el("stock-config"),el("generator").elements.namedItem("industry"),el("generator").elements.namedItem("items")])for(const event of ["input","change"])input.addEventListener(event,()=>{resetCartEditor();renderCartEditor();});
+for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
+for(const id of ["apply-plan","apply-starter"])el(id).addEventListener("click",()=>{resetCartEditor();renderCartEditor();});
+renderCartEditor();
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
 function chosenStarterPage(){return starterRows.find(r=>r.id===el("starter-pack").value)?.suggested_pages.find(p=>p.slug===el("starter-page-choice").value);}
