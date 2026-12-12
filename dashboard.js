@@ -1423,7 +1423,7 @@ el("application-preset-confirm").addEventListener("change",applicationPresetCont
 for(const event of ["input","change"])el("application-preset-controls").addEventListener(event,e=>e.stopPropagation());
 el("logout").addEventListener("click",()=>{applicationPresetEpoch++;applicationPresets=[];loadedApplicationPreset=null;el("application-preset-select").replaceChildren(new Option("Choose saved settings",""));el("application-preset-name").value="";el("application-preset-status").textContent="";el("application-preset-confirm").checked=false;applicationPresetControls();});
 applicationPresetControls();
-function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";resetCartEditor();renderCartEditor();}
+function applyCommerce(value,fromCart=false){if(!fromCart)resetCartHistory();el("commerce-config").value=value?JSON.stringify(value,null,2):"";resetCartEditor();renderCartEditor();}
 const businessFieldIds=["slot-capacity","slot-minutes","service-minutes","providers-config","hours-config","stock-config","commerce-config"];
 let businessPresets=[],loadedBusinessPreset=null,businessPresetUndo=null,businessPresetEpoch=0,businessPresetBusy=false;
 function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id,el(id).value]));}
@@ -1488,7 +1488,7 @@ el("business-preset-undo").addEventListener("click",()=>{
  const undo=businessPresetUndo;
  if(!undo||undo.project!==currentProject||JSON.stringify(undo.context)!==JSON.stringify(businessContext()))return;
  for(const id of businessFieldIds)el(id).value=undo.fields[id];
- loadedBusinessPreset=undo.loaded;el("business-preset-name").value=undo.name;businessPresetUndo=null;businessPresetControls();resetCartEditor();renderCartEditor();queuePreview();el("business-preset-status").textContent="Business settings application undone.";
+ loadedBusinessPreset=undo.loaded;el("business-preset-name").value=undo.name;businessPresetUndo=null;businessPresetControls();resetCartHistory();resetCartEditor();renderCartEditor();queuePreview();el("business-preset-status").textContent="Business settings application undone.";
 });
 for(const id of [...businessFieldIds,"industry","items"]){
  const input=businessFieldIds.includes(id)?el(id):el("generator").elements.namedItem(id);
@@ -1498,7 +1498,10 @@ for(const event of ["input","change"])el("business-preset-controls").addEventLis
 el("logout").addEventListener("click",()=>{businessPresetEpoch++;businessPresets=[];loadedBusinessPreset=null;businessPresetUndo=null;el("business-preset-select").replaceChildren(new Option("Choose saved settings",""));el("business-preset-name").value="";el("business-preset-status").textContent="";el("business-preset-confirm").checked=false;businessPresetControls();});
 businessPresetControls();
 
-let cartEditSKU=null,cartEditorBusy=false;
+let cartEditSKU=null,cartEditorBusy=false,cartUndo=[],cartRedo=[];
+function resetCartHistory(){cartUndo=[];cartRedo=[];}
+function cartHistoryControls(active){el("cart-undo").disabled=!active||!cartUndo.length;el("cart-redo").disabled=!active||!cartRedo.length;el("cart-history-status").textContent=cartUndo.length+" undo · "+cartRedo.length+" redo (authored cart only)";}
+function pushCartHistory(stack,value){stack.push(value);if(stack.length>20)stack.shift();}
 const cartCurrencies=["PHP","USD","EUR","GBP","SGD","AUD","CAD"];
 function cartDraft(){
  const raw=el("commerce-config").value.trim(),config=raw?JSON.parse(raw):null;
@@ -1519,9 +1522,10 @@ function renderCartEditor(){
  if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  select.value=items.includes(selected)?selected:"";
  list.replaceChildren();let config;
- try{config=cartDraft();}catch(err){el("cart-editor-status").textContent=err.message;for(const id of ["cart-variant-apply","cart-currency-apply","cart-validate","cart-item","cart-sku","cart-label","cart-price","cart-stock","cart-currency","cart-variant-clear"])el(id).disabled=true;return;}
+ try{config=cartDraft();}catch(err){cartHistoryControls(false);el("cart-editor-status").textContent=err.message;for(const id of ["cart-variant-apply","cart-currency-apply","cart-validate","cart-item","cart-sku","cart-label","cart-price","cart-stock","cart-currency","cart-variant-clear"])el(id).disabled=true;return;}
  if(config)el("cart-currency").value=config.currency;
  const active=businessContext().industry==="retail"&&!el("stock-config").value.trim()&&!cartEditorBusy;
+ cartHistoryControls(active);
  for(const id of ["cart-item","cart-label","cart-price","cart-stock","cart-currency","cart-variant-clear"])el(id).disabled=!active;
  el("cart-sku").disabled=!active||cartEditSKU!==null;
  el("cart-variant-apply").disabled=!active||(!cartEditSKU&&config?.variants.length>=20);
@@ -1536,16 +1540,19 @@ function renderCartEditor(){
   li.append(edit,remove);list.append(li);
  }
 }
-async function commitCartDraft(config,validateOnly=false){
+async function commitCartDraft(config,validateOnly=false,historyAction=null){
  if(cartEditorBusy||!token)return;
- const session=token,project=currentProject,epoch=businessPresetEpoch,context=businessContext(),fields=businessFields();
+ const previous=cartDraft(),session=token,project=currentProject,epoch=businessPresetEpoch,context=businessContext(),fields=businessFields();
  const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&JSON.stringify(fields)===JSON.stringify(businessFields())&&JSON.stringify(context)===JSON.stringify(businessContext());
  cartEditorBusy=true;renderCartEditor();el("cart-editor-status").textContent="Validating business and cart settings…";
  try{
   const result=await api("/business/validate",{...context,business_settings:businessBrief(),commerce:config});
   if(!unchanged())return;
   if(!validateOnly){
-   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();applyCommerce(result.commerce);queuePreview();
+   if(historyAction==="undo"){cartUndo.pop();pushCartHistory(cartRedo,previous);}
+   else if(historyAction==="redo"){cartRedo.pop();pushCartHistory(cartUndo,previous);}
+   else if(JSON.stringify(previous)!==JSON.stringify(result.commerce)){pushCartHistory(cartUndo,previous);cartRedo=[];}
+   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();applyCommerce(result.commerce,true);queuePreview();
   }
   el("cart-editor-status").textContent=validateOnly?"Business and cart settings validated.":"Cart draft updated; no live inventory changed.";
  }catch(err){if(unchanged())el("cart-editor-status").textContent="Cart not changed. Verify profile, catalog, stock and prices. ("+err.message+")";}
@@ -1568,9 +1575,10 @@ el("cart-variant-apply").addEventListener("click",()=>{
 el("cart-currency-apply").addEventListener("click",()=>{try{const config=cartDraft();if(config)commitCartDraft({...config,currency:el("cart-currency").value});}catch(err){el("cart-editor-status").textContent=err.message;}});
 el("cart-validate").addEventListener("click",()=>{try{commitCartDraft(cartDraft(),true);}catch(err){el("cart-editor-status").textContent=err.message;}});
 el("cart-variant-clear").addEventListener("click",()=>{resetCartEditor();renderCartEditor();});
-for(const input of [el("commerce-config"),el("stock-config"),el("generator").elements.namedItem("industry"),el("generator").elements.namedItem("items")])for(const event of ["input","change"])input.addEventListener(event,()=>{resetCartEditor();renderCartEditor();});
+for(const [id,action] of [["cart-undo","undo"],["cart-redo","redo"]])el(id).addEventListener("click",()=>{const stack=action==="undo"?cartUndo:cartRedo;if(stack.length&&!el(id).disabled)commitCartDraft(stack[stack.length-1],false,action);});
+for(const id of [...businessFieldIds,"industry","items"]){const input=businessFieldIds.includes(id)?el(id):el("generator").elements.namedItem(id);for(const event of ["input","change"])input.addEventListener(event,()=>{resetCartHistory();resetCartEditor();renderCartEditor();});}
 for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
-for(const id of ["apply-plan","apply-starter"])el(id).addEventListener("click",()=>{resetCartEditor();renderCartEditor();});
+el("apply-plan").addEventListener("click",()=>{businessPresetEpoch++;resetCartHistory();resetCartEditor();renderCartEditor();});
 renderCartEditor();
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
@@ -1596,7 +1604,7 @@ el("starter-page-add").addEventListener("click",async()=>{
 });
 el("logout").addEventListener("click",()=>{el("starter-page-choice").replaceChildren();el("starter-page-prompt").textContent="";el("starter-page-body").value="";});
 el("starter-pack").addEventListener("change",describeStarter);
-el("apply-starter").addEventListener("click",()=>{const row=starterRows.find(r=>r.id===el("starter-pack").value);if(!row)return;const f=el("generator");f.elements.namedItem("industry").value=row.industry;resetLibrarySearch("template");f.elements.namedItem("layout").value=row.layout;f.elements.namedItem("accent").value=row.accent;applyDesign(row.design);setSections(row);queuePreview();message("Starter applied; review existing business configuration");});
+el("apply-starter").addEventListener("click",()=>{const row=starterRows.find(r=>r.id===el("starter-pack").value);if(!row)return;const f=el("generator");f.elements.namedItem("industry").value=row.industry;resetLibrarySearch("template");f.elements.namedItem("layout").value=row.layout;f.elements.namedItem("accent").value=row.accent;applyDesign(row.design);setSections(row);businessPresetEpoch++;resetCartHistory();resetCartEditor();renderCartEditor();queuePreview();message("Starter applied; review existing business configuration");});
 async function loadAuditCatalog(){auditRows=await api("/audit-catalog");renderAuditCatalog();}
 function renderAuditCatalog(){const q=el("audit-search").value.toLowerCase(),list=el("audit-results");list.replaceChildren();for(const row of auditRows.filter(r=>[r.title,r.category,r.path,r.decision].join(" ").toLowerCase().includes(q))){const li=document.createElement("li"),h=document.createElement("strong"),p=document.createElement("p"),a=document.createElement("a");h.textContent=row.title+" · "+row.decision;p.textContent=row.review+" | "+row.license+" | "+row.sha.slice(0,8);a.textContent="Pinned source";a.href=row.source_url;a.target="_blank";a.rel="noopener noreferrer";li.append(h,p,a);if(row.decision==="candidate"&&!el("admin").hidden){const button=document.createElement("button");button.type="button";button.textContent="Register candidate";button.addEventListener("click",async()=>{try{const result=await api("/audit-catalog/register",{id:row.id});await search();message("Candidate #"+result.resource_id+" registered; "+result.status);}catch(err){message(err.message);}});li.append(button);}list.append(li);}}
 el("audit-search").addEventListener("input",renderAuditCatalog);
