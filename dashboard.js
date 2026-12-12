@@ -1431,7 +1431,7 @@ function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id
 function businessContext(){return {industry:el("generator").elements.namedItem("industry").value,items:el("generator").elements.namedItem("items").value.split("\n").map(x=>x.trim()).filter(Boolean)};}
 function businessDraftKey(){return JSON.stringify([businessContext(),businessFields()]);}
 let observedBusinessDraft=businessDraftKey();
-function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();renderDurationEditor();}
+function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();renderDurationEditor();resetProviderEditor();renderProviderEditor();}
 function chosenBusinessPreset(){return businessPresets.find(r=>String(r.id)===el("business-preset-select").value);}
 function businessPresetControls(){
  const row=chosenBusinessPreset(),loaded=loadedBusinessPreset;
@@ -1583,7 +1583,7 @@ for(const id of [...businessFieldIds,"industry","items"]){
   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();resetCartHistory();
   if(["commerce-config","stock-config","industry","items"].includes(id))resetCartEditor();
   else el("cart-editor-status").textContent="";
-  renderCartEditor();renderHoursEditor();renderDurationEditor();
+  renderCartEditor();renderHoursEditor();renderDurationEditor();if(["providers-config","industry","items"].includes(id))resetProviderEditor();renderProviderEditor();
  });
 }
 for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
@@ -1715,6 +1715,64 @@ for(const event of ["input","change"])el("duration-editor").addEventListener(eve
 el("service-minutes").addEventListener("input",()=>{el("duration-status").textContent="";renderDurationEditor();});
 el("logout").addEventListener("click",()=>{el("duration-minutes").value="";el("duration-status").textContent="";});
 renderDurationEditor();
+
+let providerBusy=false,providerEditing=null;
+function providerDraft(){
+ const rows=Object.create(null);
+ for(const line of el("providers-config").value.split("\n").filter(s=>s.trim())){
+  const [name,raw,...services]=line.split("|").map(s=>s.trim());
+  if(!name||name.length>100||Object.hasOwn(rows,name)||!/^\d{1,3}$/.test(raw??"")||Number(raw)<1||Number(raw)>500||!services.length||services.some(s=>!s)||new Set(services).size!==services.length)throw Error("Repair advanced provider rows before visual editing.");
+  rows[name]={capacity:Number(raw),services};
+ }
+ return rows;
+}
+function resetProviderEditor(){
+ providerEditing=null;el("provider-name").value="";el("provider-capacity").value="";for(const option of el("provider-services").options)option.selected=false;el("provider-apply").textContent="Add appointment provider";el("provider-status").textContent="";
+}
+function renderProviderEditor(){
+ const select=el("provider-services"),selected=new Set(Array.from(select.selectedOptions,o=>o.value)),items=applicationCatalog(),list=el("provider-list");
+ if(JSON.stringify(Array.from(select.options,o=>o.value))!==JSON.stringify(items))select.replaceChildren(...items.map(item=>new Option(item,item,false,selected.has(item))));
+ list.replaceChildren();let rows;
+ const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module,capacity=Number(el("slot-capacity").value);
+ let active=module==="appointment"&&Number.isInteger(capacity)&&capacity>=1&&capacity<=500&&!providerBusy;
+ try{rows=providerDraft();}catch(err){active=false;el("provider-status").textContent=err.message;}
+ el("provider-name").disabled=!active||providerEditing!==null;el("provider-capacity").disabled=!active;el("provider-services").disabled=!active;
+ el("provider-clear").disabled=!active;el("provider-apply").disabled=!active||(!providerEditing&&Object.keys(rows??{}).length>=20);
+ for(const [name,row] of Object.entries(rows??{})){
+  const li=document.createElement("li"),edit=document.createElement("button"),remove=document.createElement("button");
+  li.textContent=name+" · "+row.capacity+" capacity · "+row.services.join(", ")+" ";edit.type=remove.type="button";edit.textContent="Edit";remove.textContent="Remove";edit.setAttribute("aria-label","Edit provider "+name);remove.setAttribute("aria-label","Remove provider "+name);edit.disabled=remove.disabled=!active;
+  edit.addEventListener("click",()=>{providerEditing=name;el("provider-name").value=name;el("provider-capacity").value=row.capacity;for(const option of select.options)option.selected=row.services.includes(option.value);el("provider-apply").textContent="Update appointment provider";renderProviderEditor();});
+  remove.addEventListener("click",()=>{const next=providerDraft();delete next[name];commitProviders(next);});li.append(edit,remove);list.append(li);
+ }
+}
+async function commitProviders(rows){
+ if(providerBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,key=businessDraftKey();
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&key===businessDraftKey();
+ providerBusy=true;renderProviderEditor();el("provider-status").textContent="Validating appointment providers…";
+ try{
+  const settings=businessBrief(),raw=el("commerce-config").value.trim();settings.providers=rows;
+  const result=await api("/business/validate",{...businessContext(),business_settings:settings,commerce:raw?JSON.parse(raw):null});
+  if(!unchanged())return;
+  el("providers-config").value=Object.entries(result.business_settings.providers).map(([name,row])=>[name,row.capacity,...row.services].join(" | ")).join("\n");
+  el("providers-config").dispatchEvent(new Event("input",{bubbles:true}));
+  resetProviderEditor();el("provider-status").textContent="Appointment providers updated; no live bookings changed.";
+ }catch(err){if(unchanged())el("provider-status").textContent="Providers not changed. Check service coverage, capacity and schedules. ("+err.message+")";}
+ finally{providerBusy=false;renderProviderEditor();}
+}
+el("provider-clear").addEventListener("click",()=>{resetProviderEditor();renderProviderEditor();});
+el("provider-apply").addEventListener("click",()=>{
+ try{
+  const rows=providerDraft(),name=el("provider-name").value.trim(),raw=el("provider-capacity").value,services=Array.from(el("provider-services").selectedOptions,o=>o.value);
+  if(!name||name.length>100||/[|\r\n]/.test(name)||!/^\d{1,3}$/.test(raw)||Number(raw)<1||Number(raw)>500||!services.length||services.some(s=>/[|\r\n]/.test(s)))throw Error("Enter a provider name, capacity and representable catalog services.");
+  if(providerEditing===null&&Object.hasOwn(rows,name))throw Error("Provider already exists; select Edit.");
+  if(providerEditing!==null&&(name!==providerEditing||!Object.hasOwn(rows,name)))throw Error("Select the existing provider again.");
+  rows[name]={capacity:Number(raw),services};commitProviders(rows);
+ }catch(err){el("provider-status").textContent=err.message;}
+});
+for(const event of ["input","change"])el("provider-editor").addEventListener(event,e=>e.stopPropagation());
+el("logout").addEventListener("click",()=>{resetProviderEditor();renderProviderEditor();});
+renderProviderEditor();
 
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
