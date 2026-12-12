@@ -50,6 +50,18 @@ COMPONENTS={
  "contact-escalation":("Contact escalation","Explain real support escalation steps","steps"),
  "product-materials":("Product materials","List verified materials or composition","table"),
  "operational-updates":("Operational updates","Display actual changes to business operations","callout"),
+ "glossary-cards":("Glossary cards","Define industry terms using actual terminology","definition-cards"),
+ "ingredient-guide":("Ingredient guide","Describe verified ingredients and preparation details","definition-cards"),
+ "release-history":("Release history","Describe real release dates and changes","timeline"),
+ "event-timeline":("Event timeline","List actual events in chronological order","timeline"),
+ "decision-guide":("Decision guide","Explain alternatives and when each is appropriate","split-list"),
+ "service-selection":("Service selection","Explain verified service eligibility and differences","split-list"),
+ "inspection-points":("Inspection points","List real inspection requirements and observations","checklist"),
+ "handover-guide":("Handover guide","Describe agreed handover steps","steps"),
+ "course-outcomes":("Course outcomes","Describe actual learning outcomes without guarantees","cards"),
+ "rental-conditions":("Rental conditions","Publish actual rental terms and restrictions","details"),
+ "funding-disclosure":("Funding disclosure","Describe verified funding sources and use","dl"),
+ "maintenance-log":("Maintenance log","Publish actual maintenance dates and work completed","table"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -89,6 +101,12 @@ def render(block):
         body='<ul class="forge-checklist">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
     elif kind=="callout":
         body='<div class="forge-callout">'+"".join('<div><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></div>' for r in block["rows"])+'</div>'
+    elif kind=="definition-cards":
+        body='<dl class="forge-definition-cards">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
+    elif kind=="timeline":
+        body='<ol class="forge-timeline">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
+    elif kind=="split-list":
+        body='<dl class="forge-split-list">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
     elif kind=="dl":
         body="<dl>"+"".join("<div><dt>"+escape(r["label"])+"</dt><dd>"+escape(r["value"])+"</dd></div>" for r in block["rows"])+"</dl>"
     else:
@@ -99,6 +117,7 @@ CSS=".forge-component h3{margin:0 0 .5rem}.forge-component dl{margin:0}.forge-co
 
 CSS+=".forge-hero-points,.forge-comparison-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:var(--forge-spacing,1rem)}.forge-hero-points>div{border-top:3px solid var(--forge-accent,#555);padding:1rem 0}.forge-comparison-cards article{border:1px solid #bbb;border-radius:var(--forge-radius,8px);padding:var(--forge-spacing,1rem);min-width:0}.forge-numbered-guide{counter-reset:guide;list-style:none;padding:0!important}.forge-numbered-guide li{counter-increment:guide;display:grid;grid-template-columns:2.5rem minmax(0,1fr);column-gap:1rem}.forge-numbered-guide li:before{content:counter(guide);grid-row:span 2;font-weight:700;font-size:1.25rem}.forge-numbered-guide li p{margin:0}.forge-story>div{max-width:65ch;border-inline-start:3px solid var(--forge-accent,#555);padding-inline-start:1rem;margin-block:1rem}.forge-announcement{border:2px solid var(--forge-accent,#555);padding:1rem;border-radius:var(--forge-radius,8px)}"
 CSS+=".forge-component .forge-checklist{display:block;list-style:disc;padding-inline-start:1.6rem}.forge-component .forge-checklist li{display:list-item;border:0;margin-block:1rem;padding:0;overflow-wrap:anywhere}.forge-checklist li::marker{color:var(--forge-accent,#555)}.forge-callout>div{border-inline-start:4px solid var(--forge-accent,#555);padding:var(--forge-spacing,1rem);margin-block:.75rem;overflow-wrap:anywhere}"
+CSS+=".forge-component .forge-definition-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-definition-cards>div{min-width:0;border:1px solid #bbb;padding:1rem;border-radius:var(--forge-radius,8px)}.forge-component .forge-timeline{display:block;padding-inline-start:1.6rem}.forge-component .forge-timeline>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;margin-block:.75rem;padding:.5rem 1rem}.forge-component .forge-timeline>li p{margin-block:.4rem}.forge-component .forge-split-list>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:1rem}.forge-component .forge-split-list dd{margin:0}@media(max-width:640px){.forge-component .forge-split-list>div{grid-template-columns:minmax(0,1fr);gap:.35rem}}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]

@@ -11,7 +11,7 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        self.assertEqual(len(blocks),48)
+        self.assertEqual(len(blocks),60)
         for start in range(0,len(blocks),4):
             result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
             self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
@@ -31,7 +31,7 @@ class ComponentTests(unittest.TestCase):
 
     def test_expanded_templates(self):
         from forge_templates import catalog
-        self.assertEqual(len(catalog()),22)
+        self.assertEqual(len(catalog()),28)
         for row in catalog():
             result=generate("Business","retail","",["Product"],layout=row["id"])
             self.assertIn("Product",result["index.html"])
@@ -108,3 +108,11 @@ class ComponentTests(unittest.TestCase):
         presets.remove(a,saved["id"],2)
         self.assertEqual(presets.list(a),[])
         self.assertEqual(projects.list(a)[0]["brief"],brief)
+
+    def test_additional_semantic_renderers(self):
+        for component,marker in (("glossary-cards",'<dl class="forge-definition-cards">'),("release-history",'<ol class="forge-timeline">'),("decision-guide",'<dl class="forge-split-list">')):
+            block=dict(component=component,title="Reference",rows=[dict(label="<script>",value="Actual detail")])
+            html=preview(block)["html"]
+            self.assertIn(marker,html)
+            self.assertIn("&lt;script&gt;",html)
+            self.assertNotIn("<script>",html)

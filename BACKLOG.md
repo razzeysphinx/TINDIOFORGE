@@ -211,3 +211,5 @@ Responsive positioning increment: left-edge pointer drag and Shift+Arrow keyboar
 Reusable sections: private revisioned snapshots of two to five authored components and their validated nested layout. Capture home/page draft, insert independent copies into home/page, preserve existing blocks and enforce component cap; no media, business records or untrusted HTML copied. Backend isolation/export tests and dashboard browser regression added. CI pending.
 
 Global design palette presets (four light schemes), separate heading typography and line height added to design token validation, saved presets, project source and dashboard. Text/link contrast tested for token pairs; browser axe checks exercise the new palettes, cross-engine export checks exercise flow offsets. Not a full manual accessibility assessment. CI pending.
+
+Original UI expansion: 60 configurable components (three new semantic renderers: definition cards, timeline, split definition list) and 28 layouts. All additions use authored facts and validated text, not imported code. CI pending.
