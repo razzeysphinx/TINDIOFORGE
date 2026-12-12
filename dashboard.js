@@ -357,7 +357,7 @@ function renderInlineContent(scope,key){
  panel.hidden=false;
  const old=inlineDrafts[scope];
  if(old&&old.block===target.block&&old.blocks===target.blocks&&old.key===key)return;
- const draft={...target,key,session:token};
+ const draft={...target,key,session:token,pageIndex:scope==="page"?pageEditIndex:null};
  inlineDrafts[scope]=draft;panel.replaceChildren();
  const title=document.createElement("h4");title.textContent="Edit selected content";panel.append(title);
  const note=document.createElement("p");note.textContent=scope==="page"?"Apply changes here, then save the page to the project draft.":"Apply changes to the project draft; save the project separately.";panel.append(note);
@@ -366,6 +366,7 @@ function renderInlineContent(scope,key){
   wrap.textContent=label+" ";input.value=value;input.maxLength=max;input.setAttribute("aria-label",scope+" inline "+label);if(multiline)input.rows=2;
   // Avoid causing the parent generator's live preview to run before Apply.
   for(const event of ["input","change"])input.addEventListener(event,e=>e.stopPropagation());
+  if(!multiline)input.addEventListener("keydown",e=>{if(e.key==="Enter")e.preventDefault();});
   wrap.append(input);panel.append(wrap);return input;
  }
  const heading=field("component title",target.block.title,120);
@@ -381,7 +382,7 @@ function renderInlineContent(scope,key){
    if(!config.title.trim()||config.rows.some(r=>!r.label.trim()||!r.value.trim()))throw Error("Enter a title and all row labels and values");
    const result=await api("/components/preview",config);
    const current=inlineComponent(scope,key);
-   if(!token||token!==draft.session||inlineDrafts[scope]!==draft||inspectorSelection[scope]!==key||current?.block!==draft.block||current.blocks!==draft.blocks)return;
+   if(!token||token!==draft.session||inlineDrafts[scope]!==draft||inspectorSelection[scope]!==key||current?.block!==draft.block||current.blocks!==draft.blocks||(scope==="page"&&pageEditIndex!==draft.pageIndex))return;
    current.blocks[current.index]=result.config;
    inlineDrafts[scope]=null;
    if(scope==="page"){clearPageComponent();refreshPageVisual();}
@@ -398,7 +399,7 @@ function inspectBlock(scope,key){
 // Batch targets are explicit siblings of the primary selection, never descendants.
 function renderAlignment(scope,key){
  const panel=el(scope+"-alignment"),page=scope==="page",plan=page?pageVisualLayout:canvasState,labels=page?pageLabels():canvasKeys();
- const board=el(page?"page-layout-board":"canvas-board"),viewport=el(page?"page-layout-viewport":"canvas-breakpoint").value;
+ const viewport=el(page?"page-layout-viewport":"canvas-breakpoint").value;
  const column=viewport==="mobile"?"mobile_column":viewport==="tablet"?"tablet_column":"column";
  const width=viewport==="mobile"?"mobile":viewport==="tablet"?"tablet":"span";
  panel.replaceChildren();panel.hidden=true;

@@ -383,7 +383,8 @@ def main():
                     page.locator("#page-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(page.locator("#message")).to_have_text("Inline content applied to draft")
                     expect(page.locator("#page-inspector-summary")).to_contain_text("Edited team services")
-                    expect(page.locator("#page-components-config")).to_contain_text("Actual details | literal separator")
+                    import json
+                    assert json.loads(page.locator("#page-components-config").input_value())[0]["rows"][0]["value"]=="Actual details | literal separator"
                     page.get_by_label("page inline component title",exact=True).fill("Team services")
                     page.locator("#page-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(page.locator("#page-inspector-summary")).to_contain_text("Team services")
