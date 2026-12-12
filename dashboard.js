@@ -1600,9 +1600,12 @@ function hoursDraft(){
  if(!object(value)||Object.keys(value).some(k=>!["weekly","exceptions","provider_weekly","step"].includes(k))||!object(value.weekly??{})||!object(value.exceptions??{})||!object(value.provider_weekly??{})||Object.entries(value.weekly??{}).some(([day,rows])=>!hoursDays.includes(day)||!Array.isArray(rows)||rows.length>8||rows.some(row=>!Array.isArray(row)||row.length!==2||!time(row[0])||!(time(row[1])||row[1]==="24:00")))||!Number.isInteger(value.step??15)||(value.step??15)<1||(value.step??15)>120)throw Error("Repair advanced hours JSON before visual editing.");
  return value;
 }
-function hoursTarget(){const exception=el("hours-scope").value==="exception",key=exception?el("hours-date").value:el("hours-day").value;return {exception,key,valid:!exception||(/^\d{4}-\d{2}-\d{2}$/.test(key)&&el("hours-date").checkValidity())};}
+function hoursTarget(){const scope=el("hours-scope").value,exception=scope==="exception",provider=scope==="provider",name=el("hours-provider").value,key=exception?el("hours-date").value:el("hours-day").value;return {exception,provider,name,key,valid:exception?(/^\d{4}-\d{2}-\d{2}$/.test(key)&&el("hours-date").checkValidity()):provider?!!name:true};}
+function hoursSchedule(config,target,create=false){if(!target.provider)return config?.[target.exception?"exceptions":"weekly"];if(!config)return undefined;if(create&&!Object.hasOwn(config.provider_weekly,target.name))Object.defineProperty(config.provider_weekly,target.name,{value:{},enumerable:true,writable:true,configurable:true});return config.provider_weekly&&Object.hasOwn(config.provider_weekly,target.name)?config.provider_weekly[target.name]:undefined;}
 function renderHoursEditor(resetGrid=true){
- const list=el("hours-windows"),{exception,key,valid}=hoursTarget();
+ const list=el("hours-windows"),select=el("hours-provider"),old=select.value;let names=[];try{names=Object.keys(providerDraft());}catch{}
+ const options=[["","Choose provider"],...names.map(n=>[n,n])];if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));select.value=names.includes(old)?old:"";
+ const target=hoursTarget(),{exception,provider,name,key,valid}=target;
  list.replaceChildren();let config;
  const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module;
  let active=["appointment","reservation"].includes(module)&&!hoursBusy;
@@ -1610,15 +1613,15 @@ function renderHoursEditor(resetGrid=true){
  for(const id of ["hours-open","hours-close","hours-add","hours-step","hours-step-apply","hours-day"])el(id).disabled=!active;
  if(resetGrid)el("hours-step").value=config?.step??15;
  el("hours-scope").disabled=!active;el("hours-date-label").hidden=!exception;el("hours-weekday-label").hidden=exception;el("hours-date").disabled=!active;el("hours-closed").hidden=el("hours-inherit").hidden=!exception;
- const schedule=exception?config?.exceptions:config?.weekly,exists=!!schedule&&Object.hasOwn(schedule,key),rows=exists?schedule[key]:[];
+ el("hours-provider-label").hidden=el("hours-provider-inherit").hidden=!provider;select.disabled=!active;const schedule=hoursSchedule(config,target),exists=!!schedule&&Object.hasOwn(schedule,key),rows=exists?schedule[key]:[];el("hours-provider-inherit").disabled=!active||!valid||!schedule;
  const editable=Array.isArray(rows)&&rows.every(row=>Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==="string"));
  el("hours-closed").disabled=!active||!valid||!editable;el("hours-inherit").disabled=!active||!valid||!exists||!editable;
  el("hours-add").disabled=!active||!valid||!editable||rows.length>=8;
  if(!editable){el("hours-editor-status").textContent="Repair advanced exception JSON before editing.";return;}
- if(!rows.length){const li=document.createElement("li");li.textContent=exception?(valid?(exists?"Closed on this date":"Uses weekly schedule"):"Choose an exception date"):"No authored windows";list.append(li);}
+ if(!rows.length){const li=document.createElement("li");li.textContent=exception?(valid?(exists?"Closed on this date":"Uses weekly schedule"):"Choose an exception date"):provider?(valid?(schedule?"Provider closed on this weekday":"Uses business hours"):"Choose a provider"):"No authored windows";list.append(li);}
  for(const [index,row] of rows.entries()){
   const li=document.createElement("li"),button=document.createElement("button");li.textContent=row.join(" – ")+" ";button.type="button";button.textContent="Remove";button.setAttribute("aria-label","Remove operating window "+row.join(" to "));button.disabled=!active;
-  button.addEventListener("click",()=>{const next=structuredClone(config);next[exception?"exceptions":"weekly"][key]=rows.filter((_,i)=>i!==index);commitHours(next);});li.append(button);list.append(li);
+  button.addEventListener("click",()=>{const next=structuredClone(config);hoursSchedule(next,target)[key]=rows.filter((_,i)=>i!==index);commitHours(next);});li.append(button);list.append(li);
  }
 }
 async function commitHours(config){
@@ -1638,12 +1641,13 @@ async function commitHours(config){
  }catch(err){if(unchanged())el("hours-editor-status").textContent="Operating hours not changed. Check times, overlaps and business settings. ("+err.message+")";}
  finally{hoursBusy=false;renderHoursEditor();}
 }
-function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};next.exceptions=next.exceptions??{};return next;}
-for(const id of ["hours-day","hours-scope","hours-date"])el(id).addEventListener("change",()=>{renderHoursEditor(false);});
+function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};next.exceptions=next.exceptions??{};next.provider_weekly=next.provider_weekly??{};return next;}
+for(const id of ["hours-day","hours-scope","hours-date","hours-provider"])el(id).addEventListener("change",()=>{renderHoursEditor(false);});
 for(const [id,closed] of [["hours-closed",true],["hours-inherit",false]])el(id).addEventListener("click",()=>{try{const target=hoursTarget();if(!target.exception||!target.valid)return;const next=hoursCandidate();if(closed)next.exceptions[target.key]=[];else delete next.exceptions[target.key];commitHours(next);}catch(err){el("hours-editor-status").textContent=err.message;}});
+el("hours-provider-inherit").addEventListener("click",()=>{try{const target=hoursTarget();if(!target.provider||!target.valid)return;const next=hoursCandidate();delete next.provider_weekly[target.name];commitHours(next);}catch(err){el("hours-editor-status").textContent=err.message;}});
 el("hours-add").addEventListener("click",()=>{
  try{
-  const next=hoursCandidate(),target=hoursTarget(),schedule=target.exception?next.exceptions:next.weekly,rows=schedule[target.key]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();
+  const next=hoursCandidate(),target=hoursTarget(),schedule=hoursSchedule(next,target,true),rows=schedule[target.key]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();
   const time=v=>/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
   if(!target.valid||!Array.isArray(rows)||!time(open)||!(time(close)||close==="24:00")||open>=close||rows.length>=8)throw Error("Enter a same-day opening and closing time.");
   schedule[target.key]=[...rows,[open,close]];commitHours(next);
