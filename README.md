@@ -43,3 +43,6 @@ From the Forge repository, run `python forge_verify.py path/to/export.zip` befor
 
 ### Responsive preview and placement
 Device previews have exact 390, 768 and 1280 CSS-pixel viewports; on a narrow dashboard, scroll within the preview region. Home and secondary-page editors support per-breakpoint grid-column starts bounded to a 12-column parent, preserving full-width request forms. This remains structured grid editing rather than arbitrary absolute placement.
+
+### Declarative estimate applications
+Enable the quantity-estimate module in the builder. Set base unit prices, optional all-units quantity tiers, and up to four independently eligible fixed/per-unit add-ons. Visual editors synchronize with the text/JSON configuration; explicitly apply each draft change, validate settings and use the authenticated rule tester before saving/exporting. The highest qualifying tier determines the price of every unit. Estimates are read-only, use integer minor units, and do not store submissions, accept payment, or reserve stock. Native forms work without JavaScript; React/Vue/Next-client exports additionally disable ineligible options and show itemized server results. This is a bounded declarative calculator, not a general workflow or arbitrary code engine.
