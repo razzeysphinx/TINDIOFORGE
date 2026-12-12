@@ -184,6 +184,13 @@ def main():
                     page.get_by_role("button",name="Preview website").click()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Cafe "+str(width))).to_be_visible()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Fixture component")).to_be_visible()
+                    for viewport,label in ((390,"Mobile 390"),(768,"Tablet 768"),(1280,"Desktop 1280")):
+                        page.get_by_role("button",name=label,exact=True).click()
+                        expect(page.get_by_role("button",name=label,exact=True)).to_have_attribute("aria-pressed","true")
+                        assert page.locator("#preview").evaluate("e=>e.clientWidth")==viewport
+                        assert page.frame_locator("#preview").locator("html").evaluate("e=>window.innerWidth")==viewport
+                        assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    page.get_by_role("button",name="Full width",exact=True).click()
                     expect(page.frame_locator("#preview").get_by_text("Original local team")).to_be_visible()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Our features")).to_be_visible()
                     expect(page.frame_locator("#preview").get_by_role("heading",name="Exploded view")).to_be_visible()

@@ -34,7 +34,7 @@ def main():
         files=assemble(s,t,dict(name="Fixture",industry="professional",description="",items=["Service"],fragment_ids=[fragment["id"]]))
         assert "My subheading" in files["index.html"]
         assert "licenses/"+str(fragment["id"])+".txt" in files
-        print("Three audited source blobs and CC0 license verified; one explicitly reviewed candidate imported in disposable fixture")
+        print(len(records),"audited source blobs and CC0 license verified; one explicitly reviewed candidate imported in disposable fixture")
     finally:
         r.close()
 if __name__=="__main__":

@@ -170,3 +170,5 @@ Operator inbox now shows actual status counts, filters requests/carts by status,
 Added optional Vue interactive catalog/cart build alongside React, with native fallback and local-only script route. Both client adapters now bundle only public item names and variant price/SKU, excluding stock and hidden catalog data. React reset event handling repaired. Browser builds and fallback tests pending.
 
 Browser run 48816542902 built and exercised Vue-client successfully, then failed in the operator test because the new filter and cart action labels overlapped. Scoped cart action selector to its actual form; rerun pending.
+
+Fixed real viewport preview: 390/768/1280 CSS pixel frames retain exact width inside a keyboard-focusable horizontal scroll region, rather than silently shrinking to the dashboard width. Preview generation invalidates on draft/project changes. Added browser width and overflow assertions. Inspected four more exact pinned MDN source files (table semantics, summary, empty shell, inaccessible anti-pattern), all reference-only because table imports are unsupported or examples unsuitable; seven audit records total. No new source imported. CI pending.
