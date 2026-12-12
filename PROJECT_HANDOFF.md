@@ -44,3 +44,5 @@ Next-client adapter added using existing pinned Next/React/esbuild versions and 
 Motion increment adds shader-ripple as eleventh integrated image mode with local WebGL/Canvas fallback. Registry/Docker for Next-client c2e6f5a passed; full real framework browser build pending. New shader CI pending. No new dependencies, spending or deployment.
 
 acded86 baseline fully green (Registry 48927117357, Docker 48927117330, Browser 48927117294). Added customer history pagination and explicit operator note minimization/cleanup. No existing live data changed; no claim of full erasure, backups remain separate. New CI pending.
+
+Catalog search increment: dynamically load all 28 layouts and 60 components, searchable home/page selectors; saved project/revision and starter application restore full options. Privacy b12226b CI pending at observation. New browser regression pending.
