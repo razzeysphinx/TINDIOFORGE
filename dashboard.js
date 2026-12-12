@@ -575,13 +575,27 @@ function renderAlignment(scope,key){
   for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also align "+labels.get(id)));panel.append(label);checks.push({id,check});
  }
  const names={3:"quarter",4:"third",6:"half",12:"full"};
- for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"]]){
+ for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"]]){
   const button=document.createElement("button");button.type="button";button.textContent=label;
+  if(action==="responsive-reset")button.disabled=viewport==="desktop";
   button.addEventListener("click",()=>{
-   if(inspectorSelection[scope]!==key||!panel.isConnected)return;
+   if(inspectorSelection[scope]!==key||!panel.isConnected||!button.isConnected)return;
    const chosen=new Set([key,...checks.filter(x=>x.check.checked).map(x=>x.id)]);
    const targets=plan.filter(b=>chosen.has(b.key));
    if(action==="match"&&targets.length<2){message("Select at least one additional sibling to match width");return;}
+   if(action==="responsive-reset"){
+    if(viewport==="desktop")return;
+    // Delete only device-specific overrides; keep base styles, the other
+    // breakpoint, content, group membership and DOM order unchanged.
+    const keys=[width,column,viewport+"_padding",viewport+"_height",viewport+"_offset"];
+    const changed=targets.filter(b=>keys.some(k=>Object.hasOwn(b,k)));
+    if(!changed.length){message("No "+viewport+" overrides to reset");return;}
+    (page?pageVisualSnapshot:rememberCanvas)();
+    for(const b of changed)for(const k of keys)delete b[k];
+    (page?refreshPageVisual:queuePreview)();
+    message("Reset "+viewport+" overrides on "+changed.length+" block(s)");
+    return;
+   }
    const next=targets.map(b=>{
     const copy={...b},w=layoutWidth(b,column);
     if(action==="match"){copy[width]=names[layoutWidth(primary,column)];normalizeColumns(copy);}
