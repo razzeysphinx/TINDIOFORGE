@@ -239,3 +239,5 @@ Research/inventory increment: three further pinned MDN references (visual-headin
 Interim catalog target reached in source: 100 configurable component entries and 50 layout presets, including three new render patterns (matrix, ordered rail, summary cards). These are not 100 independent rendering engines or 50 complete business applications. All generation/count tests updated. CI pending.
 
 Block style clipboard: copy/paste/reset only validated cosmetic properties and responsive offsets across home/page drafts; no identity, content, widths, columns or group membership copied. Undo support and logout clearing. Browser regression added. Named persistent style presets remain open. CI pending.
+
+Original product-carousel-3d adds depth-tested perspective cards from 2–4 owned images, keyboard-native panel selection, previous/next, zoom and reduced-motion support. Canvas 2D selected-image fallback. Image viewer, not arbitrary 3D product-model reconstruction. Browser pixel-change and fallback checks added; CI pending.

@@ -62,3 +62,5 @@ F01/F03 increment adds three reviewed reference-only records (16 total) and inve
 Baseline d6bf711 all workflows green (Registry 48929325412, Docker 48929325506, Browser 48929325532, Live 48929325542). Catalog reaches interim target of 100 entries and 50 layouts, three new render patterns; CI pending. MASTER_SPEC full commercial scope remains open.
 
 Session-local block style clipboard added across home/page with undo/reset and no geometry mutation. Catalog 89ade68 pending CI at commit. Latest browser regression pending.
+
+Product image carousel added as fourteenth integrated motion mode, bounded WebGL geometry and 2D fallback. No new dependencies. Catalog 89ade68 Registry/Docker passed; style clipboard fba7c39 pending CI at observation. Latest carousel CI pending.

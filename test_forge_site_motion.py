@@ -23,7 +23,7 @@ class SiteMotionTests(unittest.TestCase):
             result=assemble(s,t,brief)
             self.assertIn(SCRIPT,result)
             self.assertEqual(json.loads(result["CANVAS_MOTION.json"])["mode"],mode)
-            if mode in {"shader-ripple","shader-mosaic","textured-cube"}:
+            if mode in {"shader-ripple","shader-mosaic","textured-cube","product-carousel-3d"}:
                 self.assertIn("WebGL shader",json.loads(result["CANVAS_MOTION.json"])["runtime"])
                 self.assertIn("gl.drawArrays",result[SCRIPT])
             self.assertEqual(audit(result)["passed"],audit(result)["total"])
@@ -31,3 +31,10 @@ class SiteMotionTests(unittest.TestCase):
                 assemble(s,other,brief)
         result[SCRIPT]+="alert(1)"
         self.assertLess(audit(result)["passed"],audit(result)["total"])
+
+    def test_carousel_requires_multiple_images(self):
+        from forge_site_motion import normalize
+        config=dict(mode="product-carousel-3d",title="Viewer",asset_ids=[1],intensity=60,progress=50,duration=1200)
+        with self.assertRaises(ValueError):
+            normalize(config)
+        self.assertEqual(normalize(dict(config,asset_ids=[1,2]))["mode"],"product-carousel-3d")

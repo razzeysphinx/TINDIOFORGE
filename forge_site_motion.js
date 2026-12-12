@@ -13,7 +13,8 @@ const descriptions={
 "dither-explosion":"Ordered Bayer dithering with dispersing pixel blocks.",
 "shader-ripple":"Image ripple rendered by a local WebGL fragment shader where supported, with a Canvas 2D fallback.",
 "shader-mosaic":"Image mosaic rendered by a fixed WebGL shader with a Canvas 2D fallback.",
-"textured-cube":"Rotating, perspective-projected textured cube with depth testing; static source image fallback."
+"textured-cube":"Rotating, perspective-projected textured cube with depth testing; static source image fallback.",
+"product-carousel-3d":"Perspective product image cards with depth testing, image selection and zoom; not a model of the physical product."
 };
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function offscreen(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
@@ -160,6 +161,82 @@ void main(){vec4 tex=texture2D(u_image,v_uv);gl_FragColor=vec4(tex.rgb*v_shade,1
   if(texture)gl.deleteTexture(texture);if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);return null;
  }finally{for(const shader of shaders)gl.deleteShader(shader);}
 }
+// Independent fixed geometry: each texture is a two-triangle card in 3D space.
+function carouselRenderer(images,w,h){
+ const surface=offscreen(w,h),gl=surface.getContext("webgl",{alpha:false,depth:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl)return null;
+ const shaders=[],textures=[];let program,buffer;
+ try{
+  function compile(type,code){
+   const shader=gl.createShader(type);if(!shader)throw Error("Shader unavailable");
+   shaders.push(shader);gl.shaderSource(shader,code);gl.compileShader(shader);
+   if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error("Carousel shader failed");
+   return shader;
+  }
+  const vertex=compile(gl.VERTEX_SHADER,`attribute vec2 a_position;
+attribute vec2 a_uv;
+uniform float u_angle;
+uniform float u_aspect;
+uniform float u_zoom;
+uniform float u_radius;
+varying vec2 v_uv;
+varying float v_shade;
+void main(){
+ float c=cos(u_angle),s=sin(u_angle);
+ float x=a_position.x*c+u_radius*s;
+ float z=-a_position.x*s+u_radius*(1.0-c);
+ float depth=5.0+z;
+ gl_Position=vec4(x*3.2*u_aspect*u_zoom,a_position.y*3.2*u_zoom,z*0.45,depth);
+ v_uv=a_uv;v_shade=0.65+0.35*max(0.0,c);
+}`);
+  const fragment=compile(gl.FRAGMENT_SHADER,`precision mediump float;
+uniform sampler2D u_image;
+varying vec2 v_uv;
+varying float v_shade;
+void main(){vec4 tex=texture2D(u_image,v_uv);gl_FragColor=vec4(tex.rgb*v_shade,1.0);}`);
+  program=gl.createProgram();if(!program)throw Error("Program unavailable");
+  gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Carousel link failed");
+  gl.useProgram(program);
+  buffer=gl.createBuffer();if(!buffer)throw Error("Buffer unavailable");
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1.35,-.76,0,0,1.35,-.76,1,0,-1.35,.76,0,1,1.35,.76,1,1]),gl.STATIC_DRAW);
+  for(const [name,offset] of [["a_position",0],["a_uv",8]]){
+   const location=gl.getAttribLocation(program,name);if(location<0)throw Error("Attribute unavailable");
+   gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,2,gl.FLOAT,false,16,offset);
+  }
+  gl.activeTexture(gl.TEXTURE0);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  for(const image of images){
+   const texture=gl.createTexture();if(!texture)throw Error("Texture unavailable");
+   textures.push(texture);gl.bindTexture(gl.TEXTURE_2D,texture);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  }
+  gl.uniform1i(gl.getUniformLocation(program,"u_image"),0);
+  gl.uniform1f(gl.getUniformLocation(program,"u_aspect"),h/w);
+  const angle=gl.getUniformLocation(program,"u_angle"),zoom=gl.getUniformLocation(program,"u_zoom"),radius=gl.getUniformLocation(program,"u_radius");
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+  if(gl.getError()!==gl.NO_ERROR)throw Error("Carousel setup failed");
+  return (ctx,t,k,panel,magnification)=>{
+   if(gl.isContextLost())return false;
+   gl.viewport(0,0,w,h);gl.clearColor(16/255,28/255,33/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform1f(zoom,magnification);gl.uniform1f(radius,1.7+.5*k);
+   for(let i=0;i<textures.length;i++){
+    gl.bindTexture(gl.TEXTURE_2D,textures[i]);
+    gl.uniform1f(angle,(i-panel)*2*Math.PI/textures.length+(t-.5)*.9*k);
+    gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+   }
+   if(gl.getError()!==gl.NO_ERROR)return false;
+   ctx.drawImage(surface,0,0,w,h);return true;
+  };
+ }catch(error){
+  for(const texture of textures)gl.deleteTexture(texture);
+  if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);return null;
+ }finally{for(const shader of shaders)gl.deleteShader(shader);}
+}
 async function mount(root){
  const el=id=>root.querySelector('[data-motion-control="'+id+'"]');
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
@@ -200,6 +277,11 @@ function draw(){
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,l=(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)/255,idx=clamp(Math.floor(l*(chars.length-1)+Math.sin(t*6+x*.2)*k),0,chars.length-1);ctx.fillStyle=color(a,i);ctx.fillText(chars[idx],x*cw,y*ch);}break;}
  case "3d-parallax":{
   const px=(pointer.x||((t-.5)*2))*k,py=pointer.y*k;cover(ctx,source(0),0,0,W,H,1.18,px*38,py*28);ctx.save();ctx.globalAlpha=.82;cover(ctx,source(1),W*.24-px*48,H*.2-py*35,W*.52,H*.6,1.1,-px*20,-py*15);ctx.restore();ctx.strokeStyle="#ffffff99";ctx.strokeRect(W*.24-px*48,H*.2-py*35,W*.52,H*.6);break;}
+ case "product-carousel-3d":{
+  const zoom=Number(el("zoom").value)/100;
+  if(shader&&shader(ctx,t,k,c.panel,zoom)){root.dataset.renderer="webgl";break;}
+  root.dataset.renderer="canvas2d";
+  const dw=W*.65*zoom,dh=H*.65*zoom;cover(ctx,source(c.panel),(W-dw)/2,(H-dh)/2,dw,dh);break;}
  case "textured-cube":{
   if(shader&&shader(ctx,t,k)){root.dataset.renderer="webgl";break;}
   root.dataset.renderer="canvas2d";cover(ctx,source(0),W*.2,H*.1,W*.6,H*.8);break;}
@@ -224,10 +306,17 @@ function draw(){
  const originals=Array.from(root.querySelectorAll(".forge-motion-source img"));
  await Promise.all(originals.map(async img=>{await img.decode();}));
  images=originals.map(img=>{const c=offscreen(W,H);cover(c.getContext("2d"),img,0,0,W,H);return c;});
+ if(root.dataset.effect==="product-carousel-3d"){try{shader=carouselRenderer(images,W,H);}catch(error){shader=null;}}
  if(["shader-ripple","shader-mosaic","textured-cube"].includes(root.dataset.effect)){try{shader=root.dataset.effect==="textured-cube"?cubeRenderer(source(0),W,H):imageShaderRenderer(source(0),W,H,root.dataset.effect);}catch(error){shader=null;}}
  function setProgress(v){progress=clamp(v,0,1);el("progress").value=Math.round(progress*100);draw();}
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
  for(const id of ["progress","intensity","panel","reduced"])el(id).addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
+ if(root.dataset.effect==="product-carousel-3d"){
+  const select=el("panel");
+  function step(delta){stop();select.value=String((Number(select.value)+delta+images.length)%images.length);setProgress(.5);}
+  el("previous").addEventListener("click",()=>step(-1));el("next").addEventListener("click",()=>step(1));
+  el("zoom").addEventListener("input",()=>{stop();draw();});
+ }
  el("play").addEventListener("click",play);el("pause").addEventListener("click",stop);
  canvas.addEventListener("pointermove",e=>{if(root.dataset.effect!=="3d-parallax"||motionPreference.matches||el("reduced").checked)return;const r=canvas.getBoundingClientRect();pointer={x:clamp((e.clientX-r.left)/r.width*2-1,-1,1),y:clamp((e.clientY-r.top)/r.height*2-1,-1,1)};draw();});
  canvas.addEventListener("pointerleave",()=>{pointer={x:0,y:0};draw();});
