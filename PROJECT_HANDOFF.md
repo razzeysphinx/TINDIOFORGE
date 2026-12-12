@@ -66,3 +66,5 @@ Session-local block style clipboard added across home/page with undo/reset and n
 Product image carousel added as fourteenth integrated motion mode, bounded WebGL geometry and 2D fallback. No new dependencies. Catalog 89ade68 Registry/Docker passed; style clipboard fba7c39 pending CI at observation. Latest carousel CI pending.
 
 8dc049d failed Registry 48930994954 and Docker 48930994875 due to escaped Python quote in zoom control. Corrected in follow-up; verify CI. Style clipboard Chromium dashboard regression passed in 48930877595.
+
+0007f9a carousel baseline fully green (Registry 48931105067, Docker 48931104944, Browser 48931105082). New named style library with private revisioned snapshots and clipboard integration. CI pending.

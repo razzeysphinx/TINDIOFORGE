@@ -171,3 +171,54 @@ def arrange(blocks,plan):
     if grouped:
         result.append("</div>")
     return "".join(result),CSS,validated
+
+
+STYLE_KEYS=frozenset(("padding","tablet_padding","mobile_padding","min_height","tablet_height","mobile_height","self_align","align","surface","offset","tablet_offset","mobile_offset"))
+def normalize_style(style):
+    if not isinstance(style,dict) or set(style)-STYLE_KEYS:
+        raise ValueError("Invalid block style")
+    if any(not isinstance(v,str) or v not in OPTIONS[k] for k,v in style.items()):
+        raise ValueError("Invalid block style value")
+    return dict(style)
+
+class BlockStyles:
+    """Account-owned cosmetic snapshots, never live project references."""
+    def __init__(self,service):
+        self.service=service
+        self.db=service.registry.db
+        self.db.execute("""CREATE TABLE IF NOT EXISTS block_style(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,owner TEXT NOT NULL REFERENCES account(username),
+            name TEXT NOT NULL,style TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,
+            UNIQUE(owner,name))""")
+    def list(self,token):
+        import json
+        owner,_=self.service.auth.identity(token)
+        return [dict(id=i,name=n,style=json.loads(s),revision=r) for i,n,s,r in self.db.execute("SELECT id,name,style,revision FROM block_style WHERE owner=? ORDER BY name,id",(owner,))]
+    def save(self,token,name,style,preset_id=None,revision=None):
+        import json
+        owner,_=self.service.auth.identity(token)
+        if not isinstance(name,str) or not 1<=len(name.strip())<=80:
+            raise ValueError("Style name required")
+        payload=json.dumps(normalize_style(style),sort_keys=True)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if preset_id is None:
+                if revision is not None:
+                    raise ValueError("Unexpected revision")
+                if self.db.execute("SELECT count(*) FROM block_style WHERE owner=?",(owner,)).fetchone()[0]>=100:
+                    raise ValueError("Maximum 100 saved styles")
+                i=self.db.execute("INSERT INTO block_style(owner,name,style) VALUES (?,?,?)",(owner,name.strip(),payload)).lastrowid
+                return {"id":i,"revision":1}
+            if type(preset_id) is not int or type(revision) is not int or revision<1:
+                raise ValueError("Invalid style revision")
+            if self.db.execute("UPDATE block_style SET name=?,style=?,revision=revision+1 WHERE owner=? AND id=? AND revision=?",(name.strip(),payload,owner,preset_id,revision)).rowcount!=1:
+                raise ValueError("Style unavailable or revision conflict")
+            return {"id":preset_id,"revision":revision+1}
+    def remove(self,token,preset_id,revision):
+        owner,_=self.service.auth.identity(token)
+        if type(preset_id) is not int or type(revision) is not int or revision<1:
+            raise ValueError("Invalid style identity")
+        with self.db:
+            if self.db.execute("DELETE FROM block_style WHERE owner=? AND id=? AND revision=?",(owner,preset_id,revision)).rowcount!=1:
+                raise ValueError("Style unavailable or revision conflict")
+        return {"ok":True}

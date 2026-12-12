@@ -24,6 +24,7 @@ from forge_jobs import DiscoveryJobs
 from forge_inventory import Inventory
 from forge_vulnerabilities import Vulnerabilities
 from forge_design import Designs
+from forge_canvas import BlockStyles
 from forge_versions import Versions
 from forge_quality import audit
 from forge_scheduler import Scheduler
@@ -55,6 +56,7 @@ def handler(service):
     inventory=Inventory(service)
     vulnerabilities=Vulnerabilities(service)
     designs=Designs(service)
+    block_styles=BlockStyles(service)
     component_presets=ComponentPresets(service)
     section_presets=SectionPresets(service)
     versions=Versions(service)
@@ -84,6 +86,8 @@ def handler(service):
                     return {"status":"ok"}
                 if path.path=="/media":
                     return media.list(self.token())
+                if path.path=="/styles/presets":
+                    return block_styles.list(self.token())
                 if path.path=="/sections/presets":
                     return section_presets.list(self.token())
                 if path.path=="/components/presets":
@@ -210,6 +214,10 @@ def handler(service):
                 return media.upload(self.token(),**data)
             if path.path=="/media/remove":
                 return media.remove(self.token(),data["id"])
+            if path.path=="/styles/presets/save":
+                return block_styles.save(self.token(),**data)
+            if path.path=="/styles/presets/remove":
+                return block_styles.remove(self.token(),**data)
             if path.path=="/sections/presets/save":
                 return section_presets.save(self.token(),**data)
             if path.path=="/sections/presets/remove":

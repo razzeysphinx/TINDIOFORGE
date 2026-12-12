@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();syncCanvas();});
 bind("search",data=>search(data.q));
 bind("register",async data=>{await api("/resources",data);el("register").reset();await search();});
 el("logout").addEventListener("click",async()=>{try{await api("/logout",{});}catch(err){message(err.message);}finally{token="";el("upstream-frame").srcdoc="";el("upstream-list").replaceChildren();el("resource-frame").srcdoc="";currentProject=null;savedProjects=[];el("saved-projects").replaceChildren(new Option("New project",""));el("generator").reset();el("collection-list").replaceChildren();el("preview").srcdoc="";el("rows").replaceChildren();el("identity").textContent="";el("workspace").hidden=true;el("signin").hidden=false;}});
@@ -284,10 +284,11 @@ function layerGroupDepth(node){return node.children?1+Math.max(0,...node.childre
 function layerContainsRequest(node){return node.block?node.block.key==="section:request":node.children.some(layerContainsRequest);}
 // Session-local style clipboard, deliberately excludes identity, geometry and group membership.
 const BLOCK_STYLE_KEYS=["padding","tablet_padding","mobile_padding","min_height","tablet_height","mobile_height","self_align","align","surface","offset","tablet_offset","mobile_offset"];
-let blockStyleClipboard=null;
+let blockStyleClipboard=null,stylePresets=[];
 function updateStyleClipboard(){
     el("block-style-status").textContent=blockStyleClipboard?"Block style copied; paste into a home or page block.":"No block style copied.";
     for(const button of document.querySelectorAll("[data-paste-block-style]"))button.disabled=!blockStyleClipboard;
+    stylePresetControls();
 }
 function blockStyleActions(parent,b,name,snapshot,refresh){
     const copy=document.createElement("button"),paste=document.createElement("button"),reset=document.createElement("button");
@@ -534,3 +535,34 @@ el("section-preset-home").addEventListener("click",()=>{try{insertSection(false)
 el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
 el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
 el("logout").addEventListener("click",()=>{reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;sectionControls();});
+
+
+function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}
+function stylePresetControls(){
+ const row=selectedStylePreset();
+ el("style-preset-save").disabled=!blockStyleClipboard;
+ el("style-preset-update").disabled=!row||!blockStyleClipboard;
+ el("style-preset-load").disabled=!row;
+ el("style-preset-remove").disabled=!row||!el("style-preset-confirm").checked;
+ el("style-preset-summary").textContent=(blockStyleClipboard?"Clipboard ready. ":"Clipboard empty. ")+(row?Object.entries(row.style).map(([k,v])=>k+": "+v).join(" · ")||"Default style":"No saved style selected");
+}
+async function loadStylePresets(selected=null){
+ const session=token,rows=await api("/styles/presets");if(!token||session!==token)return;
+ stylePresets=rows;el("style-presets").replaceChildren(new Option("Choose saved style",""),...rows.map(row=>new Option(row.name,String(row.id))));
+ if(selected!==null)el("style-presets").value=String(selected);
+ el("style-preset-confirm").checked=false;stylePresetControls();
+}
+async function saveStylePreset(update){
+ const row=selectedStylePreset(),session=token;
+ if(!blockStyleClipboard||(update&&!row))return;
+ try{const data={name:el("style-preset-name").value,style:structuredClone(blockStyleClipboard)};
+ if(update){data.preset_id=row.id;data.revision=row.revision;}
+ const result=await api("/styles/presets/save",data);if(!token||session!==token)return;await loadStylePresets(result.id);message("Block style saved");}catch(err){if(session===token)message(err.message);}
+}
+el("style-presets").addEventListener("change",()=>{el("style-preset-name").value=selectedStylePreset()?.name||"";el("style-preset-confirm").checked=false;stylePresetControls();});
+el("style-preset-confirm").addEventListener("change",stylePresetControls);
+el("style-preset-save").addEventListener("click",()=>saveStylePreset(false));
+el("style-preset-update").addEventListener("click",()=>saveStylePreset(true));
+el("style-preset-load").addEventListener("click",()=>{const row=selectedStylePreset();if(row){blockStyleClipboard=structuredClone(row.style);updateStyleClipboard();message("Saved style loaded to clipboard");}});
+el("style-preset-remove").addEventListener("click",async()=>{const row=selectedStylePreset(),session=token;if(!row||!el("style-preset-confirm").checked)return;try{await api("/styles/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadStylePresets();el("style-preset-name").value="";message("Saved style removed; existing blocks preserved");}catch(err){if(session===token)message(err.message);}});
+el("logout").addEventListener("click",()=>{stylePresets=[];el("style-presets").replaceChildren(new Option("Choose saved style",""));el("style-preset-name").value="";el("style-preset-confirm").checked=false;stylePresetControls();});

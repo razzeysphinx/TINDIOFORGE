@@ -243,3 +243,5 @@ Block style clipboard: copy/paste/reset only validated cosmetic properties and r
 Original product-carousel-3d adds depth-tested perspective cards from 2–4 owned images, keyboard-native panel selection, previous/next, zoom and reduced-motion support. Canvas 2D selected-image fallback. Image viewer, not arbitrary 3D product-model reconstruction. Browser pixel-change and fallback checks added; CI pending.
 
 Fixed carousel zoom HTML argument quoting after 8dc049d failed Registry/Docker import tests. No behavior change. Retest pending.
+
+Named block style presets: account-owned bounded cosmetic snapshots, revision-checked update/delete, copy into existing clipboard and paste independently. No content/geometry or automatic changes. Unit and browser tests added; CI pending.

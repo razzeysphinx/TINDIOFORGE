@@ -123,3 +123,35 @@ class CanvasTests(unittest.TestCase):
                 generate("Store","retail","",["Item"],canvas=[dict(plan[0],**patch),*plan[1:]])
         page={"slug":"team","title":"Team","body":"Real content","canvas":[{"key":"body","span":"full","min_height":"small","surface":"outlined"}]}
         self.assertIn("forge-height-small",generate("Store","retail","",["Item"],pages=[page])["team.html"])
+
+    def test_named_block_style_isolation_and_validation(self):
+        from forge_canvas import BlockStyles
+        from forge_registry import Registry
+        from forge_service import ForgeService
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        for name in ("owner","other"):
+            s.auth.create_account(name,"long-password-123")
+        a=s.auth.login("owner","long-password-123")
+        b=s.auth.login("other","long-password-123")
+        styles=BlockStyles(s)
+        style={"surface":"outlined","mobile_padding":"small","min_height":"medium"}
+        saved=styles.save(a,"Cards",style)
+        self.assertEqual(styles.list(b),[])
+        copy=styles.list(a)[0]["style"]
+        self.assertEqual(copy,style)
+        for invalid in ({"span":"half"},{"key":"body"},{"group":"start"},{"padding":"url(evil)"},{"surface":True}):
+            with self.assertRaises(ValueError):
+                styles.save(a,"Invalid",invalid)
+        with self.assertRaises(ValueError):
+            styles.save(b,"Other",style,saved["id"],1)
+        with self.assertRaises(ValueError):
+            styles.remove(b,saved["id"],1)
+        self.assertEqual(styles.save(a,"Cards",{"surface":"plain"},saved["id"],1)["revision"],2)
+        with self.assertRaises(ValueError):
+            styles.remove(a,saved["id"],1)
+        styles.remove(a,saved["id"],2)
+        self.assertEqual(styles.list(a),[])
+        plan=[dict(key="section:catalog",span="half",**copy),dict(key="section:information",span="full"),dict(key="section:request",span="full")]
+        self.assertIn("forge-surface-outlined",generate("Store","retail","",["Item"],canvas=plan)["index.html"])
