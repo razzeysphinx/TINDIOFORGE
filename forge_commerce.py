@@ -1,5 +1,5 @@
 """Local multi-item order requests and variant inventory; no payments or automatic confirmations."""
-import json,re,sqlite3
+import json,re,sqlite3,unicodedata
 from html import escape
 from contextlib import closing
 from pathlib import Path
@@ -135,9 +135,14 @@ def contact_page(db,config,limit=50,offset=0,label="all",search=""):
         predicate="(?='all' OR COALESCE(p.label,'new')=?)"
         params=(label,label)
         if search:
-            # Literal substring, not SQL wildcard syntax; ASCII-insensitive SQLite lower.
-            predicate+=" AND (instr(lower(c.name),lower(?))>0 OR instr(lower(c.email),lower(?))>0)"
-            params=(*params,search,search)
+            # Canonically equivalent Unicode text and casefolded literal substring.
+            # This is for discovery only; never change identity or stored spelling.
+            def folded(value):
+                return unicodedata.normalize("NFC",unicodedata.normalize("NFC",value).casefold())
+            conn.create_function("forge_contact_fold",1,folded,deterministic=True)
+            predicate+=" AND (instr(forge_contact_fold(c.name),?)>0 OR instr(forge_contact_fold(c.email),?)>0)"
+            query=folded(search)
+            params=(*params,query,query)
         total=conn.execute("SELECT count(*) FROM cart_customer c LEFT JOIN cart_contact_profile p ON p.customer_id=c.id WHERE "+predicate,params).fetchone()[0]
         rows=[dict(id=i,email=e,name=n,requests=count,label=tag,note=note,revision=revision) for i,e,n,count,tag,note,revision in conn.execute("""
           SELECT c.id,c.email,c.name,

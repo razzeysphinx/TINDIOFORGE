@@ -93,6 +93,22 @@ class CommerceTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     contact_orders(db,config,cid)
 
+    def test_contact_search_unicode_without_changing_identity(self):
+        from forge_commerce import contact_page
+        config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            for name,email in (("JOSE\u0301 Dela Cruz","one@example.invalid"),("José Dela Cruz","two@example.invalid"),("Jose Dela Cruz","three@example.invalid"),("Straße","four@example.invalid"),("山田","five@example.invalid")):
+                submit(db,config,{"name":name,"email":email,"qty-a":"1"})
+            result=contact_page(db,config,search="josé")
+            self.assertEqual(result["total"],2)
+            self.assertEqual([row["email"] for row in result["rows"]],["one@example.invalid","two@example.invalid"])
+            self.assertEqual(result["rows"][0]["name"],"JOSE\u0301 Dela Cruz")
+            self.assertEqual(contact_page(db,config,search="jose")["total"],1)
+            self.assertEqual(contact_page(db,config,search="STRASSE")["total"],1)
+            self.assertEqual(contact_page(db,config,search="山田")["total"],1)
+            self.assertEqual(contact_page(db,config)["total"],5)
+
     def test_contact_pages_preserve_order_counts_and_notes(self):
         from forge_commerce import contact_page,update_contact
         config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}
