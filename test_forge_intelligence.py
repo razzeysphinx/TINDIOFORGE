@@ -20,6 +20,9 @@ class IntelligenceTests(unittest.TestCase):
         result=plan(s,t,"name: Example\nindustry: clinic\nitems: Consultation | Treatment\nstyle: minimal")
         self.assertEqual(result["fields"]["items"],["Consultation","Treatment"])
         self.assertEqual(result["blueprint"]["layout"],"minimal")
+        for name in ("editorial duet","service workbench","catalog workshop"):
+            result=plan(s,t,"industry: clinic\nstyle: "+name)
+            self.assertEqual(result["blueprint"]["layout"],name.replace(" ","-"))
         ambiguous=plan(s,t,"restaurant retail")
         self.assertIsNone(ambiguous["industry"])
         self.assertIsNone(ambiguous["blueprint"])

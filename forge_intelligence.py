@@ -83,7 +83,14 @@ def plan(service,token,text):
         questions.append("Enter real products or services; do not invent them.")
     requested=[{"id":key,"status":status} for key,(terms,status) in FEATURES.items() if any(has(prose,term) for term in terms)]
     design={**DEFAULT,**(starter(chosen)["design"] if chosen else {})}
-    if any(has(prose,t) for t in ("premium","luxury","elegant","editorial")):
+    if has(prose,"editorial duet"):
+        design.update(font="editorial",density="spacious")
+        layout="editorial-duet"
+    elif has(prose,"service workbench"):
+        layout="service-workbench"
+    elif has(prose,"catalog workshop"):
+        layout="catalog-workshop"
+    elif any(has(prose,t) for t in ("premium","luxury","elegant","editorial")):
         design.update(font="editorial",density="spacious",radius="soft")
         layout="showcase"
     elif any(has(prose,t) for t in ("minimal","minimalist","clean")):

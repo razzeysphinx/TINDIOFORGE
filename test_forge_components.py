@@ -33,7 +33,7 @@ class ComponentTests(unittest.TestCase):
 
     def test_expanded_templates(self):
         from forge_templates import catalog
-        self.assertEqual(len(catalog()),50)
+        self.assertEqual(len(catalog()),60)
         for row in catalog():
             result=generate("Business","retail","",["Product"],layout=row["id"])
             self.assertIn("Product",result["index.html"])

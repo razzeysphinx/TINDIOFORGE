@@ -37,6 +37,26 @@ def main():
                 expect(page.get_by_role("button",name="Submit request")).to_be_focused()
                 assert page.evaluate("getComputedStyle(document.activeElement).outlineStyle")!="none"
                 page.close()
+        for layout in ("editorial-duet","service-workbench","catalog-workshop","reading-atlas","project-spread","appointment-studio","community-hall","training-campus","reference-spread","request-atrium"):
+            folder=Path(tmp)/layout
+            folder.mkdir()
+            files=generate("Layout fixture","clinic","A real description",["Consultation","Long service name "*8],layout=layout,pages=[dict(slug="details",title="Details",body="Actual details")])
+            for name,content in files.items():
+                (folder/name).write_text(content,encoding="utf-8")
+            for width in (390,768,1280):
+                page=browser.new_page(viewport={"width":width,"height":844})
+                page.goto((folder/"index.html").as_uri())
+                expect(page.get_by_role("heading",level=1)).to_have_text("Layout fixture")
+                expect(page.get_by_role("button",name="Submit request")).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(layout,width)
+                if layout=="editorial-duet":
+                    assert page.locator("header").evaluate("e=>getComputedStyle(e).display")==("grid" if width>=900 else "block")
+                if layout=="service-workbench":
+                    assert page.locator("main").evaluate("e=>getComputedStyle(e).display")==("grid" if width>=900 else "block")
+                page.get_by_role("link",name="Details",exact=True).click()
+                expect(page.get_by_role("heading",level=1)).to_have_text("Details")
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"),(layout,width,"secondary")
+                page.close()
         browser.close()
     print("Three industries: desktop/mobile, accessible names, keyboard navigation and overflow checks passed")
 
