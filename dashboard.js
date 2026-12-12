@@ -579,7 +579,7 @@ function renderAlignment(scope,key){
   for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also select "+labels.get(id)));panel.append(label);checks.push({id,check});
  }
  const names={3:"quarter",4:"third",6:"half",12:"full"};
- for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"],["group","Group selected siblings"],["ungroup","Dissolve immediate group"]]){
+ for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"],["responsive-reset","Reset current viewport overrides"],["group","Group selected siblings"],["ungroup","Dissolve immediate group"],["match-style","Match selected block style"],["reset-style","Reset selected block styles"]]){
   const button=document.createElement("button");button.type="button";button.textContent=label;
   if(action==="responsive-reset")button.disabled=viewport==="desktop";
   if(action==="group")button.disabled=depth>=8||siblings.length<2;
@@ -607,6 +607,19 @@ function renderAlignment(scope,key){
     const next=flattenLayoutTree(tree);
     if(page){pageVisualLayout=next;refreshPageVisual();}else{canvasState=next;queuePreview();}
     message(action==="group"?"Selected siblings grouped":"Immediate group dissolved; child order preserved");
+    return;
+   }
+   if(action==="match-style"||action==="reset-style"){
+    if(action==="match-style"&&targets.length<2){message("Select at least one additional sibling to match style");return;}
+    // Cosmetic snapshots only: all responsive style fields, never widths,
+    // columns, identities, content or grouping metadata.
+    const style=action==="match-style"?Object.fromEntries(BLOCK_STYLE_KEYS.filter(k=>Object.hasOwn(primary,k)).map(k=>[k,primary[k]])):{};
+    const changed=targets.filter(b=>BLOCK_STYLE_KEYS.some(k=>b[k]!==style[k]));
+    if(!changed.length){message("Selected block styles already match");return;}
+    (page?pageVisualSnapshot:rememberCanvas)();
+    for(const b of changed)for(const k of BLOCK_STYLE_KEYS){delete b[k];if(Object.hasOwn(style,k))b[k]=style[k];}
+    (page?refreshPageVisual:queuePreview)();
+    message("Style applied to "+changed.length+" block(s)");
     return;
    }
    if(action==="match"&&targets.length<2){message("Select at least one additional sibling to match width");return;}
