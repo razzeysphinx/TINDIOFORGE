@@ -182,3 +182,6 @@ Added read-only bounded export ZIP checksum verification with path/duplicate/sym
 Export verification also rejects Windows device-name paths, trailing-dot aliases, file/directory path collisions and duplicate JSON keys; manifest size limited to 1 MiB. Added regression tests. CI pending.
 
 Added explicit starting grid columns at desktop/tablet/mobile in home and secondary-page visual layout controls. Positions are bounded by effective span inside a 12-column parent; width changes clear impossible starts, request forms remain full width, old auto-layout plans unchanged. Added unit, Chromium map and Firefox/WebKit computed geometry assertions. CI pending. This is grid-based placement, not arbitrary absolute/freeform positioning.
+
+## Current remaining scope
+Core local MVP previously verified; interactive React/Vue enhancements, archive, personal component presets, exact responsive viewports, bounded grid positions, stock audit, Cargo graph and ZIP integrity verifier implemented. Full commercial spec remains open: arbitrary-depth/freeform canvas, broader vetted templates and imports, richer interactive framework applications, privacy lifecycle, more ecosystems, advanced motion, and manual accessibility/security/performance reviews. Refer to PROGRESS.md for actual CI. No paid services or deployment.
