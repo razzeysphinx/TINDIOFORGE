@@ -9,6 +9,7 @@ from forge_service import ForgeService
 from forge_media import Media
 from forge_assembly import export_assembled
 from forge_site_motion import MODES
+from test_forge_site_motion import OBJ_FIXTURE
 from test_forge_media import image_fixture
 from forge_media import SIGNATURE,chunk
 import base64,struct,zlib
@@ -35,6 +36,8 @@ def main():
         for mode in sorted(MODES):
             out=Path(tmp)/mode
             brief=dict(name="Demo",industry="retail",description="",items=["Item"],canvas_motion=dict(mode=mode,title="Motion",asset_ids=ids,intensity=60,progress=50,duration=1200))
+            if mode=="obj-mesh-viewer":
+                brief["canvas_motion"].update(asset_ids=[],obj=OBJ_FIXTURE,description="Fixture tetrahedron",authorized=True)
             with zipfile.ZipFile(io.BytesIO(export_assembled(service,t,brief))) as z:
                 z.extractall(out)
             server=subprocess.Popen([sys.executable,"server.py","--port",str(port)],cwd=out,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
@@ -53,6 +56,11 @@ def main():
                 if mode in {"shader-ripple","shader-mosaic","textured-cube","product-carousel-3d"}:
                     expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","webgl")
                 initial=canvas.evaluate("c=>c.toDataURL()")
+                if mode=="obj-mesh-viewer":
+                    expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","canvas2d-mesh")
+                    expect(page.get_by_text("Fixture tetrahedron",exact=True)).to_be_visible()
+                    page.get_by_label("Viewer zoom").press("End")
+                    assert canvas.evaluate("c=>c.toDataURL()")!=initial
                 if mode=="product-carousel-3d":
                     page.get_by_role("button",name="Next product image").click()
                     expect(page.get_by_label("Image panel")).to_have_value("1")
@@ -66,7 +74,7 @@ def main():
                 rendered.add(initial)
                 page.get_by_role("button",name="Play effect once").click()
                 expect(page.get_by_label("Effect progress")).to_have_value("100")
-                if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion","textured-cube"}:
+                if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion","textured-cube","obj-mesh-viewer"}:
                     assert canvas.evaluate("c=>c.toDataURL()")!=initial,mode
                 if mode in {"shader-ripple","shader-mosaic","textured-cube","product-carousel-3d"}:
                     fallback=browser.new_page(reduced_motion="reduce")

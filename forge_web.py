@@ -36,7 +36,7 @@ from forge_seed import seed
 from forge_starters import catalog as starter_catalog
 from forge_audit_catalog import catalog as audit_catalog,register as register_audited
 from forge_pages import preview_navigation,normalize as normalize_pages
-from forge_site_motion import TAG as CANVAS_SCRIPT_TAG
+from forge_site_motion import TAG as CANVAS_SCRIPT_TAG,normalize as normalize_site_motion
 from forge_media import Media
 import time
 
@@ -229,6 +229,12 @@ def handler(service):
             if path.path=="/components/preview":
                 service.auth.identity(self.token())
                 return component_preview(data)
+            if path.path=="/motion/validate-model":
+                service.auth.identity(self.token())
+                if data.get("mode")!="obj-mesh-viewer":
+                    raise ValueError("OBJ model required")
+                normalize_site_motion(data)
+                return {"ok":True}
             if path.path=="/motion/preview":
                 service.auth.identity(self.token())
                 return motion_preview(data)

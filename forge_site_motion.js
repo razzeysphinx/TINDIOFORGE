@@ -237,18 +237,36 @@ void main(){vec4 tex=texture2D(u_image,v_uv);gl_FragColor=vec4(tex.rgb*v_shade,1
   if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);return null;
  }finally{for(const shader of shaders)gl.deleteShader(shader);}
 }
+// Bounded perspective projection of server-normalized triangles. Painter sorting
+// is suitable for simple meshes, not a general depth-buffered rendering engine.
+function drawMesh(ctx,mesh,w,h,progress,intensity,zoom){
+ const yaw=.25+progress*5.8,tilt=.15+intensity*.65,c=Math.cos(yaw),s=Math.sin(yaw),d=Math.cos(tilt),e=Math.sin(tilt);
+ const points=mesh.vertices.map(([x,y,z])=>{const a=x*c+z*s,b=z*c-x*s;return [a,y*d-b*e,y*e+b*d];});
+ const project=([x,y,z])=>[w/2+x*h*.9*zoom/(4+z),h/2-y*h*.9*zoom/(4+z)];
+ const triangles=mesh.faces.map(face=>({face,depth:face.reduce((sum,i)=>sum+points[i][2],0)/3})).sort((a,b)=>b.depth-a.depth);
+ ctx.fillStyle="#101c21";ctx.fillRect(0,0,w,h);
+ for(const {face} of triangles){
+  const [a,b,c]=face.map(i=>points[i]),u=b.map((v,i)=>v-a[i]),v=c.map((v,i)=>v-a[i]);
+  const normal=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]];
+  const shade=.4+.6*Math.abs(normal[2])/Math.max(1e-10,Math.hypot(...normal));
+  ctx.beginPath();face.forEach((i,j)=>{const [x,y]=project(points[i]);if(j)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();
+  ctx.fillStyle="rgb("+Math.round(92*shade)+","+Math.round(202*shade)+","+Math.round(178*shade)+")";ctx.fill();ctx.strokeStyle="#c9f0e6";ctx.lineWidth=1;ctx.stroke();
+ }
+}
 async function mount(root){
  const el=id=>root.querySelector('[data-motion-control="'+id+'"]');
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
  const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
  let images=[],sampleCache=new Map(),shader=null,progress=Number(el("progress").value)/100,pointer={x:0,y:0},frame=0;
- const settings=()=>({effect:root.dataset.effect,intensity:Number(el("intensity").value)/100,panel:Number(el("panel").value)});
+ const mesh=root.dataset.effect==="obj-mesh-viewer"?JSON.parse(root.dataset.mesh):null;
+ const settings=()=>({effect:root.dataset.effect,intensity:Number(el("intensity").value)/100,panel:Number(el("panel")?.value||0)});
  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
  function cover(g,img,x,y,w,h,scale=1,dx=0,dy=0){const factor=Math.max(w/(img.width||img.naturalWidth),h/(img.height||img.naturalHeight))*scale,dw=img.width*factor,dh=img.height*factor;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.drawImage(img,x+(w-dw)/2+dx,y+(h-dh)/2+dy,dw,dh);g.restore();}
 function source(i){return images[i%images.length];}
 function pixels(i,w,h){const key=i+":"+w+":"+h;if(sampleCache.has(key))return sampleCache.get(key);const c=offscreen(w,h),g=c.getContext("2d",{willReadFrequently:true});cover(g,source(i),0,0,w,h);const a=g.getImageData(0,0,w,h).data;sampleCache.set(key,a);return a;}
 function color(a,i){return "rgb("+a[i]+","+a[i+1]+","+a[i+2]+")";}
 function draw(){
+ if(mesh){drawMesh(ctx,mesh,W,H,progress,Number(el("intensity").value)/100,Number(el("zoom").value)/100);root.dataset.renderer="canvas2d-mesh";el("effect-description").textContent="Perspective triangle mesh. Rotate with progress; adjust tilt and zoom.";return;}
  if(!images.length)return;
  const c=settings(),t=progress,k=c.intensity;ctx.fillStyle="#101c21";ctx.fillRect(0,0,W,H);
  el("effect-description").textContent=descriptions[c.effect]||"";
@@ -310,7 +328,8 @@ function draw(){
  if(["shader-ripple","shader-mosaic","textured-cube"].includes(root.dataset.effect)){try{shader=root.dataset.effect==="textured-cube"?cubeRenderer(source(0),W,H):imageShaderRenderer(source(0),W,H,root.dataset.effect);}catch(error){shader=null;}}
  function setProgress(v){progress=clamp(v,0,1);el("progress").value=Math.round(progress*100);draw();}
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
- for(const id of ["progress","intensity","panel","reduced"])el(id).addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
+ for(const id of ["progress","intensity","panel","reduced"])el(id)?.addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
+ if(mesh)el("zoom").addEventListener("input",()=>{stop();draw();});
  if(root.dataset.effect==="product-carousel-3d"){
   const select=el("panel");
   function step(delta){stop();select.value=String((Number(select.value)+delta+images.length)%images.length);setProgress(.5);}
@@ -324,5 +343,5 @@ function draw(){
  document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
  draw();el("interactive").hidden=false;root.dataset.ready="true";
 }
-for(const root of document.querySelectorAll(".forge-site-motion"))mount(root).catch(()=>{root.querySelector('[data-motion-control="effect-description"]').textContent="Interactive preview unavailable; source images remain below.";});
+for(const root of document.querySelectorAll(".forge-site-motion"))mount(root).catch(()=>{root.querySelector('[data-motion-control="effect-description"]').textContent="Interactive preview unavailable; authored description remains available.";});
 })();

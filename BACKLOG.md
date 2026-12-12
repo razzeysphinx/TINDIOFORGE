@@ -249,3 +249,5 @@ Named block style presets: account-owned bounded cosmetic snapshots, revision-ch
 Focused home/page block inspector: selected map/layer highlighting, effective viewport width/start, group depth, spacing, surface and component pattern/row count; shortcut to existing content editor. Read-only summary, no arbitrary CSS. Browser tests pending.
 
 Industry starter page guides: two secondary page suggestions per industry (24), real user-authored body required, same server validation as existing page editor. Duplicate/limit and stale project/session safeguards, no overwrite of existing pages or page editor. Unit generation and browser checks added. CI pending.
+
+Restricted OBJ triangle viewer: 5000 ASCII chars, 128 vertices, 256 faces, positive indices only, normalized coordinates, rejects references/materials/UVs/scripts and degenerate faces, explicit rights and accessible description. Local Canvas perspective rendering with painter sorting, not a general depth-buffered or glTF engine. Inline project snapshot, no new dependency. Validation and browser tests pending CI.
