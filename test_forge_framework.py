@@ -28,6 +28,8 @@ class FrameworkTests(unittest.TestCase):
             hidden=adapt(generate("Cafe","retail","",["Coffee"],commerce=config,sections=["catalog"]),target)
             self.assertIsNone(json.loads(hidden["framework/public-project.json"])["commerce"])
             self.assertIn("framework/client-helpers.js",result)
+            self.assertIn("export function setCartQuantity",result["framework/client-helpers.js"])
+            self.assertIn("invalid.push",result["framework/client-helpers.js"])
             blank=adapt(generate("Cafe","retail","",["Coffee"],sections=[]),target)
             self.assertEqual(json.loads(blank["framework/public-project.json"])["items"],[])
 

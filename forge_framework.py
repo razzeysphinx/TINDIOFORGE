@@ -220,18 +220,26 @@ export function bookingLines(summary){
 }
 export function cartSummary(form){
  let total=0,quantity=0;
- const lines=[];
+ const lines=[],invalid=[];
  for(const v of project.commerce.variants){
   const field=form.elements.namedItem('qty-'+v.sku);
   const raw=field?field.value:'';
-  const qty=/^[0-9]{1,3}$/.test(raw)?Number(raw):0;
-  if(qty>0&&qty<=100){
+  const valid=raw===''||(/^[0-9]{1,3}$/.test(raw)&&Number(raw)<=100);
+  if(!valid){invalid.push(v.item+' — '+v.label);continue;}
+  const qty=Number(raw);
+  if(qty>0){
    const subtotal=qty*v.price_minor;
    total+=subtotal;quantity+=qty;
-   lines.push({sku:v.sku,label:v.item+' — '+v.label,quantity:qty,subtotal});
+   lines.push({sku:v.sku,label:v.item+' — '+v.label,quantity:qty,subtotal,editable:!field.disabled});
   }
  }
- return {total,quantity,lines};
+ return {total,quantity,lines,invalid};
+}
+export function setCartQuantity(form,sku,quantity){
+ if(!project.commerce.variants.some(v=>v.sku===sku)||!Number.isInteger(quantity)||quantity<0||quantity>100)return;
+ const field=form.elements.namedItem('qty-'+sku);
+ if(!field||field.disabled)return;
+ field.value=String(quantity);form.dispatchEvent(new Event('input',{bubbles:true}));
 }
 export function clearCart(form){
  for(const v of project.commerce.variants){
@@ -260,7 +268,7 @@ export function money(amount){return project.commerce.currency+' '+Math.floor(am
 REACT_CLIENT=r'''import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,setCartQuantity,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
 
 function EstimateApplication({form}){
  const [state,setState]=useState({state:'idle'});
@@ -280,14 +288,14 @@ function BookingReview({form}){
  return <section aria-label="Interactive booking review"><h2>Review requested booking</h2>{summary&&<dl>{bookingLines(summary).map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>}<p role="status">Request only. Availability and acceptance are confirmed by the business; no booking is confirmed here.</p></section>;
 }
 function CartEstimate({form}){
- const [summary,setSummary]=useState({total:0,quantity:0,lines:[]});
+ const [summary,setSummary]=useState({total:0,quantity:0,lines:[],invalid:[]});
  useEffect(()=>{
   function update(){setSummary(cartSummary(form));}
   const reset=()=>queueMicrotask(update);
   form.addEventListener('input',update);form.addEventListener('change',update);form.addEventListener('reset',reset);update();
   return ()=>{form.removeEventListener('input',update);form.removeEventListener('change',update);form.removeEventListener('reset',reset);};
  },[form]);
- return <section aria-label="Interactive cart estimate"><h2>Estimated items total</h2><p role="status">{money(summary.total)}</p><p>{summary.quantity} items selected</p>{summary.lines.length>0&&<ul>{summary.lines.map(line=><li key={line.sku}>{line.label} × {line.quantity}: {money(line.subtotal)}</li>)}</ul>}<button type="button" disabled={!summary.quantity} onClick={()=>clearCart(form)}>Clear cart quantities</button><p>Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.</p></section>;
+ return <section aria-label="Interactive cart estimate"><h2>Estimated items total</h2><p role="status">{money(summary.total)}</p><p>{summary.quantity} items selected</p>{summary.lines.length>0&&<ul>{summary.lines.map(line=><li key={line.sku}><span>{line.label} × {line.quantity}: {money(line.subtotal)}</span> <button type="button" aria-label={'Decrease '+line.label} disabled={!line.editable} onClick={()=>setCartQuantity(form,line.sku,line.quantity-1)}>−</button> <button type="button" aria-label={'Increase '+line.label} disabled={!line.editable||line.quantity>=100} onClick={()=>setCartQuantity(form,line.sku,line.quantity+1)}>+</button> <button type="button" aria-label={'Remove '+line.label} disabled={!line.editable} onClick={()=>setCartQuantity(form,line.sku,0)}>Remove</button></li>)}</ul>}{summary.invalid.length>0&&<p role="alert">Correct invalid quantities before submitting: {summary.invalid.join(', ')}. Total excludes invalid entries.</p>}<button type="button" disabled={!summary.quantity&&!summary.invalid.length} onClick={()=>clearCart(form)}>Clear cart quantities</button><p>Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.</p></section>;
 }
 const main=document.querySelector('main');
 if(main&&project.items.length){
@@ -311,7 +319,7 @@ if(cart&&project.commerce){
 '''
 VUE_CLIENT=r'''import {createApp,h,ref,computed,onMounted,onUnmounted} from 'vue';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,setCartQuantity,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
 const EstimateApplication={props:['form'],setup(props){
  const state=ref({state:'idle'});let cleanup;onMounted(()=>{cleanup=bindEstimate(props.form,value=>state.value=value);});onUnmounted(()=>cleanup?.());
  return ()=>h('section',{'aria-label':'Application estimate result'},[h('h2','Estimate result'),h('p',{role:'status'},estimateText(state.value)),state.value.state==='ready'?h('ul',{'aria-label':'Estimate breakdown'},estimateLines(state.value.result).map((line,i)=>h('li',{key:i},line))):null]);
@@ -347,7 +355,7 @@ const BookingReview={
 const CartEstimate={
  props:['form'],
  setup(props){
-  const summary=ref({total:0,quantity:0,lines:[]});
+  const summary=ref({total:0,quantity:0,lines:[],invalid:[]});
   function update(){summary.value=cartSummary(props.form);}
   const reset=()=>queueMicrotask(update);
   onMounted(()=>{for(const event of ['input','change'])props.form.addEventListener(event,update);props.form.addEventListener('reset',reset);update();});
@@ -356,8 +364,9 @@ const CartEstimate={
    h('h2','Estimated items total'),
    h('p',{role:'status'},money(summary.value.total)),
    h('p',summary.value.quantity+' items selected'),
-   summary.value.lines.length?h('ul',summary.value.lines.map(line=>h('li',{key:line.sku},line.label+' × '+line.quantity+': '+money(line.subtotal)))):null,
-   h('button',{type:'button',disabled:!summary.value.quantity,onClick:()=>clearCart(props.form)},'Clear cart quantities'),
+   summary.value.lines.length?h('ul',summary.value.lines.map(line=>h('li',{key:line.sku},[h('span',line.label+' × '+line.quantity+': '+money(line.subtotal)), ' ', h('button',{type:'button','aria-label':'Decrease '+line.label,disabled:!line.editable,onClick:()=>setCartQuantity(props.form,line.sku,line.quantity-1)},'−'),' ',h('button',{type:'button','aria-label':'Increase '+line.label,disabled:!line.editable||line.quantity>=100,onClick:()=>setCartQuantity(props.form,line.sku,line.quantity+1)},'+'),' ',h('button',{type:'button','aria-label':'Remove '+line.label,disabled:!line.editable,onClick:()=>setCartQuantity(props.form,line.sku,0)},'Remove')]))):null,
+   summary.value.invalid.length?h('p',{role:'alert'},'Correct invalid quantities before submitting: '+summary.value.invalid.join(', ')+'. Total excludes invalid entries.'):null,
+   h('button',{type:'button',disabled:!summary.value.quantity&&!summary.value.invalid.length,onClick:()=>clearCart(props.form)},'Clear cart quantities'),
    h('p','Estimate only. The server validates quantities and calculates the submitted total; no payment is collected.')
   ]);
  }

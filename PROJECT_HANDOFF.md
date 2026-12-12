@@ -264,3 +264,5 @@ F05 saved section search indexes private preset name and component titles/patter
 Reusable library correction: e71ee63 Registry 48996126877 and Docker 48996126832 passed; Browser 48996126865 failed locating the exact viewport accessible label after successfully rendering the saved component. Added explicit accessible names for saved component viewport and saved library selectors. New CI pending.
 
 F05 saved style library search filters names and authored style properties without changing the clipboard or project. Selection and removal confirmation clear when hidden. Browser regression covers no-match, re-selection and subsequent paste. CI pending.
+
+Confirmed e42d09d fully green: Registry 48996693956, Docker 48996693887, Browser 48996693889. F04 isolated React/Vue/Next client cart summary now edits native quantity fields with accessible increase/decrease/remove controls, bounded 0–100, flags invalid quantities and excludes them explicitly from estimates. Shared helpers preserve server authority and native fallback; browser framework test exercises each interactive adapter. No stock or payment integration. CI pending.
