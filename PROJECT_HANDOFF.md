@@ -152,3 +152,5 @@ F04 customer lifecycle: operator-only contact directory filters by validated ope
 
 
 1b69318 Registry 48951022704 and Docker 48951022702 failed due to test_forge_blueprints.py expecting three rather than five original component suggestions. Updated count and uniqueness assertions; rerun pending. No behavior removed.
+
+023e2b4 Registry and Docker passed; Browser 48951239533 failed because the new filter and contact-edit selects matched the same partial label. Follow-up gives each contact editor an explicit ID-specific accessible name, retains contact filter/page on order status filtering, and checks actual filter and edit behavior in Chromium. New CI pending; no spending or deployment.
