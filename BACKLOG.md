@@ -227,3 +227,5 @@ Design resource discovery: dashboard now obtains all layout choices from authent
 Original catalog now 72 configurable component entries and 34 layouts; fact-tile and note-stack semantic renderers added. Search UI receives expanded catalog dynamically. New project template resets to grid even after prior filtering. All component/layout generation tests updated. CI pending.
 
 Read-only operator cart retention review added with 30/90/180/365/730 day thresholds, actual terminal status timestamp (not creation), account-linked/unlinked distinction, active and unknown date exclusions, and bounded oldest 25 IDs. No names/emails or automatic erasure; SQLite read-only connection. Unit/browser tests pending.
+
+Motion expansion: original mosaic fragment shader and 36-vertex perspective textured cube with depth test, fixed shader source and bounded controls, Canvas 2D fallbacks. No model loader, user shader source or arbitrary geometry. Software WebGL, changed cube pixels and forced fallback checks added. CI pending.

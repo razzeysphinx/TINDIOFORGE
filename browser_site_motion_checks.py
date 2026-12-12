@@ -50,16 +50,16 @@ def main():
                 expect(page.locator(".forge-site-motion")).to_have_attribute("data-ready","true")
                 canvas=page.locator(".forge-site-motion canvas")
                 expect(canvas).to_be_visible()
-                if mode=="shader-ripple":
+                if mode in {"shader-ripple","shader-mosaic","textured-cube"}:
                     expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","webgl")
                 initial=canvas.evaluate("c=>c.toDataURL()")
                 assert len(initial)>1000
                 rendered.add(initial)
                 page.get_by_role("button",name="Play effect once").click()
                 expect(page.get_by_label("Effect progress")).to_have_value("100")
-                if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion"}:
+                if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion","textured-cube"}:
                     assert canvas.evaluate("c=>c.toDataURL()")!=initial,mode
-                if mode=="shader-ripple":
+                if mode in {"shader-ripple","shader-mosaic","textured-cube"}:
                     fallback=browser.new_page(reduced_motion="reduce")
                     fallback.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl'?null:original.call(this,kind,...args)};""")
                     fallback.goto(base)

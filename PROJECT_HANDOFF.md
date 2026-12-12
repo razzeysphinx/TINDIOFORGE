@@ -50,3 +50,5 @@ Catalog search increment: dynamically load all 28 layouts and 60 components, sea
 Expanded design catalog to 72 original configurable entries and 34 layouts; new fact tiles and note stack renderers. Privacy b12226b registry 48927546221 and Docker 48927546138 passed. Search 34c0ae4 CI running. New CI pending. Full production readiness remains open.
 
 Retention review increment: no deletion or policy determination; operator read-only closed-cart age inventory. Prior privacy b12226b all three CI passed; catalog d7e2b6d 113 unit tests and Docker passed, browser running. Latest retention CI pending.
+
+Baseline 1d10c5e fully green (Registry 48928039133, Docker 48928039155, Browser 48928039075). New motion increment adds mosaic and fixed textured cube, 13 integrated modes. Browser verification pending. No new dependencies or deployment.

@@ -26,7 +26,7 @@ FEATURES={
  "payment":(("payment","payments","stripe","paypal"),"Not enabled; payments require separate authorization"),
  "reminders":(("reminder","reminders","sms","email notification","notifications"),"Not implemented; no messaging service"),
  "accounts":(("customer account","customer registration","member login"),"Optional local retail customer accounts, order history, password rotation and guarded closure; no email verification or password recovery"),
- "media":(("image","images","photo","photos","gallery","animation","motion"),"Original CSS studies, four local image modes and eleven integrated image motion modes including one local WebGL ripple with Canvas fallback; image rights required, no production-grade 3D/video integration"),
+ "media":(("image","images","photo","photos","gallery","animation","motion"),"Original CSS studies, four local image modes and thirteen integrated image motion modes including local WebGL ripple, mosaic and a fixed textured cube with Canvas fallback; image rights required, no arbitrary 3D model or video integration"),
  "faq":(("faq","frequently asked questions"),"Editable native disclosure section"),
  "about":(("about us","team","about page"),"Editable authored content or additional page"),
  "testimonials":(("testimonials","reviews"),"Optional first-party component; actual authorized quotes required"),

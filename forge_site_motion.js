@@ -11,12 +11,14 @@ const descriptions={
 "ascii-animation":"Convert image luminance to animated monospace characters.",
 "3d-parallax":"Pointer-controlled layered 2.5D image parallax; not a 3D model.",
 "dither-explosion":"Ordered Bayer dithering with dispersing pixel blocks.",
-"shader-ripple":"Image ripple rendered by a local WebGL fragment shader where supported, with a Canvas 2D fallback."
+"shader-ripple":"Image ripple rendered by a local WebGL fragment shader where supported, with a Canvas 2D fallback.",
+"shader-mosaic":"Image mosaic rendered by a fixed WebGL shader with a Canvas 2D fallback.",
+"textured-cube":"Rotating, perspective-projected textured cube with depth testing; static source image fallback."
 };
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function offscreen(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
 // Optional fixed, first-party GLSL program. No user shader source, network, or animation loop.
-function rippleRenderer(image,w,h){
+function imageShaderRenderer(image,w,h,mode){
  const surface=offscreen(w,h);
  const gl=surface.getContext("webgl",{alpha:false,antialias:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:false});
  if(!gl)return null;
@@ -31,7 +33,16 @@ function rippleRenderer(image,w,h){
   vertex=compile(gl.VERTEX_SHADER,`attribute vec2 a_position;
 varying vec2 v_uv;
 void main(){gl_Position=vec4(a_position,0.0,1.0);v_uv=a_position*0.5+0.5;}`);
-  fragment=compile(gl.FRAGMENT_SHADER,`precision mediump float;
+  fragment=compile(gl.FRAGMENT_SHADER,mode==="shader-mosaic"?`precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_image;
+uniform float u_progress;
+uniform float u_intensity;
+void main(){
+ float cells=mix(120.0,8.0,u_progress*u_intensity);
+ vec2 tiled=(floor(v_uv*cells)+0.5)/cells;
+ gl_FragColor=texture2D(u_image,clamp(mix(v_uv,tiled,u_progress),vec2(0.0),vec2(1.0)));
+}`:`precision mediump float;
 varying vec2 v_uv;
 uniform sampler2D u_image;
 uniform float u_progress;
@@ -73,6 +84,82 @@ void main(){
   if(program)gl.deleteProgram(program);return null;
  }finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
 }
+// Fixed 36-vertex cube, no model loader or user executable shader.
+function cubeRenderer(image,w,h){
+ const surface=offscreen(w,h),gl=surface.getContext("webgl",{alpha:false,depth:true,antialias:true,preserveDrawingBuffer:true});
+ if(!gl)return null;
+ let program,buffer,texture;
+ const shaders=[];
+ try{
+  function compile(type,code){
+   const s=gl.createShader(type);if(!s)throw Error("Shader unavailable");
+   shaders.push(s);gl.shaderSource(s,code);gl.compileShader(s);
+   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error("Cube shader failed");
+   return s;
+  }
+  const vs=compile(gl.VERTEX_SHADER,`attribute vec3 a_position;
+attribute vec2 a_uv;
+attribute float a_shade;
+uniform float u_angle;
+uniform float u_tilt;
+uniform float u_aspect;
+varying vec2 v_uv;
+varying float v_shade;
+void main(){
+ float c=cos(u_angle),s=sin(u_angle),d=cos(u_tilt),e=sin(u_tilt);
+ vec3 p=vec3(c*a_position.x+s*a_position.z,a_position.y,-s*a_position.x+c*a_position.z);
+ p=vec3(p.x,d*p.y-e*p.z,e*p.y+d*p.z);
+ gl_Position=vec4(p.x*2.6*u_aspect,p.y*2.6,p.z*0.65,4.5+p.z);
+ v_uv=a_uv;v_shade=a_shade;
+}`);
+  const fs=compile(gl.FRAGMENT_SHADER,`precision mediump float;
+uniform sampler2D u_image;
+varying vec2 v_uv;
+varying float v_shade;
+void main(){vec4 tex=texture2D(u_image,v_uv);gl_FragColor=vec4(tex.rgb*v_shade,1.0);}`);
+  program=gl.createProgram();if(!program)throw Error("Program unavailable");
+  gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Cube link failed");
+  gl.useProgram(program);
+  const faces=[
+   [[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1],1],
+   [[1,-1,-1],[-1,-1,-1],[-1,1,-1],[1,1,-1],.72],
+   [[-1,-1,-1],[-1,-1,1],[-1,1,1],[-1,1,-1],.82],
+   [[1,-1,1],[1,-1,-1],[1,1,-1],[1,1,1],.88],
+   [[-1,1,1],[1,1,1],[1,1,-1],[-1,1,-1],.95],
+   [[-1,-1,-1],[1,-1,-1],[1,-1,1],[-1,-1,1],.65]
+  ],uv=[[0,0],[1,0],[1,1],[0,1]],vertices=[];
+  for(const face of faces)for(const i of [0,1,2,0,2,3])vertices.push(...face[i],...uv[i],face[4]);
+  buffer=gl.createBuffer();texture=gl.createTexture();if(!buffer||!texture)throw Error("Cube allocation failed");
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+  for(const [name,size,offset] of [["a_position",3,0],["a_uv",2,12],["a_shade",1,20]]){
+   const location=gl.getAttribLocation(program,name);if(location<0)throw Error("Attribute unavailable");
+   gl.enableVertexAttribArray(location);gl.vertexAttribPointer(location,size,gl.FLOAT,false,24,offset);
+  }
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  gl.uniform1i(gl.getUniformLocation(program,"u_image"),0);
+  gl.uniform1f(gl.getUniformLocation(program,"u_aspect"),h/w);
+  const angle=gl.getUniformLocation(program,"u_angle"),tilt=gl.getUniformLocation(program,"u_tilt");
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+  if(gl.getError()!==gl.NO_ERROR)throw Error("Cube setup failed");
+  return (ctx,t,k)=>{
+   if(gl.isContextLost())return false;
+   gl.viewport(0,0,w,h);gl.clearColor(16/255,28/255,33/255,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+   gl.uniform1f(angle,.3+t*(.7+5*k));gl.uniform1f(tilt,.25+.4*k);
+   gl.drawArrays(gl.TRIANGLES,0,36);
+   if(gl.getError()!==gl.NO_ERROR)return false;
+   ctx.drawImage(surface,0,0,w,h);return true;
+  };
+ }catch(error){
+  if(texture)gl.deleteTexture(texture);if(buffer)gl.deleteBuffer(buffer);if(program)gl.deleteProgram(program);return null;
+ }finally{for(const shader of shaders)gl.deleteShader(shader);}
+}
 async function mount(root){
  const el=id=>root.querySelector('[data-motion-control="'+id+'"]');
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
@@ -113,6 +200,14 @@ function draw(){
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,l=(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)/255,idx=clamp(Math.floor(l*(chars.length-1)+Math.sin(t*6+x*.2)*k),0,chars.length-1);ctx.fillStyle=color(a,i);ctx.fillText(chars[idx],x*cw,y*ch);}break;}
  case "3d-parallax":{
   const px=(pointer.x||((t-.5)*2))*k,py=pointer.y*k;cover(ctx,source(0),0,0,W,H,1.18,px*38,py*28);ctx.save();ctx.globalAlpha=.82;cover(ctx,source(1),W*.24-px*48,H*.2-py*35,W*.52,H*.6,1.1,-px*20,-py*15);ctx.restore();ctx.strokeStyle="#ffffff99";ctx.strokeRect(W*.24-px*48,H*.2-py*35,W*.52,H*.6);break;}
+ case "textured-cube":{
+  if(shader&&shader(ctx,t,k)){root.dataset.renderer="webgl";break;}
+  root.dataset.renderer="canvas2d";cover(ctx,source(0),W*.2,H*.1,W*.6,H*.8);break;}
+ case "shader-mosaic":{
+  if(shader&&shader(ctx,t,k)){root.dataset.renderer="webgl";break;}
+  root.dataset.renderer="canvas2d";
+  const n=Math.max(8,Math.round(120-112*t*k)),src=offscreen(n,n),g=src.getContext("2d");
+  g.drawImage(source(0),0,0,n,n);ctx.save();ctx.imageSmoothingEnabled=false;ctx.drawImage(src,0,0,W,H);ctx.restore();break;}
  case "shader-ripple":{
   if(shader&&shader(ctx,t,k)){root.dataset.renderer="webgl";break;}
   root.dataset.renderer="canvas2d";
@@ -129,7 +224,7 @@ function draw(){
  const originals=Array.from(root.querySelectorAll(".forge-motion-source img"));
  await Promise.all(originals.map(async img=>{await img.decode();}));
  images=originals.map(img=>{const c=offscreen(W,H);cover(c.getContext("2d"),img,0,0,W,H);return c;});
- if(root.dataset.effect==="shader-ripple"){try{shader=rippleRenderer(source(0),W,H);}catch(error){shader=null;}}
+ if(["shader-ripple","shader-mosaic","textured-cube"].includes(root.dataset.effect)){try{shader=root.dataset.effect==="textured-cube"?cubeRenderer(source(0),W,H):imageShaderRenderer(source(0),W,H,root.dataset.effect);}catch(error){shader=null;}}
  function setProgress(v){progress=clamp(v,0,1);el("progress").value=Math.round(progress*100);draw();}
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
  for(const id of ["progress","intensity","panel","reduced"])el(id).addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
