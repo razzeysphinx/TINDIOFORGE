@@ -41,6 +41,19 @@ def main():
                 page.get_by_role("link",name="Home",exact=True).click()
                 expect(page.get_by_role("heading",name="Example "+industry)).to_be_visible()
                 page.close()
+        folder=root/"component-patterns"
+        folder.mkdir()
+        blocks=[dict(component=component,title=component,rows=[dict(label="Actual "+str(i),value="Documented information "+str(i)) for i in range(1,4)]) for component in ("editorial-dossier","service-options","implementation-path","service-disclosures")]
+        for name,value in generate("Component patterns","retail","",["Example"],component_blocks=blocks).items():
+            (folder/name).write_text(value,encoding="utf-8")
+        for width in (390,768,1280):
+            page=browser.new_page(viewport={"width":width,"height":844})
+            page.goto((folder/"index.html").as_uri())
+            for block in blocks:
+                expect(page.get_by_role("heading",name=block["title"],exact=True)).to_be_visible()
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+            errors.extend(audit(page,script,"component-patterns-"+str(width)))
+            page.close()
         db=root/"forge.db"
         registry=Registry(db)
         ForgeService(registry).auth.create_account("admin","long-password-1","admin")

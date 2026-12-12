@@ -102,6 +102,26 @@ COMPONENTS={
  "event-recap":("Event recap","Present documented events and outcomes","timeline"),
  "community-notices":("Community notices","Display actual community information","note-stack"),
  "service-commitments":("Service commitments","Describe actual agreed commitments without invented guarantees","callout"),
+ "editorial-dossier":("Editorial dossier","Present authored background, evidence and context","editorial-dossier"),
+ "project-retrospective":("Project retrospective","Explain documented outcomes and lessons","editorial-dossier"),
+ "research-brief":("Research brief","Summarize actual findings and limitations","editorial-dossier"),
+ "community-impact":("Community impact","Describe verified program outcomes and context","editorial-dossier"),
+ "decision-notes":("Decision notes","Record real decisions and their rationale","editorial-dossier"),
+ "service-options":("Service options","Compare actual offerings in modular panels","option-panels"),
+ "product-variants":("Product variants","Explain actual variants; not live stock","option-panels"),
+ "room-options":("Room options","Describe real accommodation choices; not live availability","option-panels"),
+ "course-formats":("Course formats","Compare actual learning formats and requirements","option-panels"),
+ "engagement-models":("Engagement models","Describe actual engagement models and boundaries","option-panels"),
+ "implementation-path":("Implementation path","Describe actual sequential implementation milestones","stage-path"),
+ "customer-onboarding":("Customer onboarding","Explain the actual onboarding sequence","stage-path"),
+ "order-journey":("Order journey","Explain actual fulfillment stages; not live tracking","stage-path"),
+ "enrollment-path":("Enrollment path","Explain actual enrollment stages and requirements","stage-path"),
+ "equipment-handover":("Equipment handover","List actual handover stages and checks","stage-path"),
+ "service-disclosures":("Service disclosures","Present actual conditions and limitations","reference-ledger"),
+ "fee-disclosures":("Fee disclosures","Publish actual fees and billing conditions","reference-ledger"),
+ "data-retention-details":("Data retention details","Explain actual retention practices; no compliance guarantee","reference-ledger"),
+ "access-requirements":("Access requirements","List actual access conditions and supporting details","reference-ledger"),
+ "operating-constraints":("Operating constraints","Describe documented limits and operating conditions","reference-ledger"),
 }
 def catalog():
     return [dict(id=k,name=v[0],description=v[1],pattern=v[2],properties=["title","rows"],source="Forge first-party",framework="HTML/CSS",dependencies=[],version=1) for k,v in COMPONENTS.items()]
@@ -163,6 +183,14 @@ def render(block):
         body='<ol class="forge-timeline">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
     elif kind=="split-list":
         body='<dl class="forge-split-list">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
+    elif kind=="editorial-dossier":
+        body='<div class="forge-editorial-dossier">'+"".join('<article><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></article>' for r in block["rows"])+'</div>'
+    elif kind=="option-panels":
+        body='<ul class="forge-option-panels">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ul>'
+    elif kind=="stage-path":
+        body='<ol class="forge-stage-path">'+"".join('<li><h3>'+escape(r["label"])+'</h3><p>'+escape(r["value"])+'</p></li>' for r in block["rows"])+'</ol>'
+    elif kind=="reference-ledger":
+        body='<dl class="forge-reference-ledger">'+"".join('<div><dt>'+escape(r["label"])+'</dt><dd>'+escape(r["value"])+'</dd></div>' for r in block["rows"])+'</dl>'
     elif kind=="dl":
         body="<dl>"+"".join("<div><dt>"+escape(r["label"])+"</dt><dd>"+escape(r["value"])+"</dd></div>" for r in block["rows"])+"</dl>"
     else:
@@ -177,6 +205,7 @@ CSS+=".forge-component .forge-definition-cards{display:grid;grid-template-column
 CSS+=".forge-component .forge-fact-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:var(--forge-spacing,1rem)}.forge-component .forge-fact-tiles>div{min-width:0;border-block-start:3px solid var(--forge-accent,#555);border-bottom:0;padding:1rem .5rem}.forge-fact-tiles dt{font-size:.9rem}.forge-fact-tiles dd{font-weight:600;font-size:1.1rem}.forge-component .forge-note-stack{display:block;padding:0;list-style:none}.forge-component .forge-note-stack>li{border:0;border-block-end:1px solid #bbb;border-radius:0;padding:1rem 0}.forge-note-stack p{margin-block:.35rem}"
 CSS+=".forge-component .forge-index-list{display:block;padding-inline-start:1.8rem}.forge-index-list>li{display:list-item;list-style:decimal;border:0;border-block-end:1px solid #bbb;border-radius:0;padding:.75rem .5rem}.forge-index-list li::marker{font-weight:bold}.forge-index-list p{margin-block:.3rem}.forge-feature-pairs>article{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;border-block-start:1px solid #bbb;padding:1.5rem 0}.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,3fr) minmax(0,2fr)}.forge-feature-pairs>article p{margin:0}.forge-compact-disclosure details{border:0;border-block-end:1px solid #bbb;margin:0;padding:.75rem 0}.forge-compact-disclosure summary{min-height:44px;align-content:center}.forge-compact-disclosure p{margin:.25rem 0 .75rem}@media(max-width:640px){.forge-feature-pairs>article,.forge-feature-pairs>article:nth-child(even){grid-template-columns:minmax(0,1fr);gap:.3rem}}"
 CSS+=".forge-component .forge-matrix{border:1px solid #bbb;border-radius:var(--forge-radius,8px);overflow-wrap:anywhere}.forge-component .forge-matrix>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;padding:.75rem}.forge-matrix>div:last-child{border-bottom:0}.forge-matrix dd{margin:0}.forge-component .forge-section-rail{display:block;padding-inline-start:2rem}.forge-section-rail>li{display:list-item;list-style:decimal;border:0;border-inline-start:2px solid var(--forge-accent,#555);border-radius:0;padding:.75rem 1rem;margin-block:.5rem}.forge-section-rail li::marker{font-weight:700}.forge-section-rail p{margin-block:.25rem}.forge-summary-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:var(--forge-spacing,1rem)}.forge-summary-cards>article{min-width:0;padding:1rem;border:1px solid #bbb;border-block-start:3px solid var(--forge-accent,#555);border-radius:var(--forge-radius,8px)}@media(max-width:640px){.forge-component .forge-matrix>div{grid-template-columns:minmax(0,1fr);gap:.3rem}}"
+CSS+=".forge-editorial-dossier{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--forge-spacing,1rem)}.forge-editorial-dossier>article{min-width:0;overflow-wrap:anywhere;border-block-start:2px solid var(--forge-accent,#555);padding-block:1rem}.forge-editorial-dossier>article:first-child{grid-column:1/-1;font-size:1.1em}.forge-editorial-dossier p{margin-block:.5rem}.forge-component .forge-option-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:var(--forge-spacing,1rem);padding:0;list-style:none}.forge-option-panels>li{min-width:0;border:1px solid #bbb;border-radius:var(--forge-radius,8px);padding:1rem}.forge-option-panels>li h3{border-block-end:2px solid var(--forge-accent,#555);padding-block-end:.5rem}.forge-component .forge-stage-path{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));gap:1rem;padding-inline-start:1.8rem}.forge-stage-path>li{display:list-item;list-style:decimal;min-width:0;border:0;border-block-start:2px solid var(--forge-accent,#555);border-radius:0;padding:.75rem .5rem}.forge-stage-path>li::marker{font-weight:700}.forge-component .forge-reference-ledger>div{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:1rem;padding:.75rem;min-width:0;overflow-wrap:anywhere}.forge-reference-ledger>div:nth-child(odd){border-inline-start:3px solid var(--forge-accent,#555)}.forge-reference-ledger dd{margin:0}@media(max-width:640px){.forge-editorial-dossier,.forge-component .forge-reference-ledger>div{grid-template-columns:minmax(0,1fr);gap:.5rem}}"
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]

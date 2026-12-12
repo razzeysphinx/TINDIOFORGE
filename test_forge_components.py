@@ -11,11 +11,13 @@ class ComponentTests(unittest.TestCase):
             result=preview(block)
             self.assertIn("&lt;script&gt;",result["html"])
             self.assertNotIn("<img>",result["html"])
-        self.assertEqual(len(blocks),100)
+        self.assertEqual(len(blocks),120)
         for start in range(0,len(blocks),4):
             result=generate("Business","retail","",["Product"],component_blocks=blocks[start:start+4])
             self.assertEqual(len(json.loads(result["COMPONENTS.json"])),4)
             self.assertEqual(result["index.html"].count('class="forge-component '),4)
+            qa=json.loads(result["QUALITY.json"])
+            self.assertEqual(qa["passed"],qa["total"])
         with self.assertRaises(ValueError):
             generate("Business","retail","",["Product"],component_blocks=blocks*2)
         with self.assertRaises(ValueError):
@@ -139,3 +141,11 @@ class ComponentTests(unittest.TestCase):
             self.assertIn(marker,result["html"])
             self.assertIn("&lt;unsafe&gt;",result["html"])
             self.assertNotIn("<unsafe>",result["html"])
+
+    def test_editorial_option_stage_and_ledger_patterns(self):
+        for component,marker in (("editorial-dossier",'<div class="forge-editorial-dossier">'),("service-options",'<ul class="forge-option-panels">'),("implementation-path",'<ol class="forge-stage-path">'),("service-disclosures",'<dl class="forge-reference-ledger">')):
+            block=dict(component=component,title="Actual information",rows=[dict(label="<script>",value="Actual detail")])
+            result=preview(block)["html"]
+            self.assertIn(marker,result)
+            self.assertIn("&lt;script&gt;",result)
+            self.assertNotIn("<script>",result)
