@@ -32,3 +32,20 @@ class QualityVersionsTests(unittest.TestCase):
         self.assertEqual(len(versions.manifest(token,rid,"a"*40)["reviews"]),1)
         service.review(token,rid,"a"*40,"unknown","revoked","revoked","revoked",False)
         self.assertIsNone(versions.active(rid))
+
+    def test_explicit_labels_and_hidden_controls(self):
+        from forge_quality import Inspect
+        for html,expected in (
+            ('<label for="x">Name</label><input id="x">',True),
+            ('<input id="x"><label for="x">Name</label>',True),
+            ('<label for="other">Name</label><input id="x">',False),
+            ('<p>Name</p><input id="x">',False),
+            ('<span id="caption">Name</span><input aria-labelledby="caption">',True),
+            ('<input aria-labelledby="absent">',False),
+            ('<input type="hidden" name="token">',True),
+            ('<label>Name<input></label>',True),
+        ):
+            with self.subTest(html=html):
+                parser=Inspect()
+                parser.feed(html)
+                self.assertEqual(parser.labelled_controls(),expected)

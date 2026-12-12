@@ -18,10 +18,13 @@ class StarterTests(unittest.TestCase):
         s=ForgeService(r)
         s.auth.create_account("admin","long-password-1","admin")
         t=s.auth.login("admin","long-password-1")
-        self.assertEqual(len(audited()),7)
+        self.assertEqual(len(audited()),10)
         self.assertEqual(sum(r['decision']=='candidate' for r in audited()),1)
         result=register(s,t,"semantic-document")
         self.assertEqual(result["status"],"quarantined")
         self.assertEqual(register(s,t,"semantic-document")["resource_id"],result["resource_id"])
         with self.assertRaises(ValueError):
             register(s,t,"recipe-structure")
+        for record in ("explicit-form-labels","unlabelled-form","document-landmarks"):
+            with self.assertRaises(ValueError):
+                register(s,t,record)

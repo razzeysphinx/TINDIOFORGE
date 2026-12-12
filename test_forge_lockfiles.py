@@ -123,3 +123,23 @@ source = "git+https://example.invalid/repo"
         self.assertEqual(lock["edges"],[{"from":"alpha@1.0.0","to":"beta@2.0.0","group":"locked"}])
         self.assertEqual(len(lock["unresolved_edges"]),3)
         self.assertEqual(sbom("owner/repo","a"*40,cargo_lock=lock)["dependencies"],[{"ref":"pkg:cargo/alpha@1.0.0","dependsOn":["pkg:cargo/beta@2.0.0"]}])
+
+    def test_ambiguous_lockfiles_and_bounded_missing_edges(self):
+        from forge_lockfiles import parse_pipfile,parse_cargo
+        from unittest.mock import patch
+        for parser,source in ((parse_npm,'{"lockfileVersion":3,"packages":{},"packages":{}}'),(parse_pipfile,'{"_meta":{"pipfile-spec":6,"sources":[]},"default":{},"default":{}}')):
+            with self.assertRaisesRegex(ValueError,"Duplicate"):
+                parser(source)
+        malformed=parse_npm(json.dumps({"lockfileVersion":3,"packages":{"node_modules/../node_modules/a":{"version":"1.0.0"}}}))
+        self.assertFalse(malformed["packages"])
+        with self.assertRaises(ValueError):
+            parse_npm('{"lockfileVersion":3,"packages":{"":[]}}')
+        source={"_meta":{"pipfile-spec":6,"sources":[{"name":"pypi","url":"https://pypi.org/simple","verify_ssl":True},{"name":"pypi","url":"https://private.invalid/simple"}]},"default":{}}
+        with self.assertRaisesRegex(ValueError,"duplicate"):
+            parse_pipfile(json.dumps(source))
+        npm=json.dumps({"lockfileVersion":3,"packages":{"":{"dependencies":{"a":"1","b":"1","c":"1"}}}})
+        cargo='version = 4\n[[package]]\nname = "alpha"\nversion = "1.0.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\ndependencies = ["a","b","c"]\n'
+        with patch("forge_lockfiles.MAX_GRAPH_EDGES",2):
+            for parser,source in ((parse_npm,npm),(parse_cargo,cargo)):
+                with self.assertRaisesRegex(ValueError,"edge limit"):
+                    parser(source)

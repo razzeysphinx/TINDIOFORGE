@@ -4,11 +4,22 @@ import posixpath
 from urllib.parse import quote
 NAME=re.compile(r"(?:@[a-z0-9._-]+/)?[a-z0-9._-]+")
 VERSION=re.compile(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?")
+MAX_GRAPH_EDGES=20000
+def unique_keys(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError("Duplicate lockfile JSON key")
+        result[key]=value
+    return result
+
 def parse_npm(source):
-    doc=json.loads(source)
+    doc=json.loads(source,object_pairs_hook=unique_keys)
     if not isinstance(doc,dict) or doc.get("lockfileVersion") not in (2,3) or not isinstance(doc.get("packages"),dict):
         raise ValueError("Only npm lockfile versions 2 and 3 supported")
     packages=doc["packages"]
+    if "" in packages and not isinstance(packages[""],dict):
+        raise ValueError("Invalid root lockfile entry")
     if len(packages)>2000:
         raise ValueError("Lockfile exceeds 2000 entries")
     rows=[]
@@ -20,7 +31,7 @@ def parse_npm(source):
             raise ValueError("Invalid lockfile entry")
         name=path.rsplit("node_modules/",1)[-1]
         version=entry.get("version","")
-        if not path.startswith("node_modules/") or not NAME.fullmatch(name) or not isinstance(version,str) or not VERSION.fullmatch(version) or entry.get("link") or entry.get("name",name)!=name:
+        if not path.startswith("node_modules/") or not all(NAME.fullmatch(part) and part not in (".","..") for part in path[len("node_modules/"):].split("/node_modules/")) or not NAME.fullmatch(name) or not isinstance(version,str) or not VERSION.fullmatch(version) or entry.get("link") or entry.get("name",name)!=name:
             unresolved.append({"path":path,"reason":"Non-registry, workspace, alias or unversioned entry"})
             continue
         resolved=entry.get("resolved","")
@@ -50,6 +61,8 @@ def parse_npm(source):
             if not isinstance(declarations,dict):
                 raise ValueError("Invalid lockfile dependency map")
             for name,version in declarations.items():
+                if len(edges)+len(missing)>=MAX_GRAPH_EDGES:
+                    raise ValueError("npm dependency graph exceeds edge limit")
                 if not NAME.fullmatch(name) or not isinstance(version,str):
                     raise ValueError("Invalid dependency declaration")
                 target=resolve(path,name)
@@ -60,13 +73,20 @@ def parse_npm(source):
     return {"status":"read","lockfile_version":doc["lockfileVersion"],"packages":rows,"unresolved":unresolved,"edges":edges,"unresolved_edges":missing,"sha256":hashlib.sha256(source.encode()).hexdigest()}
 
 def parse_pipfile(source):
-    doc=json.loads(source)
+    doc=json.loads(source,object_pairs_hook=unique_keys)
     if not isinstance(doc,dict) or not isinstance(doc.get("_meta"),dict) or doc["_meta"].get("pipfile-spec")!=6:
         raise ValueError("Pipfile.lock spec 6 required")
     sources=doc["_meta"].get("sources",[])
     if not isinstance(sources,list):
         raise ValueError("Invalid Python registry sources")
-    public={s.get("name") for s in sources if isinstance(s,dict) and s.get("url","").rstrip("/")=="https://pypi.org/simple" and s.get("verify_ssl") is True}
+    names=set()
+    public=set()
+    for entry in sources:
+        if not isinstance(entry,dict) or not isinstance(entry.get("name"),str) or not entry["name"] or not isinstance(entry.get("url"),str) or entry["name"] in names:
+            raise ValueError("Invalid or duplicate Python registry source")
+        names.add(entry["name"])
+        if entry["url"].rstrip("/")=="https://pypi.org/simple" and entry.get("verify_ssl") is True:
+            public.add(entry["name"])
     all_public=bool(sources) and len(public)==len(sources)
     rows=[]
     unresolved=[]
@@ -79,6 +99,8 @@ def parse_pipfile(source):
                 raise ValueError("Invalid lockfile entry")
             version=entry.get("version","")
             index=entry.get("index")
+            if index is not None and (not isinstance(index,str) or not index):
+                raise ValueError("Invalid Python registry index")
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*",name) or not isinstance(version,str) or not re.fullmatch(r"==[0-9][0-9A-Za-z.+!-]*",version) or any(k in entry for k in ("git","file","path","ref","editable","uri")) or not (index in public if index else all_public):
                 unresolved.append({"path":group+"/"+name,"reason":"Non-public-index, non-exact or non-registry entry"})
                 continue
@@ -126,6 +148,8 @@ def parse_cargo(source):
         if not isinstance(dependencies,list) or len(dependencies)>2000:
             raise ValueError("Invalid Cargo dependency list")
         for dependency in dependencies:
+            if len(edges)+len(missing)>=MAX_GRAPH_EDGES:
+                raise ValueError("Cargo dependency graph exceeds edge limit")
             if not isinstance(dependency,str) or len(dependency)>512:
                 raise ValueError("Invalid Cargo dependency identity")
             match=re.fullmatch(r"([A-Za-z0-9_-]{1,64})(?: ([^ ()]+))?(?: \(([^()]+)\))?",dependency)
@@ -143,8 +167,6 @@ def parse_cargo(source):
                 missing.append({"from":key,"name":dependency,"reason":"Excluded non-public dependency"})
                 continue
             edges.append({"from":key,"to":target_key,"group":"locked"})
-            if len(edges)+len(missing)>20000:
-                raise ValueError("Cargo dependency graph exceeds edge limit")
     return {"status":"read","lockfile_version":doc["version"],"packages":rows,"unresolved":unresolved,"edges":edges,"unresolved_edges":missing,"sha256":hashlib.sha256(source.encode()).hexdigest()}
 def sbom(repository,sha,lock=None,python_lock=None,cargo_lock=None):
     locks=[(key,v) for key,v in (("npm",lock),("pypi",python_lock),("cargo",cargo_lock)) if v is not None]
