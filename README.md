@@ -37,3 +37,6 @@ Duplicate a saved project into a separate owner-scoped project with fresh revisi
 
 ### Customer data controls
 Authenticated local retail customers can download their own submitted account/order data as JSON and close their account with password, CSRF and explicit confirmation after active requests are resolved. Closure deletes credentials and detaches terminal orders; operator records, contact information and backups remain. This is not complete personal-data erasure. Persisted credential epochs invalidate sessions across local server processes after password rotation, and account IDs are never reused after migration.
+
+### Verify an exported archive
+From the Forge repository, run `python forge_verify.py path/to/export.zip` before extracting an original static or optional framework source ZIP. It checks safe ordinary file paths, bounded archive sizes, exact manifest membership and SHA-256 checksums without executing or extracting contents. A matching unsigned manifest is not proof of trusted provenance or code safety.

@@ -176,3 +176,5 @@ Fixed real viewport preview: 390/768/1280 CSS pixel frames retain exact width in
 Added private reusable authored component snapshots, capped at 100/account, with owner-scoped creation/update/removal, optimistic revision checks and copied values for home and secondary page editors. Removing/updating a preset does not mutate saved project blocks. UI removal requires explicit confirmation. Registry and browser regression tests added; CI pending.
 
 Preset browser run 48919921396 exercised successful save, load, project add and removal, then failed on an outdated status-message assertion. Move assertion immediately after project add; independent project block remains asserted after removal. Registry and Docker passed; browser recheck pending.
+
+Added read-only bounded export ZIP checksum verification with path/duplicate/symlink/encryption checks and exact manifest membership, plus actual static and framework-source archive regression tests and backup/recovery coverage for archived projects/presets. No extraction or execution, no signed authenticity claim. CI pending.
