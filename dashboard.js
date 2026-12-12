@@ -188,6 +188,7 @@ function componentClipboardControls(){
   el(scope+"-component-clipboard-status").textContent=componentClipboard?"Copied component: "+componentClipboard.title:"No component copied.";
   el(scope+"-component-paste").disabled=!componentClipboard||size>=5;
   el(scope+"-component-clipboard-clear").disabled=!componentClipboard;
+  el("component-preset-insert-"+scope).disabled=!el("component-presets").value||size>=5;
  }
 }
 function appendComponentCopy(scope,source,sourceIndex=null){
@@ -560,6 +561,25 @@ function renderInlineContent(scope,key){
  const actions=document.createElement("div"),save=document.createElement("button"),discard=document.createElement("button");
  save.type=discard.type="button";save.textContent="Apply inline content";discard.textContent="Discard inline changes";
  actions.append(previewButton,save,discard);panel.append(actions,previewStatus,previewFrame);
+ const presetName=field("draft preset name","",80),presetSave=document.createElement("button"),presetStatus=document.createElement("p");
+ presetSave.type="button";presetSave.textContent="Save inline draft as new preset";presetStatus.setAttribute("role","status");
+ presetStatus.textContent="Save a private copy of these fields without applying them to the project.";
+ panel.append(presetSave,presetStatus);
+ presetSave.addEventListener("click",async()=>{
+  if(presetSave.disabled||busy||!draftIsCurrent())return;
+  const session=token;const name=presetName.value.trim();presetSave.disabled=true;
+  try{
+   if(!name)throw Error("Enter a preset name");
+   const block=configForDraft();validDraft(block);
+   const result=await api("/components/presets/save",{name,block});
+   if(!token||token!==session)return;
+   await loadComponentPresets(result.id);
+   if(!token||token!==session)return;
+   if(draftIsCurrent())presetStatus.textContent="Private draft preset saved; project unchanged.";
+   message("Component preset saved");
+  }catch(err){if(draftIsCurrent())presetStatus.textContent=err.message;}
+  finally{presetSave.disabled=false;}
+ });
  discard.addEventListener("click",()=>{inlineDrafts[scope]=null;renderInlineContent(scope,key);});
  save.addEventListener("click",async()=>{
   if(save.disabled)return;invalidatePreview();save.disabled=true;discard.disabled=true;previewButton.disabled=true;busy=true;heading.disabled=true;typeSelect.disabled=true;renderRows();
@@ -1161,7 +1181,7 @@ el("logout").addEventListener("click",()=>{archivedProjects=[];el("archived-proj
 
 let reusableBlocks=[];
 function selectedReusableBlock(){return reusableBlocks.find(b=>String(b.id)===el("component-presets").value);}
-function updateReusableControls(){const row=selectedReusableBlock();for(const id of ["component-preset-load","component-preset-page","component-preset-update"])el(id).disabled=!row;el("component-preset-remove").disabled=!row||!el("component-preset-confirm").checked;}
+function updateReusableControls(){const row=selectedReusableBlock();for(const id of ["component-preset-load","component-preset-page","component-preset-update"])el(id).disabled=!row;el("component-preset-remove").disabled=!row||!el("component-preset-confirm").checked;componentClipboardControls();}
 async function loadComponentPresets(selected=null){const session=token,rows=await api("/components/presets");if(!token||session!==token)return;reusableBlocks=rows;el("component-presets").replaceChildren(new Option("Choose saved component",""),...rows.map(b=>new Option(b.name,String(b.id))));if(selected!==null)el("component-presets").value=String(selected);el("component-preset-confirm").checked=false;updateReusableControls();}
 el("component-presets").addEventListener("change",()=>{el("component-preset-name").value=selectedReusableBlock()?.name||"";el("component-preset-confirm").checked=false;updateReusableControls();});
 el("component-preset-confirm").addEventListener("change",updateReusableControls);
@@ -1169,6 +1189,7 @@ function fillReusableBlock(block,page=false){resetLibrarySearch(page?"page-compo
 el("component-preset-load").addEventListener("click",()=>{const row=selectedReusableBlock();if(row){fillReusableBlock(row.block);message("Preset copied into component editor");}});
 el("component-preset-page").addEventListener("click",()=>{const row=selectedReusableBlock();if(row){fillReusableBlock(row.block,true);message("Preset copied into page component editor");}});
 async function saveReusable(update){const row=selectedReusableBlock(),session=token;try{if(update&&!row)return;const data={name:el("component-preset-name").value,block:componentBrief()};if(update){data.preset_id=row.id;data.revision=row.revision;}const result=await api("/components/presets/save",data);if(!token||session!==token)return;await loadComponentPresets(result.id);message("Component preset saved");}catch(err){if(session===token)message(err.message);}}
+for(const scope of ["home","page"])el("component-preset-insert-"+scope).addEventListener("click",()=>{const row=selectedReusableBlock();if(row)appendComponentCopy(scope,row.block);});
 el("component-preset-save").addEventListener("click",()=>saveReusable(false));
 el("component-preset-update").addEventListener("click",()=>saveReusable(true));
 el("component-preset-remove").addEventListener("click",async()=>{const row=selectedReusableBlock(),session=token;if(!row||!el("component-preset-confirm").checked)return;try{await api("/components/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadComponentPresets();el("component-preset-name").value="";message("Preset removed; existing project blocks preserved");}catch(err){if(session===token)message(err.message);}});

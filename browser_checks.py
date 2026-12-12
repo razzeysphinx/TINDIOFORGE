@@ -125,6 +125,10 @@ def main():
                     page.get_by_role("button",name="Add to project").click()
                     expect(page.locator("#message")).to_have_text("Project component saved")
                     expect(page.locator("#project-components")).to_contain_text("Our features")
+                    page.get_by_role("button",name="Insert saved component into home").click()
+                    expect(page.locator("#project-components > li")).to_have_count(2)
+                    page.get_by_role("button",name="Remove component 2",exact=True).click()
+                    expect(page.locator("#project-components > li")).to_have_count(1)
                     page.locator("#component-preset-confirm").check()
                     page.get_by_role("button",name="Remove selected preset").click()
                     expect(page.locator("#message")).to_have_text("Preset removed; existing project blocks preserved")
@@ -595,6 +599,22 @@ def main():
                     expect(page.locator("#page-inspector-summary")).to_contain_text("Edited team services")
                     import json
                     assert json.loads(page.locator("#page-components-config").input_value())[0]["rows"][0]["value"]=="Actual details | literal separator"
+                    page.get_by_label("page inline component title",exact=True).fill("Reusable team preview")
+                    page.get_by_label("page inline draft preset name",exact=True).fill("Inline reusable "+str(width))
+                    inline_page.get_by_role("button",name="Save inline draft as new preset").click()
+                    expect(inline_page.get_by_text("Private draft preset saved; project unchanged.")).to_be_visible()
+                    expect(page.locator("#page-component-list")).to_contain_text("Edited team services")
+                    expect(page.locator("#page-component-list")).not_to_contain_text("Reusable team preview")
+                    page.get_by_role("button",name="Insert saved component into page").click()
+                    expect(page.locator("#page-component-list li")).to_have_count(2)
+                    snapshot=json.loads(page.locator("#page-components-config").input_value())
+                    assert snapshot[1]["title"]=="Reusable team preview"
+                    assert snapshot[1]["rows"][0]["value"]=="Actual details | literal separator"
+                    page.get_by_role("button",name="Undo page layout").click()
+                    expect(page.locator("#page-component-list li")).to_have_count(1)
+                    page.locator("#component-preset-confirm").check()
+                    page.get_by_role("button",name="Remove selected preset").click()
+                    expect(page.locator("#message")).to_have_text("Preset removed; existing project blocks preserved")
                     page.get_by_label("page inline component title",exact=True).fill("Team services")
                     page.locator("#page-inline-content").get_by_role("button",name="Apply inline content").click()
                     expect(page.locator("#page-inspector-summary")).to_contain_text("Team services")
