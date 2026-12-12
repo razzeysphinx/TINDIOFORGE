@@ -17,7 +17,7 @@ def main():
             interactive=target in ("react-client","vue-client","next-client")
             is_cart=(target=="vue" or interactive) and not booking
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
-            settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}}} if booking else None
+            settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}},"hours":{"weekly":{day:[["09:00","17:00"]] for day in ("mon","tue","wed","thu","fri","sat","sun")},"provider_weekly":{"Provider B":{day:[["10:00","15:00"]] for day in ("mon","tue","wed","thu","fri","sat","sun")}},"step":15}} if booking else None
             files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=dict(CONFIG,tiers=[{"item":"Coffee","minimum_quantity":3,"price_minor":11000}],extra_addons=[{"id":"delivery","label":"Delivery option","price_minor":5000,"minimum_quantity":2}],addon=dict(CONFIG["addon"],minimum_quantity=2,billing="per-unit" if interactive else "fixed")) if not booking else None),target)
             for name,content in files.items():
                 path=folder/name
@@ -132,6 +132,14 @@ def main():
                     expect(review).to_contain_text("10:00")
                     expect(review).to_contain_text("Provider B")
                     expect(review).to_contain_text("no booking is confirmed here")
+                    expect(review).to_contain_text("Requested time fits configured hours only; availability is not checked.")
+                    page.get_by_label("Requested time").fill("09:00")
+                    expect(review).to_contain_text("Requested service does not fit configured provider hours.")
+                    page.get_by_label("Requested time").fill("10:10")
+                    expect(review).to_contain_text("15-minute booking grid")
+                    page.get_by_label("Requested time").fill("16:45")
+                    expect(review).to_contain_text("Requested service does not fit configured business hours.")
+                    page.get_by_label("Requested time").fill("10:00")
                     page.get_by_label("Name",exact=True).fill("Booking fixture")
                     page.get_by_role("button",name="Submit request").click()
                     expect(page.get_by_text("Request recorded:",exact=False)).to_be_visible()

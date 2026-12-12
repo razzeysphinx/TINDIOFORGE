@@ -53,3 +53,13 @@ class FrameworkTests(unittest.TestCase):
             hidden=adapt(generate("Clinic","clinic","",["Assessment","Follow-up"],business_settings=settings,sections=["catalog"]),target)
             self.assertIsNone(json.loads(hidden["framework/public-project.json"])["booking"])
             self.assertIsNone(json.loads(adapt(generate("Shop","retail","",["Item"]),target)["framework/public-project.json"])["booking"])
+
+    def test_public_schedule_scope(self):
+        settings={"slot_capacity":5,"slot_minutes":30,"providers":{"A":{"capacity":2,"services":["Assessment"]}},"hours":{"weekly":{"mon":[["09:00","17:00"]]},"exceptions":{"2030-01-01":[]},"provider_weekly":{"A":{"mon":[["10:00","15:00"]]}},"step":15}}
+        for target in ("react-client","vue-client","next-client"):
+            result=adapt(generate("Clinic","clinic","",["Assessment"],business_settings=settings),target)
+            booking=json.loads(result["framework/public-project.json"])["booking"]
+            self.assertEqual(booking["hours"],settings["hours"])
+            self.assertNotIn("capacity",str(booking))
+            hidden=adapt(generate("Clinic","clinic","",["Assessment"],business_settings=settings,sections=["catalog"]),target)
+            self.assertIsNone(json.loads(hidden["framework/public-project.json"])["booking"])

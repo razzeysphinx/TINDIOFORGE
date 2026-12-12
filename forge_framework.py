@@ -213,10 +213,32 @@ export function bindBooking(form,update){
   const provider=form.elements.namedItem('provider');if(provider)for(const option of provider.options){option.disabled=false;option.hidden=false;}
  };
 }
+// Schedule compatibility is not availability: never include private capacity or live records.
+export function bookingHoursHint(summary){
+ const hours=project.booking.hours;
+ if(!hours)return '';
+ if(!summary.date)return 'Choose a date to review configured operating hours.';
+ if(project.booking.providers.length&&!summary.provider)return 'Choose a provider to review their configured hours.';
+ const date=new Date(summary.date+'T00:00:00Z');
+ if(!Number.isFinite(date.getTime())||date.toISOString().slice(0,10)!==summary.date)return 'Choose a valid date.';
+ const day=['sun','mon','tue','wed','thu','fri','sat'][date.getUTCDay()];
+ const ranges=Object.hasOwn(hours.exceptions,summary.date)?hours.exceptions[summary.date]:(hours.weekly[day]||[]);
+ const providerRanges=Object.hasOwn(hours.provider_weekly,summary.provider)?(hours.provider_weekly[summary.provider][day]||[]):null;
+ if(!ranges.length)return 'Business closed on the requested date.';
+ if(providerRanges&&!providerRanges.length)return 'Provider closed on the requested weekday.';
+ if(!summary.time)return 'Configured business hours: '+ranges.map(pair=>pair.join('–')).join(', ')+'. Choose a time.';
+ if(!/^\d{2}:\d{2}$/.test(summary.time))return 'Choose a valid time.';
+ const minute=value=>{const [h,m]=value.split(':').map(Number);return h*60+m;};
+ const start=minute(summary.time),end=start+(summary.duration??1),fits=windows=>windows.some(([a,b])=>minute(a)<=start&&end<=minute(b));
+ if(start%hours.step!==0)return 'Requested time does not match the configured '+hours.step+'-minute booking grid.';
+ if(end>1440||!fits(ranges))return 'Requested service does not fit configured business hours.';
+ if(providerRanges&&!fits(providerRanges))return 'Requested service does not fit configured provider hours.';
+ return 'Requested time fits configured hours only; availability is not checked.';
+}
 export function bookingLines(summary){
  return [ ['Service',summary.item||'Not selected'],['Requested date',summary.date||'Not selected'],['Requested time',summary.time||'Not selected'],
  ...(project.booking.providers.length?[['Provider',summary.provider||'Not selected'],['Eligible providers',String(summary.eligible)]]:[]),
- ...(summary.party?[['Party size',summary.party]]:[]),...(summary.duration!==null?[['Configured duration',summary.duration+' minutes']]:[]) ];
+ ...(summary.party?[['Party size',summary.party]]:[]),...(summary.duration!==null?[['Configured duration',summary.duration+' minutes']]:[]),...(project.booking.hours?[['Schedule review',bookingHoursHint(summary)]]:[]) ];
 }
 export function cartSummary(form){
  let total=0,quantity=0;
@@ -413,6 +435,8 @@ def adapt(files,target):
         if "request" in project["sections"] and not commerce and profile(project["industry"])["module"] in {"appointment","reservation"}:
             booking={"providers":[{"name":name,"services":row["services"]} for name,row in settings["providers"].items()],
                      "durations":{item:settings["service_minutes"].get(item,settings["slot_minutes"]) for item in project["items"] if settings["service_minutes"].get(item,settings["slot_minutes"]) is not None}}
+            if settings["hours"] is not None:
+                booking["hours"]=settings["hours"]
         original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce,"booking":booking,"application":project.get("application")},ensure_ascii=False)
         original["framework/client.js" if target=="vue-client" else "framework/client.jsx"]=VUE_CLIENT if target=="vue-client" else REACT_CLIENT
         original["framework/client-helpers.js"]=CLIENT_HELPERS
