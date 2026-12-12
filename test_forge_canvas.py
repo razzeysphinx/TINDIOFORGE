@@ -98,3 +98,15 @@ class CanvasTests(unittest.TestCase):
             generate("Store","retail","",["Item"],canvas=[dict(plan[0],nested=["start:half"]),dict(plan[1],nested=["continue"]),dict(plan[2],group="continue",subgroup="continue",nested=["continue"])])
         secondary=[{"slug":"team","title":"Team","body":"Actual team","canvas":[{"key":"body","span":"full","group":"start","subgroup":"start","nested":["start:full"]*3}]}]
         self.assertIn("forge-canvas-deep-group",generate("Store","retail","",["Item"],pages=secondary)["team.html"])
+
+    def test_responsive_flow_offsets(self):
+        plan=[{"key":"section:catalog","span":"half","column":"3","offset":"large","tablet_offset":"small","mobile_offset":"none"},{"key":"section:information","span":"full"},{"key":"section:request","span":"full"}]
+        files=generate("Store","retail","",["Item"],canvas=plan)
+        self.assertEqual(json.loads(files["LAYOUT.json"]),plan)
+        self.assertIn("forge-offset-large forge-tablet-offset-small forge-mobile-offset-none",files["index.html"])
+        self.assertIn(".forge-canvas-item.forge-offset-large{margin-block-start:2rem}",files["style.css"])
+        for bad in ("-1px","10000px","url(evil)",True,3):
+            with self.assertRaises(ValueError):
+                generate("Store","retail","",["Item"],canvas=[dict(plan[0],offset=bad),*plan[1:]])
+        page={"slug":"team","title":"Team","body":"Real content","canvas":[{"key":"body","span":"full","mobile_offset":"extra"}]}
+        self.assertIn("forge-mobile-offset-extra",generate("Store","retail","",["Item"],pages=[page])["team.html"])

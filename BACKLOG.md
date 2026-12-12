@@ -205,3 +205,5 @@ Operator legacy request inbox now uses bounded SQL pages and consistent status c
 Layer hierarchy controls now support indent into a preceding group and outdent to the parent level, with empty group removal, eight-level maximum, full-width request guard and undo. Browser regressions exercise round-trip reparenting in home and page editors. CI pending.
 
 Customer contact directory now pages independently in SQL, preserving order status/page navigation, per-contact counts and existing optimistic notes. Customer/order index added; legacy full-list API unchanged. Added 55-contact regression. CI pending. No production-scale guarantee.
+
+Responsive positioning increment: left-edge pointer drag and Shift+Arrow keyboard snapping to bounded grid columns, temporary guide overlay, breakpoint-specific leading flow offsets, undo/redo. Existing right-edge resize preserved. No absolute pixel overlay or arbitrary CSS. Unit/browser regressions added. CI pending.

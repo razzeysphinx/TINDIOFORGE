@@ -28,3 +28,5 @@ Prior de5cd1e fully green (Registry 48924925247, Docker 48924925202, Browser 489
 Layer reparenting increment: move a layer into previous group or out to parent, with empty group removal and depth/request constraints. Latest 7a18552 Registry 48925332638 passed 105 tests with zero unclosed database warnings; Docker 48925332618 passed; browser pending. New CI pending.
 
 Additional increment: database-level contact pagination with independent controls and consistent counts, completing bounded reads for the three operator inbox lists. Regression added. Latest CI pending. Customer privacy retention policies and full freeform builder remain open.
+
+Baseline 33a904a all three workflows passed (Registry 48925592501, Docker 48925592477, Browser 48925592787). New responsive position handle and leading flow offsets committed, maintaining layout validation. CI pending. Full freeform editing and multi-component section presets remain open.

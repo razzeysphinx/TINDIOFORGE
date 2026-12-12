@@ -5,6 +5,8 @@ OPTIONS={"tablet":set(SPANS)|{"auto"},"mobile":{"full","half","auto"},"padding":
 MAX_EXTRA_DEPTH=6
 COLUMNS={"auto"}|{str(n) for n in range(1,13)}
 OPTIONS.update({key:COLUMNS for key in ("column","tablet_column","mobile_column")})
+GAPS={"none":"0","small":".5rem","medium":"1rem","large":"2rem","extra":"4rem"}
+OPTIONS.update({key:set(GAPS) for key in ("offset","tablet_offset","mobile_offset")})
 CSS="main.forge-canvas{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item,.forge-canvas-group{min-width:0;overflow-wrap:anywhere;box-sizing:border-box}.forge-canvas-group{grid-column:span 12;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:var(--forge-spacing,1rem);align-items:start}.forge-canvas-item>section{margin:0}.forge-pad-small{padding:.5rem}.forge-pad-medium{padding:1rem}.forge-pad-large{padding:2rem}.forge-align-center{text-align:center}.forge-align-end{text-align:end}.forge-surface-panel{border:1px solid #bbb;border-radius:var(--forge-radius,8px)}"
 for name,span in SPANS.items():
     CSS+=f".forge-canvas-item.forge-span-{name},.forge-canvas-group.forge-group-span-{name}{{grid-column:span {span}}}"
@@ -25,6 +27,13 @@ for query,prefix in (("(min-width:901px)","column"),("(min-width:641px) and (max
     CSS+="@media"+query+"{"
     for n in range(1,13):
         CSS+=f".forge-canvas-item.forge-{prefix}-{n}{{grid-column:{n}/span var(--forge-columns)}}"
+    CSS+="}"
+
+# Offset is a bounded leading space in normal flow, not absolute positioning.
+for query,prefix in (("(min-width:901px)","offset"),("(min-width:641px) and (max-width:900px)","tablet-offset"),("(max-width:640px)","mobile-offset")):
+    CSS+="@media"+query+"{"
+    for name,value in GAPS.items():
+        CSS+=f".forge-canvas-item.forge-{prefix}-{name}{{margin-block-start:{value}}}"
     CSS+="}"
 
 def effective_span(entry,key):
@@ -135,7 +144,7 @@ def arrange(blocks,plan):
             depth+=1
         if blocks[e["key"]]:
             classes=["forge-canvas-item","forge-span-"+e["span"]]
-            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column")):
+            for key,prefix in (("tablet","tablet"),("mobile","mobile"),("padding","pad"),("align","align"),("surface","surface"),("column","column"),("tablet_column","tablet-column"),("mobile_column","mobile-column"),("offset","offset"),("tablet_offset","tablet-offset"),("mobile_offset","mobile-offset")):
                 if key in e:
                     classes.append("forge-"+prefix+"-"+e[key])
             result.append('<div class="'+" ".join(classes)+'" data-forge-block="'+escape(e["key"],quote=True)+'">'+blocks[e["key"]]+'</div>')
