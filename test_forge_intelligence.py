@@ -32,6 +32,18 @@ class IntelligenceTests(unittest.TestCase):
         self.assertIsNone(ambiguous["industry"])
         self.assertIsNone(ambiguous["blueprint"])
 
+    def test_extended_profiles_are_classified_without_invented_facts(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("viewer","long-password-1")
+        t=s.auth.login("viewer","long-password-1")
+        for phrase,expected in (("freight forwarding","logistics"),("manufacturing","manufacturing"),("software as a service","saas"),("government information","public-services")):
+            result=plan(s,t,"Build a website for "+phrase)
+            self.assertEqual(result["industry"],expected)
+            self.assertEqual(result["fields"]["items"],[])
+            self.assertEqual(result["fields"]["name"],"")
+
     def test_current_capability_disclosure(self):
         r=Registry(":memory:")
         self.addCleanup(r.close)

@@ -7,7 +7,7 @@ from forge_registry import Registry
 from forge_service import ForgeService
 class StarterTests(unittest.TestCase):
     def test_every_recipe_generates(self):
-        self.assertEqual(len(catalog()),12)
+        self.assertEqual(len(catalog()),16)
         for row in catalog():
             files=generate("Actual name",row["industry"],"",["Actual item"],layout=row["layout"],accent=row["accent"],design=row["design"],sections=row["sections"])
             self.assertIn("Actual name",files["index.html"])
@@ -29,13 +29,14 @@ class StarterTests(unittest.TestCase):
         s=ForgeService(r)
         s.auth.create_account("admin","long-password-1","admin")
         t=s.auth.login("admin","long-password-1")
-        self.assertEqual(len(audited()),16)
+        self.assertEqual(len(audited()),21)
+        self.assertEqual(len({r["id"] for r in audited()}),21)
         self.assertEqual(sum(r['decision']=='candidate' for r in audited()),1)
         result=register(s,t,"semantic-document")
         self.assertEqual(result["status"],"quarantined")
         self.assertEqual(register(s,t,"semantic-document")["resource_id"],result["resource_id"])
         with self.assertRaises(ValueError):
             register(s,t,"recipe-structure")
-        for record in ("explicit-form-labels","unlabelled-form","document-landmarks","image-alternative-comparison","generic-link-text","descriptive-link-text","visual-heading-antipattern","long-image-description","table-styling-reference"):
+        for record in ("explicit-form-labels","unlabelled-form","document-landmarks","image-alternative-comparison","generic-link-text","descriptive-link-text","visual-heading-antipattern","long-image-description","table-styling-reference","native-post-form","get-form-antipattern","external-post-form","validation-alert-reference","keyboard-hover-reference"):
             with self.assertRaises(ValueError):
                 register(s,t,record)

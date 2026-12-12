@@ -20,6 +20,10 @@ ALIASES={
     "agency":("agency","design studio","software company","marketing agency"),
     "property":("real estate","property listings","property agency"),
     "nonprofit":("nonprofit","non-profit","charity","community organization"),
+    "logistics":("logistics","freight forwarding","transportation company","courier service"),
+    "manufacturing":("manufacturing","industrial supplier","production facility","fabrication"),
+    "saas":("saas","software as a service","developer tool","software platform"),
+    "public-services":("public services","government information","public information portal","municipal services"),
 }
 FEATURES={
  "booking":(("booking","appointment","reservation"),"Manual request intake with configurable availability; no automatic confirmations"),

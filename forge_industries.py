@@ -16,6 +16,10 @@ PROFILES={
     "agency":("Creative / technology agency","Services","Project information","#4c1d95","inquiry",("agency","technology","software","creative")),
     "property":("Real estate","Listings","Viewing information","#365314","appointment",("property","real estate","booking")),
     "nonprofit":("Nonprofit / community","Programs","Participation information","#155e75","inquiry",("nonprofit","community")),
+    "logistics":("Logistics / transportation","Services","Coverage and inquiry information","#1e3a5f","inquiry",("logistics","transportation","delivery","services")),
+    "manufacturing":("Manufacturing / industrial","Capabilities","Production information","#334155","inquiry",("manufacturing","industrial","equipment","services")),
+    "saas":("Software / SaaS","Features","Support information","#4338ca","inquiry",("saas","software","technology","services")),
+    "public-services":("Public information / services","Services","Public access information","#155e75","inquiry",("public services","government","community","accessibility")),
 }
 MODULE_FIELDS={"reservation":("date","time","party"),"appointment":("date","time"),"quantity":("quantity",),"inquiry":("message",)}
 FIELD_HTML={

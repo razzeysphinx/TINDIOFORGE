@@ -16,6 +16,10 @@ RECIPES={
  "agency":("Creative agency","portfolio","editorial","spacious","square",["about","catalog","information","request","faq"],["portfolio-grid","process-steps","team-directory"],["Authorized portfolio","Actual services","Inquiry requirements"]),
  "property":("Property listings","directory","system","balanced","soft",["catalog","request","information","about","faq"],["specification-table","contact-details","policy-summary"],["Actual listings","Viewing availability","Accurate terms"]),
  "nonprofit":("Nonprofit and community","landing","system","spacious","rounded",["about","information","catalog","request","faq"],["milestone-timeline","donation-information","notice-list"],["Actual mission","Current programs","Authorized donation information"]),
+ "logistics":("Logistics and transportation","directory","system","balanced","soft",["catalog","information","request","about","faq"],["service-coverage","delivery-stages","contact-escalation"],["Actual coverage areas","Service restrictions and handling requirements","Authorized inquiry contact"]),
+ "manufacturing":("Manufacturing and industrial","split","system","balanced","square",["catalog","information","request","about","faq"],["equipment-specifications","quality-criteria","credential-list"],["Verified production capabilities","Actual quality and safety criteria","Quote requirements"]),
+ "saas":("Software and SaaS","landing","system","spacious","rounded",["catalog","information","request","faq","about"],["feature-matrix","customer-onboarding","support-questions"],["Actual features and supported environments","Real support and onboarding procedures","Actual plan terms"]),
+ "public-services":("Public information and services","minimal","system","spacious","square",["information","catalog","request","faq","about"],["document-index","accessibility-information","community-notices"],["Authorized service information","Current requirements and access arrangements","Official contact details"]),
 }
 # Page suggestions are editorial structure, not generated business claims.
 PAGE_GUIDES={
@@ -31,6 +35,10 @@ PAGE_GUIDES={
  "agency":[("work-guide","Work guide","Describe authorized projects and verified outcomes."),("project-guide","Project guide","Describe actual services, scope and engagement steps.")],
  "property":[("listing-guide","Listing guide","Describe real listings, features and viewing options."),("viewing-guide","Viewing guide","Describe actual viewing requirements and inquiry terms.")],
  "nonprofit":[("program-guide","Program guide","Describe current programs and eligibility."),("participation-guide","Participation guide","Describe actual participation and authorized donation arrangements.")],
+ "logistics":[("coverage-guide","Coverage guide","Describe actual service areas and operational constraints."),("handling-guide","Handling guide","Describe verified handling and handover requirements.")],
+ "manufacturing":[("capability-guide","Capability guide","Describe verified equipment, tolerances and production capabilities."),("quality-guide","Quality guide","Describe actual quality controls, evidence and service boundaries.")],
+ "saas":[("feature-guide","Feature guide","Describe supported features and actual limitations."),("onboarding-guide","Onboarding guide","Describe real onboarding and support processes.")],
+ "public-services":[("service-guide","Service guide","Describe authorized and current public service information."),("access-guide","Access guide","Describe verified accessibility and service access arrangements.")],
 }
 # Additional editorial guides require actual authored facts, never generated claims.
 ADDITIONAL_GUIDES={
@@ -46,6 +54,10 @@ ADDITIONAL_GUIDES={
  "agency":("delivery-guide","Project delivery","Describe agreed deliverables, review stages and handover arrangements."),
  "property":("disclosure-guide","Property disclosures","Provide verified property details, constraints and required disclosures."),
  "nonprofit":("impact-guide","Program impact","Describe verified outcomes, actual evidence and limitations without invented metrics."),
+ "logistics":("quote-guide","Quote requirements","Provide actual shipment or service details needed for a quote; no shipment tracking or live rates."),
+ "manufacturing":("specification-guide","Specification and quote requirements","Describe actual specification, quantity and quote requirements."),
+ "saas":("support-guide","Support and privacy","Describe actual support terms and approved privacy information; do not invent compliance claims."),
+ "public-services":("contact-guide","Official contacts","Provide verified official contact routes and requirements; no emergency dispatch or official transaction processing."),
 }
 ADDITIONAL_COMPONENTS={
  "restaurant":("ingredient-guide","visit-overview"),
@@ -60,6 +72,10 @@ ADDITIONAL_COMPONENTS={
  "agency":("project-retrospective","implementation-path"),
  "property":("service-disclosures","access-requirements"),
  "nonprofit":("community-impact","funding-disclosure"),
+ "logistics":("operating-constraints","handover-guide"),
+ "manufacturing":("inspection-points","operating-constraints"),
+ "saas":("release-history","service-disclosures"),
+ "public-services":("application-requirements","contact-details"),
 }
 def get(industry):
     if not isinstance(industry,str) or industry not in RECIPES:
