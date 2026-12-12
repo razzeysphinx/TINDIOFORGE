@@ -92,6 +92,30 @@ class WebTests(unittest.TestCase):
         request("/resources",{"name":"owner/repo","category":"ui","sha":"a"*40,"license":"MIT"},token)
         self.assertEqual(len(request("/resources",token=token)),1)
         brief={"name":"Cafe","industry":"restaurant","description":"Local","items":["Coffee"]}
+        cart={"currency":"PHP","variants":[{"sku":"coffee-large","item":"Coffee","label":"Large","price_minor":12500,"stock":10}]}
+        candidate={"industry":"retail","items":["Coffee"],"business_settings":{},"commerce":cart}
+        with self.assertRaises(HTTPError) as error:
+            request("/business/validate",candidate)
+        self.assertEqual(error.exception.code,403)
+        valid=request("/business/validate",candidate,token)
+        self.assertEqual(valid["commerce"],cart)
+        self.assertEqual(valid["business_settings"]["stock"],{})
+        for bad in (
+            dict(candidate,industry="restaurant"),
+            dict(candidate,items=["Other"]),
+            dict(candidate,business_settings={"slot_capacity":8}),
+            dict(candidate,business_settings={"stock":{"Coffee":10}}),
+            dict(candidate,commerce=dict(cart,currency="XXX")),
+            dict(candidate,commerce=dict(cart,variants=[dict(cart["variants"][0],price_minor=True)])),
+            dict(candidate,commerce=dict(cart,variants=cart["variants"]*2)),
+            dict(candidate,extra=True),
+        ):
+            with self.assertRaises(HTTPError) as error:
+                request("/business/validate",bad,token)
+            self.assertEqual(error.exception.code,400)
+        self.assertIsNone(request("/business/validate",dict(candidate,commerce=None),token)["commerce"])
+        self.assertEqual(request("/business/presets",token=token),[])
+        self.assertEqual(request("/projects",token=token),[])
         from test_forge_application import CONFIG
         with self.assertRaises(HTTPError) as error:
             request("/application/validate",{"application":CONFIG,"items":["Coffee"]})
