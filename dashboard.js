@@ -190,6 +190,7 @@ function componentClipboardControls(){
   el(scope+"-component-clipboard-clear").disabled=!componentClipboard;
   el("component-preset-insert-"+scope).disabled=!el("component-presets").value||size>=5;
  }
+ refreshSectionSelection();
 }
 function appendComponentCopy(scope,source,sourceIndex=null){
  const page=scope==="page",blocks=page?pageVisualBlocks:projectComponents,plan=page?pageVisualLayout:canvasState;
@@ -1196,19 +1197,43 @@ el("component-preset-remove").addEventListener("click",async()=>{const row=selec
 el("logout").addEventListener("click",()=>{reusableBlocks=[];el("component-presets").replaceChildren(new Option("Choose saved component",""));el("component-preset-name").value="";el("component-preset-confirm").checked=false;updateReusableControls();});
 
 
-let reusableSections=[];
+let reusableSections=[],sectionSelectionSource=null,sectionSelectionBlocks=[],sectionSelection=new Set();
+function refreshSectionSelection(reset=false){
+ const page=el("section-preset-source").value==="page",source=page?pageVisualBlocks:projectComponents,subset=el("section-preset-subset").checked,panel=el("section-preset-selection");
+ const changed=reset||sectionSelectionSource!==page||source.length!==sectionSelectionBlocks.length||source.some((block,i)=>block!==sectionSelectionBlocks[i]);
+ panel.hidden=!subset;
+ if(changed){
+  if(reset||sectionSelectionSource!==page)sectionSelection.clear();
+  else sectionSelection=new Set(source.filter(block=>sectionSelection.has(block)));
+  sectionSelectionSource=page;sectionSelectionBlocks=[...source];panel.replaceChildren();
+  source.forEach((block,i)=>{
+   const label=document.createElement("label"),check=document.createElement("input");
+   check.type="checkbox";check.checked=sectionSelection.has(block);
+   check.setAttribute("aria-label","Capture component "+(i+1)+": "+block.title);
+   check.addEventListener("change",()=>{if(check.checked)sectionSelection.add(block);else sectionSelection.delete(block);refreshSectionSelection();});
+   label.append(check,document.createTextNode(" "+block.title+" ("+block.component+")"));panel.append(label);
+  });
+ }
+ const count=subset?source.filter(block=>sectionSelection.has(block)).length:source.length;
+ el("section-preset-selection-status").textContent=count+" of "+source.length+" components will be captured; select two to five.";
+}
+el("section-preset-source").addEventListener("change",()=>refreshSectionSelection(true));
+el("section-preset-subset").addEventListener("change",()=>refreshSectionSelection(true));
 function chosenSection(){return reusableSections.find(row=>String(row.id)===el("section-presets").value);}
 function sectionControls(){const row=chosenSection();for(const id of ["section-preset-update","section-preset-home","section-preset-page"])el(id).disabled=!row;el("section-preset-remove").disabled=!row||!el("section-preset-confirm").checked;}
 async function loadSectionPresets(selected=null){const session=token,rows=await api("/sections/presets");if(!token||session!==token)return;reusableSections=rows;el("section-presets").replaceChildren(new Option("Choose saved section",""),...rows.map(row=>new Option(row.name,String(row.id))));if(selected!==null)el("section-presets").value=String(selected);el("section-preset-confirm").checked=false;sectionControls();}
 function captureSection(page){
-    const blocks=structuredClone(page?pageVisualBlocks:projectComponents);
+    const source=page?pageVisualBlocks:projectComponents,subset=el("section-preset-subset").checked;
+    refreshSectionSelection();
+    const indexes=source.map((block,i)=>({block,i})).filter(({block})=>!subset||sectionSelection.has(block));
+    const blocks=structuredClone(indexes.map(({block})=>block));
     if(blocks.length<2||blocks.length>5)throw Error("Save two to five authored components");
+    const remap=new Map(indexes.map(({i},n)=>["component:"+i,"component:"+n]));
     const enabled=el(page?"page-layout-enabled":"canvas-enabled").checked;
     let canvas=blocks.map((_,i)=>({key:"component:"+i,span:"full"}));
     if(enabled){
         if(page)normalizePageVisual();else syncCanvas(false);
-        const allowed=new Set(canvas.map(b=>b.key));
-        function prune(nodes){return nodes.flatMap(node=>{if(node.block)return allowed.has(node.block.key)?[node]:[];const children=prune(node.children);return children.length?[{...node,children}]:[];});}
+        function prune(nodes){return nodes.flatMap(node=>{if(node.block)return remap.has(node.block.key)?[{block:{...node.block,key:remap.get(node.block.key)}}]:[];const children=prune(node.children);return children.length?[{...node,children}]:[];});}
         canvas=flattenLayoutTree(prune(layoutTree(page?pageVisualLayout:canvasState)));
     }
     return {blocks,canvas};
@@ -1239,7 +1264,7 @@ el("section-preset-update").addEventListener("click",()=>saveSection(true));
 el("section-preset-home").addEventListener("click",()=>{try{insertSection(false);}catch(err){message(err.message);}});
 el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
 el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
-el("logout").addEventListener("click",()=>{reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;sectionControls();});
+el("logout").addEventListener("click",()=>{reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
 
 
 function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}
