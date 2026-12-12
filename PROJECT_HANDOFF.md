@@ -260,3 +260,5 @@ F05 layer panels support individual and bulk group collapse/expand without chang
 Confirmed 57d2a8b fully green: Registry 48994785573, Docker 48994785545, Browser 48994785554. F05 reusable component search by name/title/pattern and separate sandboxed saved-component preview with exact viewport control; no editor or project mutation, stale session/selection responses ignored. Browser coverage verifies saved content preview, editor preservation, search and preview invalidation. CI pending.
 
 F05 saved section search indexes private preset name and component titles/patterns; preserves visible selection, clears stale previews when filtered out and resets search on successful save/logout. Browser regression covers no-match and re-selection. CI pending.
+
+Reusable library correction: e71ee63 Registry 48996126877 and Docker 48996126832 passed; Browser 48996126865 failed locating the exact viewport accessible label after successfully rendering the saved component. Added explicit accessible names for saved component viewport and saved library selectors. New CI pending.
