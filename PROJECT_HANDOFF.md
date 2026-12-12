@@ -112,3 +112,5 @@ d2e5908 fully green including cross-engine. 6b4973f row editing CI pending. Comp
 dd170f0 Registry/Docker passed; Chromium group deletion regression passed, final cross-engine pending. Unified component/layout undo/redo committed, with stale legacy component edit guards and structural restore checks. CI pending.
 
 dd170f0 all three workflows green. Unified history 2b4051f pending CI. Dedicated navigation editor added with compact authenticated validation endpoint and tests; CI pending.
+
+c3ff08f all three workflows passed (128 tests). Application engine first read-only estimate module integrated into generation, project snapshots, canvas, native business server and three interactive adapters. CI pending.

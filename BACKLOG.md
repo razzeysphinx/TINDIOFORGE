@@ -289,3 +289,5 @@ Component deletion now prunes the layout tree rather than removing a flat group-
 Unified builder history: bounded 30-step authored component and layout snapshots including enabled state and inspector selection, supports content edits, add/remove/duplicate/paste, section insertion, geometry, layout toggle. Separate home/page draft histories; reset on project/page switch and home external block changes. Not a global project transaction history. Browser regression pending.
 
 Dedicated navigation editor: ordered local page metadata draft, live ordered label preview, visibility, apply/discard, server normalization, stale-session/project guards. Does not delete hidden pages or alter body/components; Home fixed first. No arbitrary external links. CI pending.
+
+Application engine v1: optional versioned quantity-estimate configuration, bounded catalog rates and quantity, fixed add-on, deterministic integer minor-unit calculation, native POST and JSON response, React/Vue/Next-client state with cancellation/invalidation, dashboard authoring and validation. No customer storage or orders; no arbitrary logic or framework-native routing yet. CI pending.

@@ -240,13 +240,31 @@ export function clearCart(form){
  }
  form.dispatchEvent(new Event('input',{bubbles:true}));
 }
+export async function requestEstimate(form,signal){
+ const response=await fetch("/estimate",{method:"POST",headers:{"Accept":"application/json"},body:new URLSearchParams(new FormData(form)),signal});
+ if(!response.ok)throw Error("Estimate unavailable; check your selections.");return response.json();
+}
+export function estimateMoney(amount,currency){return currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");}
+export function bindEstimate(form,update){
+ let pending=null;const invalidate=()=>{pending?.abort();pending=null;update({state:"idle"});};
+ const submit=async e=>{e.preventDefault();pending?.abort();const controller=new AbortController();pending=controller;update({state:"loading"});try{const result=await requestEstimate(form,controller.signal);if(pending===controller)update({state:"ready",result});}catch(error){if(pending===controller)update({state:"error"});}finally{if(pending===controller)pending=null;}};
+ form.addEventListener("submit",submit);form.addEventListener("input",invalidate);form.addEventListener("change",invalidate);form.addEventListener("reset",invalidate);return ()=>{pending?.abort();form.removeEventListener("submit",submit);form.removeEventListener("input",invalidate);form.removeEventListener("change",invalidate);form.removeEventListener("reset",invalidate);};
+}
+export function estimateText(state){return state.state==="ready"?"Estimated total: "+estimateMoney(state.result.total_minor,state.result.currency):state.state==="loading"?"Calculating estimate…":state.state==="error"?"Estimate unavailable; check your selections.":"Calculate to see your estimate."}
 export function money(amount){return project.commerce.currency+' '+Math.floor(amount/100)+'.'+String(amount%100).padStart(2,'0');}
 '''
 REACT_CLIENT=r'''import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText} from './client-helpers.js';
 
+function EstimateApplication({form}){
+ const [state,setState]=useState({state:'idle'});
+ useEffect(()=>bindEstimate(form,setState),[form]);
+ return <section aria-label="Application estimate result"><h2>Estimate result</h2><p role="status">{estimateText(state)}</p>{state.state==='ready'&&<p>{state.result.item} × {state.result.quantity}</p>}</section>;
+}
+const estimate=document.querySelector('form[action="/estimate"]');
+if(estimate){const root=document.createElement('div');estimate.after(root);createRoot(root).render(<EstimateApplication form={estimate}/>);}
 function CatalogSearch(){
  const [query,setQuery]=useState('');
  const filtered=project.items.filter(item=>item.toLowerCase().includes(query.trim().toLowerCase()));
@@ -289,7 +307,13 @@ if(cart&&project.commerce){
 '''
 VUE_CLIENT=r'''import {createApp,h,ref,computed,onMounted,onUnmounted} from 'vue';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText} from './client-helpers.js';
+const EstimateApplication={props:['form'],setup(props){
+ const state=ref({state:'idle'});let cleanup;onMounted(()=>{cleanup=bindEstimate(props.form,value=>state.value=value);});onUnmounted(()=>cleanup?.());
+ return ()=>h('section',{'aria-label':'Application estimate result'},[h('h2','Estimate result'),h('p',{role:'status'},estimateText(state.value)),state.value.state==='ready'?h('p',state.value.result.item+' × '+state.value.result.quantity):null]);
+}};
+const estimate=document.querySelector('form[action="/estimate"]');
+if(estimate){const root=document.createElement('div');estimate.after(root);createApp(EstimateApplication,{form:estimate}).mount(root);}
 const CatalogSearch={
  setup(){
   const query=ref('');

@@ -252,6 +252,10 @@ def handler(service):
                 return upstream.preview(self.token(),data["fragment_id"])
             if path.path=="/resource-preview":
                 return resource_preview(service,self.token(),**data)
+            if path.path=="/application/validate":
+                service.auth.identity(self.token())
+                from forge_application import normalize as normalize_application
+                return normalize_application(data['application'],data['items'])
             if path.path=="/pages/navigation/validate":
                 service.auth.identity(self.token())
                 return normalize_navigation(data["pages"])

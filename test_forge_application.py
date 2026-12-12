@@ -1,0 +1,52 @@
+import unittest,json,tempfile,subprocess,sys,time,socket
+from pathlib import Path
+from urllib.request import urlopen,Request
+from urllib.error import HTTPError
+from urllib.parse import urlencode
+from forge_application import normalize,calculate
+from forge_generate import generate
+
+CONFIG={"version":1,"kind":"quantity-estimate","title":"Quote fixture","currency":"PHP","max_quantity":10,"rates":[{"item":"Coffee","price_minor":12500}],"addon":{"label":"Gift wrap","price_minor":2500}}
+
+class ApplicationTests(unittest.TestCase):
+    def test_validation_calculation_and_export(self):
+        config=normalize(CONFIG,["Coffee"])
+        self.assertEqual(calculate(config,{"item":"Coffee","quantity":"3","addon":"yes"})["total_minor"],40000)
+        self.assertEqual(calculate(config,{"item":"Coffee","quantity":"3"})["total_minor"],37500)
+        for bad in (dict(CONFIG,version=True),dict(CONFIG,max_quantity=101),dict(CONFIG,rates=[{"item":"Coffee","price_minor":True}]),dict(CONFIG,rates=[{"item":"Missing","price_minor":1}]),dict(CONFIG,script="bad")):
+            with self.assertRaises(ValueError): normalize(bad,["Coffee"])
+        for bad in ({"item":"Coffee","quantity":"11"},{"item":"Coffee","quantity":"01"},{"item":"Coffee","quantity":"1","price_minor":"1"},{"item":"Other","quantity":"1"},{"item":"Coffee","quantity":"1","addon":"no"}):
+            with self.assertRaises(ValueError): calculate(config,bad)
+        files=generate("Cafe","restaurant","",["Coffee"],application=CONFIG)
+        self.assertIn('action="/estimate"',files["index.html"])
+        self.assertEqual(json.loads(files["project.json"])["application"],config)
+        report=json.loads(files["QUALITY.json"])
+        self.assertEqual(report["passed"],report["total"])
+        self.assertNotIn('action="/estimate"',generate("Cafe","restaurant","",["Coffee"])["index.html"])
+
+    def test_standalone_native_and_json_api(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            for name,value in generate("Cafe","restaurant","",["Coffee"],application=CONFIG).items():
+                target=root/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_text(value,encoding="utf-8")
+            with socket.socket() as sock:
+                sock.bind(("127.0.0.1",0));port=sock.getsockname()[1]
+            server=subprocess.Popen([sys.executable,"server.py","--port",str(port)],cwd=root,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+            try:
+                base="http://127.0.0.1:"+str(port)
+                for _ in range(100):
+                    try:
+                        with urlopen(base,timeout=1): break
+                    except OSError: time.sleep(.05)
+                data=urlencode({"item":"Coffee","quantity":"3","addon":"yes"}).encode()
+                with urlopen(Request(base+"/estimate",data=data,headers={"Accept":"application/json"})) as response:
+                    self.assertEqual(json.load(response)["total_minor"],40000)
+                    self.assertEqual(response.headers["Cache-Control"],"no-store")
+                with urlopen(Request(base+"/estimate",data=data)) as response:
+                    self.assertIn("Estimated total: PHP 400.00",response.read().decode())
+                with self.assertRaises(HTTPError) as e:
+                    urlopen(Request(base+"/estimate",data=data+b"&price_minor=1"))
+                self.assertEqual(e.exception.code,400)
+                self.assertFalse((root/"requests.db").exists())
+            finally:
+                server.terminate();server.wait(timeout=10)

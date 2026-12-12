@@ -7,7 +7,7 @@ import zlib
 class Inspect(HTMLParser):
     def __init__(self,allowed=None):
         super().__init__()
-        self.allowed={"style.css","/request","/cart","/account"}|set(allowed or [])
+        self.allowed={"style.css","/request","/cart","/account","/estimate"}|set(allowed or [])
         self.tags=[]
         self.script_count=0
         self.ids=[]
@@ -88,7 +88,7 @@ def audit_page(files,name):
         ("form-labels",parser.labelled_controls()),
         ("link-names",parser.named_links()),
         ("image-alternative-text",all(parser.image_alts)),
-        ("local-request-action",all(action in {"/request","/cart"} for action in parser.form_actions)),
+        ("local-request-action",all(action in {"/request","/cart","/estimate"} for action in parser.form_actions)),
         ("no-active-elements",not parser.unsafe),
         ("no-external-references",not parser.external),
         ("focus-style",":focus-visible" in css),

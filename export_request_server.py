@@ -10,6 +10,7 @@ from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
 from forge_industries import validate_details
 import forge_commerce as commerce
+import forge_application as application_module
 from forge_customer import Portal
 from forge_business import normalize,initialize_stock,check_acceptance,release_stock,check_schedule
 
@@ -196,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length",str(len(body)))
         self.send_header("X-Content-Type-Options","nosniff")
         self.send_header("Cache-Control","no-store")
-        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+        self.send_header("Content-Security-Policy","default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src data:; form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(body)
     def valid_host(self):
@@ -241,7 +242,7 @@ class Handler(BaseHTTPRequestHandler):
                 if brief.get("commerce") is None:
                     return self.reply(404,b"Not found")
                 return portal.post(self)
-            if self.path not in ("/request","/cart") or self.headers.get_content_type()!="application/x-www-form-urlencoded":
+            if self.path not in ("/request","/cart","/estimate") or self.headers.get_content_type()!="application/x-www-form-urlencoded":
                 raise ValueError()
             if self.headers.get("Origin") not in ("http://127.0.0.1:"+str(self.server.server_port),"http://localhost:"+str(self.server.server_port),None):
                 return self.reply(403,b"Forbidden")
@@ -258,6 +259,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             data={k:v[0] for k,v in values.items()}
             brief=json.loads((ROOT/"project.json").read_text(encoding="utf-8"))
+            if self.path=="/estimate":
+                app=application_module.normalize(brief.get("application"),brief["items"])
+                if app is None:
+                    return self.reply(404,b"Not found")
+                result=application_module.calculate(app,data)
+                if self.headers.get("Accept")=="application/json":
+                    return self.reply(200,json.dumps(result,ensure_ascii=False).encode(),"application/json; charset=utf-8")
+                return self.reply(200,application_module.result_page(result).encode(),"text/html; charset=utf-8")
             config=commerce.normalize(brief["industry"],brief["items"],brief.get("commerce"),project_settings())
             if self.path=="/cart":
                 if config is None or "request" not in brief.get("sections",[]):

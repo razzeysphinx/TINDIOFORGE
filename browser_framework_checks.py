@@ -6,6 +6,7 @@ from urllib.request import urlopen
 from playwright.sync_api import sync_playwright,expect
 from forge_generate import generate
 from forge_framework import adapt
+from test_forge_application import CONFIG
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
@@ -17,7 +18,7 @@ def main():
             is_cart=(target=="vue" or interactive) and not booking
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
             settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}}} if booking else None
-            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings),target)
+            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings,application=CONFIG if not booking else None),target)
             for name,content in files.items():
                 path=folder/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -54,6 +55,16 @@ def main():
                 page.get_by_role("link",name="Team",exact=True).click()
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
+                if not booking:
+                    page.get_by_label("Estimate quantity").fill("3")
+                    page.get_by_label("Gift wrap").check()
+                    page.get_by_role("button",name="Calculate estimate").click()
+                    expect(page.get_by_text("Estimated total: PHP 400.00",exact=True)).to_be_visible()
+                    if interactive:
+                        page.get_by_label("Estimate quantity").fill("2")
+                        expect(page.get_by_text("Calculate to see your estimate.",exact=True)).to_be_visible()
+                    else:
+                        page.get_by_role("link",name="Return to website").click()
                 if interactive and not booking:
                     expect(page.get_by_role("heading",name="Find a catalog item")).to_be_visible()
                     page.get_by_label("Search catalog").fill("nothing")
