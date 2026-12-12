@@ -54,13 +54,13 @@ def money(amount,currency):
     return currency+" "+str(amount//100)+"."+str(amount%100).zfill(2)
 
 def render(config):
-    options="".join('<option value="'+escape(r["item"],quote=True)+'">'+escape(r["item"])+'</option>' for r in config["rates"])
+    options="".join('<option value="'+escape(r["item"],quote=True)+'">'+escape(r["item"])+' — '+money(r["price_minor"],config["currency"])+' / unit</option>' for r in config["rates"])
     addon=""
     if config["addon"]:
         rule=config["addon"]
-        addon='<div data-estimate-addon="true"><label><input type="checkbox" name="addon" value="yes"> '+escape(rule["label"])+'</label><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
+        addon='<div data-estimate-addon="true"><label><input type="checkbox" name="addon" value="yes"> '+escape(rule["label"])+'</label><p>Add-on price: '+money(rule["price_minor"],config["currency"])+' per estimate.</p><p>Available for '+escape(", ".join(rule["eligible_items"]))+' with quantity at least '+str(rule["minimum_quantity"])+'.</p></div>'
     return '<section aria-label="Estimate application"><h2>'+escape(config["title"])+'</h2><form action="/estimate" method="post"><label>Estimate item <select name="item" aria-label="Estimate item" required>'+options+'</select></label><label>Estimate quantity <input type="number" name="quantity" min="1" max="'+str(config["max_quantity"])+'" value="1" required></label>'+addon+'<button type="submit">Calculate estimate</button></form><p>Estimate only. No order, booking, payment or stock reservation is created.</p></section>'
 
 def result_page(result):
     total=money(result["total_minor"],result["currency"])
-    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estimate result</title><link rel="stylesheet" href="/style.css"></head><body><main><h1>Estimate result</h1><p>'+escape(result["item"])+' × '+str(result["quantity"])+'</p><p>Items subtotal: '+money(result["subtotal_minor"],result["currency"])+'</p><p>Add-on: '+money(result["addon_minor"],result["currency"])+'</p><p>Estimated total: '+total+'</p><p>Estimate only. No order or payment created.</p><a href="/">Return to website</a></main></body></html>'
+    return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Estimate result</title><link rel="stylesheet" href="/style.css"></head><body><main><h1>Estimate result</h1><p>'+escape(result["item"])+' × '+str(result["quantity"])+'</p><p>Unit price: '+money(result["unit_minor"],result["currency"])+'</p><p>Items subtotal: '+money(result["subtotal_minor"],result["currency"])+'</p><p>Add-on: '+money(result["addon_minor"],result["currency"])+'</p><p>Estimated total: '+total+'</p><p>Estimate only. No order or payment created.</p><a href="/">Return to website</a></main></body></html>'

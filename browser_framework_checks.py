@@ -56,19 +56,25 @@ def main():
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
                 if not booking:
+                    expect(page.get_by_label("Estimate item").locator('option[value="Coffee"]')).to_have_text("Coffee — PHP 125.00 / unit")
+                    expect(page.get_by_text("Add-on price: PHP 25.00 per estimate.",exact=True)).to_be_visible()
                     if interactive:
                         expect(page.get_by_label("Gift wrap")).to_be_disabled()
                     page.get_by_label("Estimate quantity").fill("3")
                     page.get_by_label("Gift wrap").check()
                     page.get_by_role("button",name="Calculate estimate").click()
                     expect(page.get_by_text("Estimated total: PHP 400.00",exact=True)).to_be_visible()
+                    for line in ("Unit price: PHP 125.00","Items subtotal: PHP 375.00","Add-on: PHP 25.00"):
+                        expect(page.get_by_text(line,exact=True)).to_be_visible()
                     if interactive:
                         page.get_by_label("Estimate quantity").fill("1")
+                        expect(page.get_by_role("list",name="Estimate breakdown")).to_have_count(0)
                         expect(page.get_by_text("Calculate to see your estimate.",exact=True)).to_be_visible()
                         expect(page.get_by_label("Gift wrap")).to_be_disabled()
                         expect(page.get_by_label("Gift wrap")).not_to_be_checked()
                         page.get_by_role("button",name="Calculate estimate").click()
                         expect(page.get_by_text("Estimated total: PHP 125.00",exact=True)).to_be_visible()
+                        expect(page.get_by_text("Add-on: PHP 0.00",exact=True)).to_be_visible()
                     else:
                         page.get_by_role("link",name="Return to website").click()
                 if interactive and not booking:
@@ -85,6 +91,12 @@ def main():
                     nojs=browser.new_context(java_script_enabled=False)
                     fallback=nojs.new_page()
                     fallback.goto(base)
+                    fallback.get_by_label("Estimate quantity").fill("3")
+                    fallback.get_by_label("Gift wrap").check()
+                    fallback.get_by_role("button",name="Calculate estimate").click()
+                    expect(fallback.get_by_text("Items subtotal: PHP 375.00",exact=True)).to_be_visible()
+                    expect(fallback.get_by_text("Estimated total: PHP 400.00",exact=True)).to_be_visible()
+                    fallback.get_by_role("link",name="Return to website").click()
                     fallback.get_by_label("Name",exact=True).fill("Guest fixture")
                     fallback.get_by_label("Contact email").fill("guest@example.invalid")
                     fallback.locator('[name="qty-red"]').fill("1")

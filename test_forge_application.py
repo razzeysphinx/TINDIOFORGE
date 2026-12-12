@@ -19,6 +19,8 @@ class ApplicationTests(unittest.TestCase):
             with self.assertRaises(ValueError): calculate(config,bad)
         files=generate("Cafe","restaurant","",["Coffee"],application=CONFIG)
         self.assertIn('action="/estimate"',files["index.html"])
+        self.assertIn('value="Coffee">Coffee — PHP 125.00 / unit',files["index.html"])
+        self.assertIn('Add-on price: PHP 25.00 per estimate.',files["index.html"])
         self.assertEqual(json.loads(files["project.json"])["application"],config)
         report=json.loads(files["QUALITY.json"])
         self.assertEqual(report["passed"],report["total"])
@@ -56,10 +58,13 @@ class ApplicationTests(unittest.TestCase):
                     except OSError: time.sleep(.05)
                 data=urlencode({"item":"Coffee","quantity":"3","addon":"yes"}).encode()
                 with urlopen(Request(base+"/estimate",data=data,headers={"Accept":"application/json"})) as response:
-                    self.assertEqual(json.load(response)["total_minor"],40000)
+                    result=json.load(response)
+                    self.assertEqual(result,dict(item="Coffee",quantity=3,unit_minor=12500,subtotal_minor=37500,addon_minor=2500,total_minor=40000,currency="PHP"))
                     self.assertEqual(response.headers["Cache-Control"],"no-store")
                 with urlopen(Request(base+"/estimate",data=data)) as response:
-                    self.assertIn("Estimated total: PHP 400.00",response.read().decode())
+                    html=response.read().decode()
+                    for line in ("Unit price: PHP 125.00","Items subtotal: PHP 375.00","Add-on: PHP 25.00","Estimated total: PHP 400.00"):
+                        self.assertIn(line,html)
                 with self.assertRaises(HTTPError) as e:
                     urlopen(Request(base+"/estimate",data=data+b"&price_minor=1"))
                 self.assertEqual(e.exception.code,400)

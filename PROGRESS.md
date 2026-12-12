@@ -175,3 +175,5 @@ dd170f0 Registry 48938138609 (127 tests), Docker 48938138587 passed; Browser 489
 c3ff08f fully green Registry 48938707601, Docker 48938707597, Browser 48938707617. Application engine estimate increment pending CI.
 
 a9cea14 Registry 48940599342 passed (130 tests), including standalone native/JSON endpoint. Conditional add-on rule increment pending CI.
+
+0490551 baseline: Registry CI 48940787747, Docker local smoke 48940787765 and Browser smoke 48940787754 completed successfully. F04 estimate transparency: authored unit rates and fixed add-on price shown before submission, native and interactive React/Vue/Next-client results show the server-calculated unit price, items subtotal and add-on, and stale breakdown is cleared on input change. Native/JSON/browser regressions extended, including JavaScript-disabled fallback. No price authority moved to the client, new dependencies, spending or deployment. New CI pending.

@@ -245,6 +245,7 @@ export async function requestEstimate(form,signal){
  if(!response.ok)throw Error("Estimate unavailable; check your selections.");return response.json();
 }
 export function estimateMoney(amount,currency){return currency+" "+Math.floor(amount/100)+"."+String(amount%100).padStart(2,"0");}
+export function estimateLines(result){return [result.item+" × "+result.quantity,"Unit price: "+estimateMoney(result.unit_minor,result.currency),"Items subtotal: "+estimateMoney(result.subtotal_minor,result.currency),"Add-on: "+estimateMoney(result.addon_minor,result.currency)];}
 export function bindEstimate(form,update){
  let pending=null;const rule=project.application?.addon,addon=form.elements.namedItem("addon");
  const conditions=()=>{if(!rule||!addon)return;const item=form.elements.namedItem("item").value,raw=form.elements.namedItem("quantity").value,quantity=/^[1-9][0-9]{0,2}$/.test(raw)?Number(raw):0;const allowed=rule.eligible_items.includes(item)&&quantity>=rule.minimum_quantity&&quantity<=project.application.max_quantity;addon.disabled=!allowed;if(!allowed)addon.checked=false;};
@@ -258,12 +259,12 @@ export function money(amount){return project.commerce.currency+' '+Math.floor(am
 REACT_CLIENT=r'''import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
 
 function EstimateApplication({form}){
  const [state,setState]=useState({state:'idle'});
  useEffect(()=>bindEstimate(form,setState),[form]);
- return <section aria-label="Application estimate result"><h2>Estimate result</h2><p role="status">{estimateText(state)}</p>{state.state==='ready'&&<p>{state.result.item} × {state.result.quantity}</p>}</section>;
+ return <section aria-label="Application estimate result"><h2>Estimate result</h2><p role="status">{estimateText(state)}</p>{state.state==='ready'&&<ul aria-label="Estimate breakdown">{estimateLines(state.result).map((line,i)=><li key={i}>{line}</li>)}</ul>}</section>;
 }
 const estimate=document.querySelector('form[action="/estimate"]');
 if(estimate){const root=document.createElement('div');estimate.after(root);createRoot(root).render(<EstimateApplication form={estimate}/>);}
@@ -309,10 +310,10 @@ if(cart&&project.commerce){
 '''
 VUE_CLIENT=r'''import {createApp,h,ref,computed,onMounted,onUnmounted} from 'vue';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines,bindEstimate,estimateText,estimateLines} from './client-helpers.js';
 const EstimateApplication={props:['form'],setup(props){
  const state=ref({state:'idle'});let cleanup;onMounted(()=>{cleanup=bindEstimate(props.form,value=>state.value=value);});onUnmounted(()=>cleanup?.());
- return ()=>h('section',{'aria-label':'Application estimate result'},[h('h2','Estimate result'),h('p',{role:'status'},estimateText(state.value)),state.value.state==='ready'?h('p',state.value.result.item+' × '+state.value.result.quantity):null]);
+ return ()=>h('section',{'aria-label':'Application estimate result'},[h('h2','Estimate result'),h('p',{role:'status'},estimateText(state.value)),state.value.state==='ready'?h('ul',{'aria-label':'Estimate breakdown'},estimateLines(state.value.result).map((line,i)=>h('li',{key:i},line))):null]);
 }};
 const estimate=document.querySelector('form[action="/estimate"]');
 if(estimate){const root=document.createElement('div');estimate.after(root);createApp(EstimateApplication,{form:estimate}).mount(root);}
