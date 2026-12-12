@@ -78,3 +78,5 @@ Industry starter increment adds 24 editorial page guides and author-only seconda
 OBJ 9da9a18 Registry/Docker passed; browser pending. Follow-up adds actual depth-tested rendering and bounded local file chooser, authenticated validation/project persistence regression. Browser verification pending.
 
 1dbfa55 OBJ WebGL upgrade Registry/Docker passed; actual browser pending. Added Go module declaration inventory, partial OSV scope, dashboard action, persisted manifest and live pinned Cobra fixture. CI pending.
+
+5ece7c2 baseline fully green (Registry 48933337083, Docker 48933337043, Browser 48933337014, Live 48933336994). Framework booking review and provider filtering increment committed, all three client targets tested in CI scenarios; latest results pending.

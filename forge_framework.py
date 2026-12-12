@@ -193,6 +193,31 @@ export function chooseItem(item){
  field.scrollIntoView({block:'nearest'});
  return true;
 }
+// Only public service eligibility and durations are exposed; no capacity,
+ // stock, customer records or real-time availability claims.
+export function bookingSummary(form){
+ const field=name=>form.elements.namedItem(name),item=field('item')?.value||'',provider=field('provider');
+ let eligible=[];
+ if(provider){
+  eligible=project.booking.providers.filter(p=>p.services.includes(item)).map(p=>p.name);
+  for(const option of provider.options){const valid=!option.value||eligible.includes(option.value);option.disabled=!valid;option.hidden=!valid;}
+  if(!eligible.includes(provider.value))provider.value='';
+ }
+ return {item,provider:provider?.value||'',eligible:eligible.length,date:field('date')?.value||'',time:field('time')?.value||'',party:field('party')?.value||'',duration:project.booking.durations[item]??null};
+}
+export function bindBooking(form,update){
+ const refresh=()=>update(bookingSummary(form));
+ const reset=()=>queueMicrotask(refresh);
+ form.addEventListener('input',refresh);form.addEventListener('change',refresh);form.addEventListener('reset',reset);refresh();
+ return ()=>{form.removeEventListener('input',refresh);form.removeEventListener('change',refresh);form.removeEventListener('reset',reset);
+  const provider=form.elements.namedItem('provider');if(provider)for(const option of provider.options){option.disabled=false;option.hidden=false;}
+ };
+}
+export function bookingLines(summary){
+ return [ ['Service',summary.item||'Not selected'],['Requested date',summary.date||'Not selected'],['Requested time',summary.time||'Not selected'],
+ ...(project.booking.providers.length?[['Provider',summary.provider||'Not selected'],['Eligible providers',String(summary.eligible)]]:[]),
+ ...(summary.party?[['Party size',summary.party]]:[]),...(summary.duration!==null?[['Configured duration',summary.duration+' minutes']]:[]) ];
+}
 export function cartSummary(form){
  let total=0,quantity=0;
  const lines=[];
@@ -220,12 +245,17 @@ export function money(amount){return project.commerce.currency+' '+Math.floor(am
 REACT_CLIENT=r'''import React,{useState,useEffect} from 'react';
 import {createRoot} from 'react-dom/client';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines} from './client-helpers.js';
 
 function CatalogSearch(){
  const [query,setQuery]=useState('');
  const filtered=project.items.filter(item=>item.toLowerCase().includes(query.trim().toLowerCase()));
  return <section aria-label="Interactive catalog search"><h2>Find a catalog item</h2><label>Search catalog <input type="search" value={query} onChange={e=>setQuery(e.target.value)}/></label><button type="button" onClick={()=>setQuery('')} disabled={!query}>Clear catalog search</button><p role="status">{filtered.length} matching items</p><ul>{filtered.map((item,i)=><li key={i}>{item}{chooseField(item)&&<button type="button" onClick={()=>chooseItem(item)}>Choose {item}</button>}</li>)}</ul></section>;
+}
+function BookingReview({form}){
+ const [summary,setSummary]=useState(null);
+ useEffect(()=>bindBooking(form,setSummary),[form]);
+ return <section aria-label="Interactive booking review"><h2>Review requested booking</h2>{summary&&<dl>{bookingLines(summary).map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>}<p role="status">Request only. Availability and acceptance are confirmed by the business; no booking is confirmed here.</p></section>;
 }
 function CartEstimate({form}){
  const [summary,setSummary]=useState({total:0,quantity:0,lines:[]});
@@ -244,6 +274,11 @@ if(main&&project.items.length){
  main.prepend(root);
  createRoot(root).render(<CatalogSearch/>);
 }
+const booking=document.querySelector('form[action="/request"]');
+if(booking&&project.booking){
+ const root=document.createElement('div');root.className='forge-react-estimate';booking.after(root);
+ createRoot(root).render(<BookingReview form={booking}/>);
+}
 const cart=document.querySelector('form[action="/cart"]');
 if(cart&&project.commerce){
  const root=document.createElement('div');
@@ -254,7 +289,7 @@ if(cart&&project.commerce){
 '''
 VUE_CLIENT=r'''import {createApp,h,ref,computed,onMounted,onUnmounted} from 'vue';
 import project from './public-project.json';
-import {chooseField,chooseItem,cartSummary,clearCart,money} from './client-helpers.js';
+import {chooseField,chooseItem,cartSummary,clearCart,money,bindBooking,bookingLines} from './client-helpers.js';
 const CatalogSearch={
  setup(){
   const query=ref('');
@@ -265,6 +300,19 @@ const CatalogSearch={
    h('button',{type:'button',disabled:!query.value,onClick:()=>query.value=''},'Clear catalog search'),
    h('p',{role:'status'},filtered.value.length+' matching items'),
    h('ul',filtered.value.map((item,i)=>h('li',{key:i},[item,chooseField(item)?h('button',{type:'button',onClick:()=>chooseItem(item)},'Choose '+item):null])))
+  ]);
+ }
+};
+const BookingReview={
+ props:['form'],
+ setup(props){
+  const summary=ref(null);let cleanup;
+  onMounted(()=>{cleanup=bindBooking(props.form,value=>summary.value=value);});
+  onUnmounted(()=>cleanup?.());
+  return ()=>h('section',{'aria-label':'Interactive booking review'},[
+   h('h2','Review requested booking'),
+   summary.value?h('dl',bookingLines(summary.value).flatMap(([label,value])=>[h('dt',{key:label+'-label'},label),h('dd',{key:label+'-value'},value)])):null,
+   h('p',{role:'status'},'Request only. Availability and acceptance are confirmed by the business; no booking is confirmed here.')
   ]);
  }
 };
@@ -293,6 +341,11 @@ if(main&&project.items.length){
  main.prepend(root);
  createApp(CatalogSearch).mount(root);
 }
+const booking=document.querySelector('form[action="/request"]');
+if(booking&&project.booking){
+ const root=document.createElement('div');root.className='forge-react-estimate';booking.after(root);
+ createApp(BookingReview,{form:booking}).mount(root);
+}
 const cart=document.querySelector('form[action="/cart"]');
 if(cart&&project.commerce){
  const root=document.createElement('div');
@@ -317,7 +370,13 @@ def adapt(files,target):
         project=json.loads(files["project.json"])
         commerce=project.get("commerce")
         public_commerce={"currency":commerce["currency"],"variants":[{k:v[k] for k in ("sku","item","label","price_minor")} for v in commerce["variants"]]} if commerce and "request" in project["sections"] else None
-        original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce},ensure_ascii=False)
+        from forge_industries import profile
+        settings=project["business_settings"]
+        booking=None
+        if "request" in project["sections"] and not commerce and profile(project["industry"])["module"] in {"appointment","reservation"}:
+            booking={"providers":[{"name":name,"services":row["services"]} for name,row in settings["providers"].items()],
+                     "durations":{item:settings["service_minutes"].get(item,settings["slot_minutes"]) for item in project["items"] if settings["service_minutes"].get(item,settings["slot_minutes"]) is not None}}
+        original["framework/public-project.json"]=json.dumps({"items":project["items"] if "catalog" in project["sections"] else [],"commerce":public_commerce,"booking":booking},ensure_ascii=False)
         original["framework/client.js" if target=="vue-client" else "framework/client.jsx"]=VUE_CLIENT if target=="vue-client" else REACT_CLIENT
         original["framework/client-helpers.js"]=CLIENT_HELPERS
         original["framework/LICENSE-esbuild.txt"]=Path(__file__).with_name("framework_esbuild_LICENSE.txt").read_text(encoding="utf-8")
@@ -330,7 +389,7 @@ def adapt(files,target):
             original["framework/pages/"+slug+".js"]="import {ForgePage} from '../lib/forge-page';\nexport default function Page(){return <ForgePage slug="+json.dumps(slug)+" />;}\n"
     if target=="tailwind":
         original["framework/tailwind.input.css"]='@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" layer(utilities) source(none);\n@source inline("min-w-0 max-w-full wrap-break-word text-balance");\n'
-    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. React-client, Vue-client and Next-client add bundled first-party catalog selection and itemized cart estimates; existing native forms and server validation remain intact if JavaScript is unavailable. No full-page hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. Next and Next-client perform a Next.js static export, then retain the server-rendered page markup and original business runtime, without Next bootstrap scripts or hydration. Next-client adds the same isolated React client enhancements. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
+    original["framework/README.md"]="Optional "+target+" isolated build adapter. Install pinned direct dependencies explicitly with npm install --ignore-scripts inside framework/, inspect the generated lockfile and audit before reuse, then npm run build. Run python server.py in ../framework-site/. React-client, Vue-client and Next-client add bundled first-party catalog selection, itemized cart estimates and booking review with service-aware provider filtering; existing native forms and server validation remain intact if JavaScript is unavailable. No full-page hydration or live development server. The Tailwind target adds a small compiled utility layer while retaining original CSS; it is not a complete utility-class conversion. Next and Next-client perform a Next.js static export, then retain the server-rendered page markup and original business runtime, without Next bootstrap scripts or hydration. Next-client adds the same isolated React client enhancements. Original static export works without Node. Framework build dependencies are not included in the archive and their transitive versions are not pinned until installation. No automatic installation in Forge."
     original["FRAMEWORK_SOURCE.json"]=json.dumps({"target":target,"dependencies":TARGETS[target],"license":"MIT","mode":"Next static-export markup with isolated React client enhancement" if target=="next-client" else "React client enhancement" if target=="react-client" else "Vue client enhancement" if target=="vue-client" else "compiled Tailwind utility layer" if target=="tailwind" else "Next static-export markup" if target=="next" else "static server rendering","runtime":"Python business server; no Node required after build","source":{"next-client":"https://github.com/vercel/next.js/tree/v16.5.1","vue-client":"https://github.com/vuejs/core/tree/v3.5.47","react-client":"https://github.com/react/react/tree/v19.3.1","react":"https://github.com/react/react/tree/v19.3.1","vue":"https://github.com/vuejs/core/tree/v3.5.47","tailwind":"https://github.com/tailwindlabs/tailwindcss/tree/v4.1.18","next":"https://github.com/vercel/next.js/tree/v16.5.1"}[target]},indent=2)
     return finalize(original,json.loads(files["THIRD_PARTY.json"]))
 

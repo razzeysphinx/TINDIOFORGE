@@ -9,13 +9,15 @@ from forge_framework import adapt
 def main():
     with tempfile.TemporaryDirectory() as tmp,sync_playwright() as p:
         browser=p.chromium.launch()
-        for target in ("react","vue","tailwind","next","react-client","vue-client","next-client"):
-            folder=Path(tmp)/target
+        scenarios=[(target,False) for target in ("react","vue","tailwind","next","react-client","vue-client","next-client")]+[(target,True) for target in ("react-client","vue-client","next-client")]
+        for target,booking in scenarios:
+            folder=Path(tmp)/(target+("-booking" if booking else ""))
             folder.mkdir()
             interactive=target in ("react-client","vue-client","next-client")
-            is_cart=target=="vue" or interactive
+            is_cart=(target=="vue" or interactive) and not booking
             config={"currency":"PHP","variants":[{"sku":"red","item":"Coffee","label":"Red bag","price_minor":49900,"stock":5}]} if is_cart else None
-            files=adapt(generate("Cafe","retail" if is_cart else "restaurant","Local coffee",["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config),target)
+            settings={"slot_capacity":4,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":2,"services":["Follow-up"]}}} if booking else None
+            files=adapt(generate("Cafe","clinic" if booking else "retail" if is_cart else "restaurant","Local coffee",["Assessment","Follow-up"] if booking else ["Coffee"],pages=[{"slug":"team","title":"Team","body":"Actual team"}],commerce=config,business_settings=settings),target)
             for name,content in files.items():
                 path=folder/name
                 path.parent.mkdir(parents=True,exist_ok=True)
@@ -52,7 +54,7 @@ def main():
                 page.get_by_role("link",name="Team",exact=True).click()
                 expect(page.get_by_role("heading",name="Team",exact=True)).to_be_visible()
                 page.get_by_role("link",name="Home",exact=True).click()
-                if interactive:
+                if interactive and not booking:
                     expect(page.get_by_role("heading",name="Find a catalog item")).to_be_visible()
                     page.get_by_label("Search catalog").fill("nothing")
                     expect(page.get_by_text("0 matching items",exact=True)).to_be_visible()
@@ -72,7 +74,40 @@ def main():
                     fallback.get_by_role("button",name="Submit cart request").click()
                     expect(fallback.get_by_text("PHP 499.00",exact=False)).to_be_visible()
                     nojs.close()
-                if is_cart:
+                if booking:
+                    review=page.get_by_role("region",name="Interactive booking review")
+                    expect(review).to_be_visible()
+                    provider=page.get_by_label("Provider",exact=True)
+                    expect(provider.locator('option[value="Provider B"]')).to_be_disabled()
+                    provider.select_option("Provider A")
+                    expect(review).to_contain_text("45 minutes")
+                    page.get_by_label("Item",exact=True).select_option("Follow-up")
+                    expect(provider).to_have_value("")
+                    expect(provider.locator('option[value="Provider A"]')).to_be_disabled()
+                    provider.select_option("Provider B")
+                    expect(review).to_contain_text("30 minutes")
+                    day=(__import__("datetime").date.today()+__import__("datetime").timedelta(days=1)).isoformat()
+                    page.get_by_label("Requested date").fill(day)
+                    page.get_by_label("Requested time").fill("10:00")
+                    expect(review).to_contain_text(day)
+                    expect(review).to_contain_text("10:00")
+                    expect(review).to_contain_text("Provider B")
+                    expect(review).to_contain_text("no booking is confirmed here")
+                    page.get_by_label("Name",exact=True).fill("Booking fixture")
+                    page.get_by_role("button",name="Submit request").click()
+                    expect(page.get_by_text("Request recorded:",exact=False)).to_be_visible()
+                    nojs=browser.new_context(java_script_enabled=False)
+                    fallback=nojs.new_page()
+                    fallback.goto(base)
+                    fallback.get_by_label("Name",exact=True).fill("Native booking fixture")
+                    fallback.get_by_label("Item",exact=True).select_option("Assessment")
+                    fallback.get_by_label("Provider",exact=True).select_option("Provider A")
+                    fallback.get_by_label("Requested date").fill(day)
+                    fallback.get_by_label("Requested time").fill("11:00")
+                    fallback.get_by_role("button",name="Submit request").click()
+                    expect(fallback.get_by_text("Request recorded:",exact=False)).to_be_visible()
+                    nojs.close()
+                elif is_cart:
                     page.get_by_role("link",name="Sign in or create a local account").click()
                     expect(page.get_by_role("heading",name="Customer account")).to_be_visible()
                     form=page.locator('form[action="/account/register"]')

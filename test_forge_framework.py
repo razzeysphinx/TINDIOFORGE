@@ -38,3 +38,15 @@ class FrameworkTests(unittest.TestCase):
         for name in ("framework/LICENSE-next-client.txt","framework/LICENSE-react.txt","framework/LICENSE-esbuild.txt","framework/next.config.mjs","framework/pages/index.js","framework/client.jsx","framework/client-helpers.js"):
             self.assertIn(name,files)
         self.assertIn("forge-next-client.js",files["server.py"])
+
+    def test_booking_client_public_scope(self):
+        settings={"slot_capacity":5,"slot_minutes":30,"service_minutes":{"Assessment":45},"providers":{"Provider A":{"capacity":2,"services":["Assessment"]},"Provider B":{"capacity":3,"services":["Follow-up"]}}}
+        for target in ("react-client","vue-client","next-client"):
+            result=adapt(generate("Clinic","clinic","",["Assessment","Follow-up"],business_settings=settings),target)
+            public=json.loads(result["framework/public-project.json"])
+            self.assertEqual(public["booking"],{"providers":[{"name":"Provider A","services":["Assessment"]},{"name":"Provider B","services":["Follow-up"]}],"durations":{"Assessment":45,"Follow-up":30}})
+            self.assertNotIn("capacity",str(public))
+            self.assertIsNone(public["commerce"])
+            hidden=adapt(generate("Clinic","clinic","",["Assessment","Follow-up"],business_settings=settings,sections=["catalog"]),target)
+            self.assertIsNone(json.loads(hidden["framework/public-project.json"])["booking"])
+            self.assertIsNone(json.loads(adapt(generate("Shop","retail","",["Item"]),target)["framework/public-project.json"])["booking"])
