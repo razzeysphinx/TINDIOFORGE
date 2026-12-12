@@ -13,12 +13,21 @@ MANIFEST="DEPENDENCIES.json"
 MAX_FILES=256
 MAX_FILE=16*1024*1024
 MAX_TOTAL=64*1024*1024
+RESERVED_WINDOWS={"CON","PRN","AUX","NUL",*("COM"+str(n) for n in range(1,10)),*("LPT"+str(n) for n in range(1,10))}
 
 def safe_path(name):
     return isinstance(name,str) and 1<=len(name)<=240 and all(
-        part not in (".","..") and re.fullmatch(r"[A-Za-z0-9_.-]+",part)
+        part not in (".","..") and not part.endswith(".") and part.split(".",1)[0].upper() not in RESERVED_WINDOWS and re.fullmatch(r"[A-Za-z0-9_.-]+",part)
         for part in name.split("/")
     )
+
+def unique_object(pairs):
+    result={}
+    for key,value in pairs:
+        if key in result:
+            raise ValueError('Duplicate JSON key')
+        result[key]=value
+    return result
 
 def verify(source):
     with zipfile.ZipFile(source) as archive:
@@ -40,10 +49,16 @@ def verify(source):
             total+=item.file_size
             if total>MAX_TOTAL:
                 raise ValueError("Archive total exceeds limit")
+        for name in seen:
+            parts=name.split('/')
+            if any('/'.join(parts[:i]) in seen for i in range(1,len(parts))):
+                raise ValueError('File and directory paths collide')
         names=set(archive.namelist())
         if not {MANIFEST,"index.html","server.py","style.css","project.json","THIRD_PARTY.json"}<=names:
             raise ValueError("Required Forge export files missing")
-        manifest=json.loads(archive.read(MANIFEST).decode("utf-8"))
+        if archive.getinfo(MANIFEST).file_size>1024*1024:
+            raise ValueError("Manifest exceeds limit")
+        manifest=json.loads(archive.read(MANIFEST).decode("utf-8"),object_pairs_hook=unique_object)
         if not isinstance(manifest,dict) or manifest.get("format_version")!=1 or not isinstance(manifest.get("files"),list):
             raise ValueError("Unsupported export manifest")
         expected={}

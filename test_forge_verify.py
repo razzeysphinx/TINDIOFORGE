@@ -20,7 +20,7 @@ class VerifyTests(unittest.TestCase):
             self.assertEqual(verify(archive(adapted))["verified_files"],len(adapted)-1)
     def test_detect_tampering_extra_and_missing_entries(self):
         files=generate("Shop","retail","",["Item"])
-        for changed in (dict(files,**{"index.html":files["index.html"].replace("Shop","Stop")}),dict(files,**{"extra.py":"pass"}),{k:v for k,v in files.items() if k!="style.css"},dict(files,**{"../escape":"x"}),dict(files,**{"INDEX.HTML":"x"})):
+        for changed in (dict(files,**{"index.html":files["index.html"].replace("Shop","Stop")}),dict(files,**{"extra.py":"pass"}),{k:v for k,v in files.items() if k!="style.css"},dict(files,**{"../escape":"x"}),dict(files,**{"INDEX.HTML":"x"}),dict(files,**{"aux.txt":"x"}),dict(files,**{"index.html.":"x"}),dict(files,**{"index.html/child":"x"})):
             with self.assertRaises(ValueError):
                 verify(archive(changed))
     def test_duplicate_and_symlink_rejected(self):
@@ -40,3 +40,9 @@ class VerifyTests(unittest.TestCase):
             data.seek(0)
             with self.assertRaises(ValueError):
                 verify(data)
+
+    def test_duplicate_manifest_key_rejected(self):
+        files=generate("Shop","retail","",["Item"])
+        files["DEPENDENCIES.json"]=files["DEPENDENCIES.json"].replace('{','{"format_version":1,',1)
+        with self.assertRaises(ValueError):
+            verify(archive(files))
