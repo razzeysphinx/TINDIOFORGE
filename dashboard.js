@@ -885,6 +885,11 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
                 button.addEventListener("click",()=>{snapshot();[nodes[i],nodes[i+delta]]=[nodes[i+delta],nodes[i]];apply(flattenLayoutTree(tree));});
                 row.append(button);
             }
+            for(const [edge,title,icon] of [[0,"first","⇤"],[nodes.length-1,"last","⇥"]]){
+                const button=document.createElement("button");button.type="button";button.textContent=icon;
+                button.setAttribute("aria-label","Move "+name+" "+title+" among siblings");button.dataset.layerAction=id+":"+title;button.disabled=i===edge;
+                button.addEventListener("click",()=>{if(!button.isConnected||button.disabled)return;snapshot();nodes.splice(i,1);nodes.splice(edge,0,node);apply(flattenLayoutTree(tree));message("Layer moved "+title+" among siblings");});row.append(button);
+            }
             const previous=nodes[i-1];
             const indent=document.createElement("button");indent.type="button";indent.textContent="→";
             indent.setAttribute("aria-label","Move "+name+" into previous group");indent.dataset.layerAction=id+":indent";

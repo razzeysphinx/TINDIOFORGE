@@ -655,7 +655,7 @@ def main():
                     expect(deep_group.get_by_role("button",name="Section: information · half",exact=True)).to_be_visible()
                     page.get_by_role("button",name="Undo layout change").click()
                     page.get_by_role("button",name="Undo layout change").click()
-                    layers.get_by_role("button",name="Move Section: information up",exact=True).click()
+                    layers.get_by_role("button",name="Move Section: information first among siblings",exact=True).click()
                     expect(page.get_by_role("group",name="Layout group level 4").get_by_role("button",name="Section: catalog · half",exact=True)).to_be_visible()
                     order=page.locator("#canvas-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
                     assert order.index("section:information")<order.index("section:catalog"),order
@@ -695,9 +695,14 @@ def main():
                     expect(page_group_width).to_have_value("third")
                     page.get_by_role("button",name="Undo page layout").click()
                     expect(page_group_width).to_have_value("full")
-                    page_layers.get_by_role("button",name="Move Group 1 · Page content down",exact=True).click()
+                    page_layers.get_by_role("button",name="Move Group 1 · Page content last among siblings",exact=True).click()
                     order=page.locator("#page-layout-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
                     assert order==["component:0","body"],order
+                    expect(page_layers.get_by_role("button",name="Move Group 1 · Page content last among siblings",exact=True)).to_be_disabled()
+                    page_layers.get_by_role("button",name="Move Group 1 · Page content first among siblings",exact=True).click()
+                    order=page.locator("#page-layout-board .canvas-map-card").evaluate_all("els=>els.map(e=>e.dataset.blockKey)")
+                    assert order==["body","component:0"],order
+                    page.get_by_role("button",name="Undo page layout").click()
                     page.get_by_role("button",name="Undo page layout").click()
                     page.get_by_role("group",name="Page layout layers").get_by_role("button",name="Move Team services into previous group",exact=True).click()
                     expect(page.get_by_label("Page group for Team services",exact=True)).to_have_value("continue")
