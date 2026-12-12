@@ -43,6 +43,39 @@ class LockfileTests(unittest.TestCase):
             s.review(t,rid,"a"*40,"commercial-reuse","license","review","test",True)
         s.review(t,rid,"a"*40,"unknown","license","review","test",False)
         self.assertEqual(s.governance.status(rid,"a"*40),"rejected")
+    def test_pinned_inventory_comparison_distinguishes_missing_evidence(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("admin","long-password-1","admin")
+        token=s.auth.login("admin","long-password-1")
+        first,second="a"*40,"b"*40
+        rid=s.register(token,"owner/repo","ui",first,"MIT")
+        s.register(token,"owner/repo","ui",second,"MIT")
+        inv=Inventory(s)
+        def reader(path):
+            if "/package-lock.json?" in path:
+                packages={"":{},"node_modules/a":{"version":"1.0.0"},"node_modules/old":{"version":"2.0.0"}} if path.endswith(first) else {"":{},"node_modules/a":{"version":"2.0.0"},"node_modules/new":{"version":"1.0.0"},"node_modules/local":{"link":True}}
+                return blob(json.dumps({"lockfileVersion":3,"packages":packages}),"package-lock.json")
+            if "/go.mod?" in path:
+                return blob("module github.com/example/project\nrequire github.com/example/lib v1.2.3\n","go.mod")
+            raise HTTPError(path,404,"missing",{},None)
+        for sha in (first,second):
+            inv.scan(token,rid,sha,reader)
+            inv.lockfile(token,rid,sha,reader)
+        inv.go_manifest(token,rid,first,reader)
+        report=inv.compare(token,rid,first,second)
+        lock,go=report["sources"]
+        self.assertEqual(lock["to_unresolved"],1)
+        self.assertEqual([(row["name"],row["change"]) for row in lock["changes"]],[("a","version-set-changed"),("new","added-to-evidence"),("old","absent-from-evidence")])
+        self.assertEqual(go["status"],"not-comparable")
+        self.assertNotIn("changes",go)
+        self.assertEqual(inv.compare(token,rid,first,first)["sources"][0]["changes"],[])
+        with self.assertRaises(ValueError):
+            inv.compare(token,rid,first,"c"*40)
+        with self.assertRaises(ValueError):
+            inv.compare(token,True,first,second)
+
     def test_unsupported_and_invalid(self):
         with self.assertRaises(ValueError):
             parse_npm('{"lockfileVersion":1}')

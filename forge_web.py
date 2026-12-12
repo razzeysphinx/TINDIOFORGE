@@ -221,6 +221,8 @@ def handler(service):
                 return inventory.go_manifest(self.token(),data["resource_id"],data["sha"])
             if path.path=="/inventory/sbom":
                 return inventory.sbom(self.token(),data["resource_id"],data["sha"])
+            if path.path=="/inventory/compare":
+                return inventory.compare(self.token(),**data)
             if path.path=="/inventory/get":
                 return inventory.get(self.token(),data["resource_id"],data["sha"])
             if path.path=="/media/upload":

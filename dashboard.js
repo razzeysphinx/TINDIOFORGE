@@ -370,6 +370,12 @@ el("new-page").addEventListener("click",()=>{pageEditIndex=-1;el("page-editor").
 el("preview-page").addEventListener("change",()=>{if(el("generator").reportValidity())renderProjectPreview().catch(err=>message(err.message));});
 
 async function inventoryAction(path,download=false){try{const form=el("inventory");if(!form.reportValidity())return;const data=Object.fromEntries(new FormData(form));data.resource_id=Number(data.resource_id);const result=await api(path,data);el("inventory-results").textContent=JSON.stringify(result,null,2);if(download){const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:"application/json"}));const a=document.createElement("a");a.href=url;a.download="forge-sbom.cdx.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}catch(err){message(err.message);}}
+bind("inventory-compare",async data=>{
+ const session=token,form=el("inventory-compare"),snapshot=JSON.stringify(data);
+ data.resource_id=Number(data.resource_id);
+ const result=await api("/inventory/compare",data);
+ if(token&&session===token&&snapshot===JSON.stringify(Object.fromEntries(new FormData(form))))el("inventory-results").textContent=JSON.stringify(result,null,2);
+});
 el("lockfile-read").addEventListener("click",()=>inventoryAction("/inventory/lockfile"));
 el("gomod-read").addEventListener("click",()=>inventoryAction("/inventory/gomod"));
 el("sbom-download").addEventListener("click",()=>inventoryAction("/inventory/sbom",true));

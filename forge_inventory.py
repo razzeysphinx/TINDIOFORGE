@@ -1,5 +1,5 @@
 """Pinned dependency declaration inventory, not a vulnerability scanner."""
-import json
+import json,re
 from urllib.error import HTTPError
 from forge_discover import fetch,require_public
 from forge_upstream import decode_file
@@ -111,6 +111,41 @@ class Inventory:
             result["go_manifest"]=manifest
             self.db.execute("UPDATE dependency_inventory SET result=?,checked_at=CURRENT_TIMESTAMP WHERE resource_id=? AND sha=?",(json.dumps(result),resource_id,sha))
         return manifest
+    def compare(self,token,resource_id,from_sha,to_sha):
+        self.service.auth.identity(token)
+        if type(resource_id) is not int or not 1<=resource_id<=2**63-1 or any(not isinstance(sha,str) or not re.fullmatch(r"[a-f0-9]{40}",sha) for sha in (from_sha,to_sha)):
+            raise ValueError("Invalid inventory comparison")
+        before=self.get(token,resource_id,from_sha)
+        after=self.get(token,resource_id,to_sha)
+        if any(item["status"]!="scanned" for item in (before,after)):
+            raise ValueError("Both pinned versions require stored dependency inventories")
+        before,after=before["result"],after["result"]
+        reports=[]
+        for key in ("lockfile","python_lockfile","cargo_lockfile","nuget_lockfile","go_manifest"):
+            left,right=before.get(key),after.get(key)
+            if left is None and right is None:
+                continue
+            if left is None or right is None:
+                reports.append({"source":key,"status":"not-comparable","from_available":left is not None,"to_available":right is not None})
+                continue
+            def package_versions(data):
+                result={}
+                for package in data["packages"]:
+                    identity=(package["ecosystem"],package["name"])
+                    result.setdefault(identity,set()).add(package["version"])
+                return result
+            old,new=package_versions(left),package_versions(right)
+            changes=[]
+            for ecosystem,name in sorted(set(old)|set(new)):
+                identity=(ecosystem,name)
+                a,b=old.get(identity,set()),new.get(identity,set())
+                if a!=b:
+                    changes.append({"ecosystem":ecosystem,"name":name,"from_versions":sorted(a),"to_versions":sorted(b),"change":"added-to-evidence" if not a else "absent-from-evidence" if not b else "version-set-changed"})
+            def gaps(data):
+                return len(data.get("unresolved",[]))+len(data.get("unresolved_edges",[]))
+            reports.append({"source":key,"status":"compared","from_sha256":left["sha256"],"to_sha256":right["sha256"],"from_unresolved":gaps(left),"to_unresolved":gaps(right),"changes":changes})
+        return {"resource_id":resource_id,"from_sha":from_sha,"to_sha":to_sha,"sources":reports,"scope":"Stored package identity evidence only. Missing evidence is not an uninstall; version sets are not upgrade direction, resolved build selection, graph diffs or security findings."}
+
     def sbom(self,token,resource_id,sha):
         inventory=self.get(token,resource_id,sha)
         if inventory["status"]!="scanned" or not any(k in inventory["result"] for k in ("lockfile","python_lockfile","cargo_lockfile","nuget_lockfile")):
