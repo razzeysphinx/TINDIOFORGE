@@ -64,3 +64,5 @@ Baseline d6bf711 all workflows green (Registry 48929325412, Docker 48929325506, 
 Session-local block style clipboard added across home/page with undo/reset and no geometry mutation. Catalog 89ade68 pending CI at commit. Latest browser regression pending.
 
 Product image carousel added as fourteenth integrated motion mode, bounded WebGL geometry and 2D fallback. No new dependencies. Catalog 89ade68 Registry/Docker passed; style clipboard fba7c39 pending CI at observation. Latest carousel CI pending.
+
+8dc049d failed Registry 48930994954 and Docker 48930994875 due to escaped Python quote in zoom control. Corrected in follow-up; verify CI. Style clipboard Chromium dashboard regression passed in 48930877595.

@@ -241,3 +241,5 @@ Interim catalog target reached in source: 100 configurable component entries and
 Block style clipboard: copy/paste/reset only validated cosmetic properties and responsive offsets across home/page drafts; no identity, content, widths, columns or group membership copied. Undo support and logout clearing. Browser regression added. Named persistent style presets remain open. CI pending.
 
 Original product-carousel-3d adds depth-tested perspective cards from 2–4 owned images, keyboard-native panel selection, previous/next, zoom and reduced-motion support. Canvas 2D selected-image fallback. Image viewer, not arbitrary 3D product-model reconstruction. Browser pixel-change and fallback checks added; CI pending.
+
+Fixed carousel zoom HTML argument quoting after 8dc049d failed Registry/Docker import tests. No behavior change. Retest pending.
