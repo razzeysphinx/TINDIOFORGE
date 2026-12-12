@@ -713,7 +713,8 @@ function applicationRatesEditable(rows){return rows.length<=20&&new Set(rows.map
 function renderApplicationRates(reset=false){
  const rows=applicationRates(),catalog=applicationCatalog(),select=el("application-rate-item"),price=el("application-rate-price"),selected=reset?"":select.value;
  const names=[...new Set([...catalog,...rows.map(r=>r.item).filter(Boolean)])];
- select.replaceChildren(new Option("Choose catalog item",""),...names.map(item=>new Option(item+(catalog.includes(item)?"":" (not in catalog)"),item)));
+ const options=[["","Choose catalog item"],...names.map(item=>[item,item+(catalog.includes(item)?"":" (not in catalog)")])];
+ if(JSON.stringify(Array.from(select.options,o=>[o.value,o.textContent]))!==JSON.stringify(options))select.replaceChildren(...options.map(([value,label])=>new Option(label,value)));
  select.value=names.includes(selected)?selected:"";
  const row=rows.find(r=>r.item===select.value);
  price.value=row?.price_minor??"";
