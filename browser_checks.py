@@ -806,6 +806,11 @@ def main():
                     capacity.fill("")
                     page.get_by_label("Variant catalog item",exact=True).select_option("Coffee")
                     page.get_by_label("Variant SKU",exact=True).fill("coffee-large")
+                    # A deferred change event from the prior capacity field must
+                    # not discard the selected item or the in-progress row.
+                    expect(page.get_by_label("Variant catalog item",exact=True)).to_have_value("Coffee")
+                    capacity.dispatch_event("change")
+                    expect(page.get_by_label("Variant SKU",exact=True)).to_have_value("coffee-large")
                     page.get_by_label("Variant label",exact=True).fill("Large")
                     page.get_by_label("Variant price (minor units)",exact=True).fill("12500")
                     page.get_by_label("Variant initial stock",exact=True).fill("10")
