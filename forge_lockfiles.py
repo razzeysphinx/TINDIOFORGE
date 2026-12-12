@@ -15,7 +15,7 @@ def unique_keys(pairs):
 
 def parse_npm(source):
     doc=json.loads(source,object_pairs_hook=unique_keys)
-    if not isinstance(doc,dict) or doc.get("lockfileVersion") not in (2,3) or not isinstance(doc.get("packages"),dict):
+    if not isinstance(doc,dict) or type(doc.get("lockfileVersion")) is not int or doc.get("lockfileVersion") not in (2,3) or not isinstance(doc.get("packages"),dict):
         raise ValueError("Only npm lockfile versions 2 and 3 supported")
     packages=doc["packages"]
     if "" in packages and not isinstance(packages[""],dict):
@@ -74,7 +74,7 @@ def parse_npm(source):
 
 def parse_pipfile(source):
     doc=json.loads(source,object_pairs_hook=unique_keys)
-    if not isinstance(doc,dict) or not isinstance(doc.get("_meta"),dict) or doc["_meta"].get("pipfile-spec")!=6:
+    if not isinstance(doc,dict) or not isinstance(doc.get("_meta"),dict) or type(doc["_meta"].get("pipfile-spec")) is not int or doc["_meta"].get("pipfile-spec")!=6:
         raise ValueError("Pipfile.lock spec 6 required")
     sources=doc["_meta"].get("sources",[])
     if not isinstance(sources,list):
@@ -94,7 +94,12 @@ def parse_pipfile(source):
         entries=doc.get(group,{})
         if not isinstance(entries,dict) or len(entries)>2000:
             raise ValueError("Invalid lockfile group")
+        canonical_names=set()
         for name,entry in entries.items():
+            canonical=re.sub(r"[-_.]+","-",name).lower()
+            if canonical in canonical_names:
+                raise ValueError("Duplicate canonical Python package name")
+            canonical_names.add(canonical)
             if not isinstance(entry,dict):
                 raise ValueError("Invalid lockfile entry")
             version=entry.get("version","")
@@ -115,7 +120,7 @@ def parse_cargo(source):
     except ImportError as exc:
         raise ValueError("Cargo.lock inventory requires Python 3.11 or newer") from exc
     doc=tomllib.loads(source)
-    if doc.get("version") not in (3,4) or not isinstance(doc.get("package"),list) or len(doc["package"])>2000:
+    if type(doc.get("version")) is not int or doc.get("version") not in (3,4) or not isinstance(doc.get("package"),list) or len(doc["package"])>2000:
         raise ValueError("Cargo.lock version 3 or 4 with at most 2000 entries required")
     rows=[]
     unresolved=[]

@@ -4,6 +4,8 @@ from forge_industries import profile
 from forge_templates import catalog
 from forge_upstream import Upstream
 from forge_compatibility import fragment_status
+from forge_starters import get as starter
+from forge_components import COMPONENTS
 
 
 COMMON={"ui","layout","accessibility","accessibility example","navigation","card","design"}
@@ -31,4 +33,6 @@ def recommend(service,token,industry):
             reason+="; active approved pin"
         choices.append(dict(id=item["id"],path=item["path"],sha=item["sha"],score=score,reason=reason,security=status["security"]["status"]))
     choices.sort(key=lambda x:(-x["score"],x["id"]))
-    return {"industry":industry,"accent":color,"sections":["catalog","information","request"],"catalog_label":label,"information_label":info,"components":choices[:5],"layout":"editorial" if profile(industry)["module"]=="inquiry" else "grid","business_module":profile(industry)["module"],"method":"Rule-based; verify visual suitability manually"}
+    recipe=starter(industry)
+    original=[dict(row,reason=COMPONENTS[row["id"]][1]) for row in recipe["suggested_components"]]
+    return {"industry":industry,"first_party_components":original,"required_business_information":recipe["required_business_information"],"starter_layout":recipe["layout"],"starter_design":recipe["design"],"accent":color,"sections":["catalog","information","request"],"catalog_label":label,"information_label":info,"components":choices[:5],"layout":"editorial" if profile(industry)["module"]=="inquiry" else "grid","business_module":profile(industry)["module"],"method":"Rule-based; verify visual suitability manually"}

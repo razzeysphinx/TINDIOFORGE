@@ -49,3 +49,18 @@ class QualityVersionsTests(unittest.TestCase):
                 parser=Inspect()
                 parser.feed(html)
                 self.assertEqual(parser.labelled_controls(),expected)
+
+    def test_static_link_names(self):
+        from forge_quality import Inspect
+        for html,expected in (
+            ('<a href="#main"><span>Skip to content</span></a>',True),
+            ('<a href="#main"> </a>',False),
+            ('<a href="#main" aria-label="Go to content"></a>',True),
+            ('<a href="#main"><img alt="Home"></a>',True),
+            ('<a href="#main" aria-labelledby="missing"></a>',False),
+            ('<span id="home">Home</span><a href="#main" aria-labelledby="home"></a>',True),
+        ):
+            with self.subTest(html=html):
+                parser=Inspect()
+                parser.feed(html)
+                self.assertEqual(parser.named_links(),expected)

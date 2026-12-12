@@ -124,3 +124,8 @@ Vue-client built and passed its interactive/native fallback browser checks at 35
 | 5309fb8 | Catalog expansion, session epoch, ZIP validation | [48921248370](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921248370) (success) | [48921248419](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921248419) (in_progress at last observation) | [48921248421](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921248421) (success) |
 
 Baseline 96d48b0 verified: Registry [48921447454](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921447454) (98 tests), Docker [48921447490](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921447490), Browser [48921447416](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921447416), Live [48921447531](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48921447531) all success. New deeper nesting and SQLite cleanup await CI.
+
+| Commit | Scope | Registry | Browser | Docker |
+|---|---|---|---|---|
+| 0bc01a0 | Eight-level nesting, customer DB connection closure | [48924134620](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924134620) success | [48924134676](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924134676) success | [48924134693](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924134693) success |
+| 047de65 | Grid resize, 48 components, 22 layouts, capability descriptions | [48924380650](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924380650) success | [48924380528](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924380528) in_progress, Chromium builder and axe steps passed | [48924380523](https://github.com/razzeysphinx/TINDIOFORGE/actions/runs/48924380523) success |

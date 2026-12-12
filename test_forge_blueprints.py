@@ -11,7 +11,11 @@ class BlueprintTests(unittest.TestCase):
         service.auth.create_account("admin","long-password-1","admin")
         token=service.auth.login("admin","long-password-1")
         for industry,label in (("restaurant","Menu"),("clinic","Services"),("retail","Products")):
-            self.assertEqual(recommend(service,token,industry)["catalog_label"],label)
+            result=recommend(service,token,industry)
+            self.assertEqual(result["catalog_label"],label)
+            self.assertEqual(len(result["first_party_components"]),3)
+            self.assertTrue(result["required_business_information"])
+            self.assertEqual(len({row["id"] for row in result["first_party_components"]}),3)
         with self.assertRaises(ValueError):
             recommend(service,token,"unknown")
         with self.assertRaises(PermissionError):

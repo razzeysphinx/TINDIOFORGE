@@ -19,6 +19,8 @@ class Inspect(HTMLParser):
         self.image_alts=[]
         self.lang=""
         self.form_actions=[]
+        self.links=[]
+        self.link=None
     def handle_starttag(self,tag,attrs):
         attrs=dict(attrs)
         self.tags.append(tag)
@@ -32,6 +34,9 @@ class Inspect(HTMLParser):
                 self.label_targets.add(attrs["for"])
         if tag in ("input","select","textarea") and not (tag=="input" and attrs.get("type","").lower()=="hidden"):
             self.controls.append((bool(self.labels or (attrs.get("aria-label") or "").strip()),attrs.get("id"),(attrs.get("aria-labelledby") or "").split()))
+        if tag=="a" and "href" in attrs:
+            self.link={"text":[],"label":attrs.get("aria-label") or "","refs":(attrs.get("aria-labelledby") or "").split()}
+            self.links.append(self.link)
         if tag=="form":
             self.form_actions.append(attrs.get("action",""))
         approved_script=tag=="script" and attrs=={"src":SCRIPT,"defer":None} and SCRIPT in self.allowed and self.script_count==0
@@ -40,7 +45,9 @@ class Inspect(HTMLParser):
         if (tag in {"script","iframe","object","embed","svg","base"} and not approved_script) or any(k.startswith("on") for k in attrs):
             self.unsafe.append(tag)
         if tag=="img":
-            self.image_alts.append(bool(attrs.get("alt","").strip()))
+            self.image_alts.append(bool((attrs.get("alt") or "").strip()))
+            if self.link is not None:
+                self.link["text"].append(attrs.get("alt") or "")
         for key in ("src","href","action","formaction"):
             if tag=="img" and key=="src" and isinstance(attrs.get(key),str) and attrs[key].startswith("data:image/png;base64,"):
                 try:
@@ -50,12 +57,20 @@ class Inspect(HTMLParser):
                     pass
             if key in attrs and (not isinstance(attrs[key],str) or (attrs[key] not in self.allowed and not attrs[key].startswith("#"))):
                 self.external.append(attrs[key])
+    def handle_data(self,data):
+        if self.link is not None:
+            self.link["text"].append(data)
+    def named_links(self):
+        ids=set(self.ids)
+        return all(link["label"].strip() or "".join(link["text"]).strip() or (link["refs"] and all(ref in ids for ref in link["refs"])) for link in self.links)
     def labelled_controls(self):
         ids=set(self.ids)
         return all(wrapped or (identity and identity in self.label_targets) or (refs and all(ref in ids for ref in refs)) for wrapped,identity,refs in self.controls)
     def handle_endtag(self,tag):
         if tag=="label":
             self.labels=max(0,self.labels-1)
+        if tag=="a":
+            self.link=None
 
 def audit_page(files,name):
     allowed=[n for n in files if n.endswith(".html")]
@@ -71,6 +86,7 @@ def audit_page(files,name):
         ("page-title","title" in parser.tags),
         ("unique-ids",len(parser.ids)==len(set(parser.ids))),
         ("form-labels",parser.labelled_controls()),
+        ("link-names",parser.named_links()),
         ("image-alternative-text",all(parser.image_alts)),
         ("local-request-action",all(action in {"/request","/cart"} for action in parser.form_actions)),
         ("no-active-elements",not parser.unsafe),

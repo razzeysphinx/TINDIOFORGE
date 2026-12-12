@@ -3,6 +3,8 @@ import re
 from forge_industries import PROFILES,profile
 from forge_blueprints import recommend
 from forge_design import DEFAULT
+from forge_components import COMPONENTS
+from forge_starters import get as starter
 
 ALIASES={
     "restaurant":("restaurant","coffee shop","cafe","café","bakery","food menu"),
@@ -79,7 +81,7 @@ def plan(service,token,text):
     if not items:
         questions.append("Enter real products or services; do not invent them.")
     requested=[{"id":key,"status":status} for key,(terms,status) in FEATURES.items() if any(has(prose,term) for term in terms)]
-    design=dict(DEFAULT)
+    design={**DEFAULT,**(starter(chosen)["design"] if chosen else {})}
     if any(has(prose,t) for t in ("premium","luxury","elegant","editorial")):
         design.update(font="editorial",density="spacious",radius="soft")
         layout="showcase"
@@ -94,8 +96,20 @@ def plan(service,token,text):
         design["motion"]="fade"
     blueprint=recommend(service,token,chosen) if chosen else None
     if blueprint:
-        blueprint["layout"]=layout or blueprint["layout"]
+        blueprint["layout"]=layout or blueprint["starter_layout"]
         features={r["id"] for r in requested}
+        feature_components={"booking":("booking-preparation","opening-hours"),"commerce":("return-policy","specification-table"),"accounts":("support-directory",),"inventory":("product-materials",),"testimonials":("testimonials",),"contact":("contact-details","accessibility-information")}
+        suggestions=blueprint["first_party_components"]
+        existing={r["id"] for r in suggestions}
+        for feature,components in feature_components.items():
+            if feature not in features or (feature in {"commerce","accounts","inventory"} and chosen!="retail"):
+                continue
+            for component in components:
+                if component not in existing and len(suggestions)<8:
+                    name,reason,_=COMPONENTS[component]
+                    suggestions.append(dict(id=component,name=name,reason=reason))
+                    existing.add(component)
+        questions.extend(blueprint["required_business_information"])
         for key in ("faq","about"):
             if key in features:
                 blueprint["sections"].append(key)

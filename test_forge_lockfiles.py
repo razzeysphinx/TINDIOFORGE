@@ -143,3 +143,15 @@ source = "git+https://example.invalid/repo"
             for parser,source in ((parse_npm,npm),(parse_cargo,cargo)):
                 with self.assertRaisesRegex(ValueError,"edge limit"):
                     parser(source)
+
+    def test_canonical_python_names_and_exact_lockfile_versions(self):
+        from forge_lockfiles import parse_pipfile,parse_cargo
+        with self.assertRaises(ValueError):
+            parse_npm('{"lockfileVersion":3.0,"packages":{}}')
+        with self.assertRaises(ValueError):
+            parse_cargo('version = 4.0\npackage = []')
+        meta={"pipfile-spec":6,"sources":[{"name":"pypi","url":"https://pypi.org/simple","verify_ssl":True}]}
+        with self.assertRaisesRegex(ValueError,"canonical"):
+            parse_pipfile(json.dumps({"_meta":meta,"default":{"My_Package":{"version":"==1.0"},"my-package":{"version":"==2.0"}}}))
+        with self.assertRaises(ValueError):
+            parse_pipfile(json.dumps({"_meta":dict(meta,**{"pipfile-spec":6.0})}))

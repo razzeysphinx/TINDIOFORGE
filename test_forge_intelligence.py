@@ -35,3 +35,23 @@ class IntelligenceTests(unittest.TestCase):
             self.assertIn(key,features)
         self.assertIn("no email verification",features["accounts"])
         self.assertIn("not a full SPA",features["framework"])
+
+    def test_industry_specific_recommendations(self):
+        r=Registry(":memory:")
+        self.addCleanup(r.close)
+        s=ForgeService(r)
+        s.auth.create_account("viewer","long-password-1")
+        t=s.auth.login("viewer","long-password-1")
+        result=plan(s,t,"industry: retail\nOnline store with customer account and inventory")
+        suggestions=result["blueprint"]["first_party_components"]
+        ids=[row["id"] for row in suggestions]
+        self.assertIn("return-policy",ids)
+        self.assertIn("support-directory",ids)
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertLessEqual(len(ids),8)
+        self.assertIn("Variant prices and stock",result["questions"])
+        clinic=plan(s,t,"industry: clinic\nClinic with appointment booking and customer account")
+        self.assertEqual(clinic["blueprint"]["layout"],"minimal")
+        self.assertIn("booking-preparation",[x["id"] for x in clinic["blueprint"]["first_party_components"]])
+        self.assertNotIn("return-policy",[x["id"] for x in clinic["blueprint"]["first_party_components"]])
+        self.assertEqual(result["fields"]["items"],[])

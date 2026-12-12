@@ -95,7 +95,7 @@ el("recommend").addEventListener("click",async()=>{
  setSections(result);
  el("generator").elements.namedItem("layout").value=result.layout;
  setFragments({fragment_ids:result.components.map(c=>c.id)});syncCanvas();
- el("blueprint-reason").textContent=result.catalog_label+" · "+result.information_label+" · "+result.components.length+" compatible approved fragments. "+result.method;
+ el("blueprint-reason").textContent=result.catalog_label+" · "+result.information_label+" · "+result.components.length+" compatible approved fragments. Suggested original blocks: "+result.first_party_components.map(c=>c.name).join(", ")+". Required information: "+result.required_business_information.join("; ")+". "+result.method;
  }catch(err){message(err.message);}
 });
 
