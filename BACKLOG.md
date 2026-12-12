@@ -277,3 +277,5 @@ Inline selected component content editor: individually labeled title/row fields,
 Selected-block alignment panel: per-viewport start/center/end/auto and explicit sibling width matching, protected request forms and group boundaries, one undo snapshot per batch. Browser tests for home batch matching and page alignment pending.
 
 Inline browser test correction reads actual textarea value as JSON (not textContent); title Enter prevented from submitting outer form and page edit identity checked on asynchronous completion. CI pending.
+
+Alignment checkbox fix: suppress both input and change bubbling to generator so live preview does not recreate the selection panel before the user applies a batch. Browser rerun pending.

@@ -100,3 +100,5 @@ Daily schedule increment added after browser correction 43f1001. Accepted/fulfil
 95990c2 fully green across Registry/Docker/Browser. Inline content dff12a7 CI pending. Added explicit sibling batch alignment/width matching at current breakpoint, no cross-group changes; CI pending.
 
 dff12a7 Registry/Docker passed; browser 48937265314 reached successful inline content application but failed on textarea textContent assertion. Follow-up checks serialized row value directly; alignment CI pending.
+
+9996f51 Registry/Docker passed; browser 48937353098 failed checking sibling selection because generator input rerendered panel. Stop both input/change events in selection controls; latest CI pending.

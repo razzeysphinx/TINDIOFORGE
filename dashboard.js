@@ -415,7 +415,7 @@ function renderAlignment(scope,key){
  const checks=[];
  for(const id of siblings.filter(k=>k!==key)){
   const label=document.createElement("label"),check=document.createElement("input");check.type="checkbox";check.setAttribute("aria-label",scope+" include "+labels.get(id));
-  check.addEventListener("change",e=>e.stopPropagation());label.append(check,document.createTextNode(" Also align "+labels.get(id)));panel.append(label);checks.push({id,check});
+  for(const event of ["input","change"])check.addEventListener(event,e=>e.stopPropagation());label.append(check,document.createTextNode(" Also align "+labels.get(id)));panel.append(label);checks.push({id,check});
  }
  const names={3:"quarter",4:"third",6:"half",12:"full"};
  for(const [action,label] of [["start","Align to grid start"],["center","Center on grid"],["end","Align to grid end"],["auto","Reset column placement"],["match","Match selected width"]]){

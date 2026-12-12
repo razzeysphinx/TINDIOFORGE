@@ -163,3 +163,5 @@ d6bf711 Registry 48929325412 (118 tests), Docker 48929325506, Browser 4892932553
 5709846 all three workflows passed, including all three interactive booking adapter browser scenarios. 87ab582 all three workflows passed, including actual GLB WebGL and forced Canvas fallback. 06982e1 Registry 48936699580 (127 tests), Docker 48936699707 passed; Browser 48936699658 failed at dashboard rights message assertion (correct 400 generic response). Corrective commit pending CI.
 
 95990c2 fully green Registry 48936896807, Docker 48936896806, Browser 48936896824. dff12a7 Registry 48937265227 and Docker 48937265197 passed, Browser 48937265314 failed on textarea assertion after successful content apply. 9996f51 Registry 48937352953 passed; remaining CI pending at observation. Corrective commit pending CI.
+
+9996f51 Registry 48937352953 and Docker 48937352960 passed; Browser 48937353098 failed checking sibling checkbox after center/undo succeeded. Corrective event propagation fix pending CI.
