@@ -72,3 +72,25 @@ class CommerceTests(unittest.TestCase):
             for args in (("unknown",50,0),("all",101,0),("all",True,0),("all",50,-1)):
                 with self.assertRaises(ValueError):
                     order_page(db,config,*args)
+
+    def test_contact_pages_preserve_order_counts_and_notes(self):
+        from forge_commerce import contact_page,update_contact
+        config={"currency":"PHP","variants":[{"sku":"a","item":"Item","label":"A","price_minor":100,"stock":5}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            db=Path(tmp)/"orders.db"
+            for i in range(55):
+                submit(db,config,{"name":"Buyer "+str(i),"email":"buyer"+str(i)+"@example.invalid","qty-a":"1"})
+            submit(db,config,{"name":"Buyer 0","email":"buyer0@example.invalid","qty-a":"1"})
+            first=contact_page(db,config)
+            self.assertEqual(first["total"],55)
+            self.assertEqual(len(first["rows"]),50)
+            self.assertEqual(first["rows"][0]["requests"],2)
+            tail=contact_page(db,config,50,50)
+            self.assertEqual(len(tail["rows"]),5)
+            last=tail["rows"][-1]
+            update_contact(db,config,last["id"],0,"follow-up","Check pickup")
+            self.assertEqual(contact_page(db,config,50,50)["rows"][-1]["note"],"Check pickup")
+            self.assertEqual(contact_page(db,config,50,100)["rows"],[])
+            for args in ((101,0),(True,0),(50,-1)):
+                with self.assertRaises(ValueError):
+                    contact_page(db,config,*args)

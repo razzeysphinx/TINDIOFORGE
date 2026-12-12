@@ -38,6 +38,7 @@ def schema(conn,config):
     conn.execute("CREATE TABLE IF NOT EXISTS cart_customer(id INTEGER PRIMARY KEY,email TEXT NOT NULL UNIQUE,name TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_order(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL REFERENCES cart_customer(id),name TEXT NOT NULL,email TEXT NOT NULL,currency TEXT NOT NULL,lines TEXT NOT NULL,total_minor INTEGER NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE INDEX IF NOT EXISTS cart_order_status_id ON cart_order(status,id DESC)")
+    conn.execute("CREATE INDEX IF NOT EXISTS cart_order_customer_id ON cart_order(customer_id)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_event(id INTEGER PRIMARY KEY,order_id INTEGER NOT NULL,previous TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_profile(customer_id INTEGER PRIMARY KEY REFERENCES cart_customer(id),label TEXT NOT NULL DEFAULT 'new',note TEXT NOT NULL DEFAULT '',revision INTEGER NOT NULL DEFAULT 1)")
     conn.execute("CREATE TABLE IF NOT EXISTS cart_contact_event(id INTEGER PRIMARY KEY,customer_id INTEGER NOT NULL,previous TEXT NOT NULL,current TEXT NOT NULL,created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
@@ -102,6 +103,23 @@ def customers(db,config):
         conn.execute("BEGIN IMMEDIATE")
         schema(conn,config)
         return [dict(id=i,email=e,name=n,requests=count,label=label,note=note,revision=revision) for i,e,n,count,label,note,revision in conn.execute("SELECT c.id,c.email,c.name,count(o.id),COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0) FROM cart_customer c LEFT JOIN cart_order o ON o.customer_id=c.id LEFT JOIN cart_contact_profile p ON p.customer_id=c.id GROUP BY c.id ORDER BY c.id")]
+def contact_page(db,config,limit=50,offset=0):
+    """Bounded contacts with per-contact counts, without reading every order."""
+    if type(limit) is not int or not 1<=limit<=100 or type(offset) is not int or not 0<=offset<=5000000:
+        raise ValueError("Invalid contact page")
+    with closing(sqlite3.connect(db)) as conn, conn:
+        conn.execute("BEGIN IMMEDIATE")
+        schema(conn,config)
+        total=conn.execute("SELECT count(*) FROM cart_customer").fetchone()[0]
+        rows=[dict(id=i,email=e,name=n,requests=count,label=label,note=note,revision=revision) for i,e,n,count,label,note,revision in conn.execute("""
+          SELECT c.id,c.email,c.name,
+                 (SELECT count(*) FROM cart_order o WHERE o.customer_id=c.id),
+                 COALESCE(p.label,'new'),COALESCE(p.note,''),COALESCE(p.revision,0)
+          FROM (SELECT id,email,name FROM cart_customer ORDER BY id LIMIT ? OFFSET ?) c
+          LEFT JOIN cart_contact_profile p ON p.customer_id=c.id ORDER BY c.id
+        """,(limit,offset))]
+        return {"rows":rows,"total":total}
+
 def update_contact(db,config,customer_id,revision,label,note):
     if type(customer_id) is not int or type(revision) is not int or label not in CONTACT_LABELS or not isinstance(note,str) or len(note)>1000:
         raise ValueError("Invalid contact update")

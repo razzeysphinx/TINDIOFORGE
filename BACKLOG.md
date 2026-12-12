@@ -203,3 +203,5 @@ Builder layer panels now decode existing layout plans into a temporary hierarchy
 Operator legacy request inbox now uses bounded SQL pages and consistent status counts; migration creates status/id index. Standalone request functions explicitly close database connections, and schema migration and mutation share a serialized transaction. Original CLI full list preserved. Added 55-request and old-schema regression. Contact directory still unbounded; CI pending.
 
 Layer hierarchy controls now support indent into a preceding group and outdent to the parent level, with empty group removal, eight-level maximum, full-width request guard and undo. Browser regressions exercise round-trip reparenting in home and page editors. CI pending.
+
+Customer contact directory now pages independently in SQL, preserving order status/page navigation, per-contact counts and existing optimistic notes. Customer/order index added; legacy full-list API unchanged. Added 55-contact regression. CI pending. No production-scale guarantee.
