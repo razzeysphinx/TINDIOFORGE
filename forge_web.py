@@ -31,7 +31,7 @@ from forge_scheduler import Scheduler
 from forge_industries import profiles
 from forge_templates import catalog as templates
 from forge_motion import catalog as motion_catalog,preview as motion_preview
-from forge_components import catalog as component_catalog,preview as component_preview,ComponentPresets,SectionPresets
+from forge_components import catalog as component_catalog,preview as component_preview,section_preview,ComponentPresets,SectionPresets
 from forge_seed import seed
 from forge_starters import catalog as starter_catalog
 from forge_audit_catalog import catalog as audit_catalog,register as register_audited
@@ -220,6 +220,9 @@ def handler(service):
                 return block_styles.save(self.token(),**data)
             if path.path=="/styles/presets/remove":
                 return block_styles.remove(self.token(),**data)
+            if path.path=="/sections/preview":
+                service.auth.identity(self.token())
+                return section_preview(data)
             if path.path=="/sections/presets/save":
                 return section_presets.save(self.token(),**data)
             if path.path=="/sections/presets/remove":

@@ -1220,8 +1220,23 @@ function refreshSectionSelection(reset=false){
 el("section-preset-source").addEventListener("change",()=>refreshSectionSelection(true));
 el("section-preset-subset").addEventListener("change",()=>refreshSectionSelection(true));
 function chosenSection(){return reusableSections.find(row=>String(row.id)===el("section-presets").value);}
-function sectionControls(){const row=chosenSection();for(const id of ["section-preset-update","section-preset-home","section-preset-page"])el(id).disabled=!row;el("section-preset-remove").disabled=!row||!el("section-preset-confirm").checked;}
-async function loadSectionPresets(selected=null){const session=token,rows=await api("/sections/presets");if(!token||session!==token)return;reusableSections=rows;el("section-presets").replaceChildren(new Option("Choose saved section",""),...rows.map(row=>new Option(row.name,String(row.id))));if(selected!==null)el("section-presets").value=String(selected);el("section-preset-confirm").checked=false;sectionControls();}
+let sectionPreviewEpoch=0;
+function clearSectionPreview(){sectionPreviewEpoch++;const frame=el("section-preview-frame");frame.hidden=true;frame.removeAttribute("srcdoc");el("section-preview-status").textContent="";}
+function sectionControls(){const row=chosenSection();for(const id of ["section-preset-update","section-preset-home","section-preset-page","section-preset-preview"])el(id).disabled=!row;el("section-preset-remove").disabled=!row||!el("section-preset-confirm").checked;}
+el("section-preview-width").addEventListener("change",()=>{const width=el("section-preview-width").value;el("section-preview-frame").style.width=width==="full"?"100%":width+"px";});
+el("section-preset-preview").addEventListener("click",async()=>{
+ const row=chosenSection(),session=token;if(!row||!session)return;
+ clearSectionPreview();const epoch=sectionPreviewEpoch,button=el("section-preset-preview");button.disabled=true;
+ el("section-preview-status").textContent="Rendering saved snapshot…";
+ try{
+  const result=await api("/sections/preview",structuredClone(row.section));
+  if(token!==session||sectionPreviewEpoch!==epoch||chosenSection()!==row)return;
+  const frame=el("section-preview-frame");frame.srcdoc=result.html;frame.hidden=false;
+  el("section-preview-status").textContent="Saved section preview ready; project unchanged.";
+ }catch(err){if(token===session&&sectionPreviewEpoch===epoch)el("section-preview-status").textContent=err.message;}
+ finally{if(token===session&&sectionPreviewEpoch===epoch)sectionControls();}
+});
+async function loadSectionPresets(selected=null){const session=token,rows=await api("/sections/presets");if(!token||session!==token)return;clearSectionPreview();reusableSections=rows;el("section-presets").replaceChildren(new Option("Choose saved section",""),...rows.map(row=>new Option(row.name,String(row.id))));if(selected!==null)el("section-presets").value=String(selected);el("section-preset-confirm").checked=false;sectionControls();}
 function captureSection(page){
     const source=page?pageVisualBlocks:projectComponents,subset=el("section-preset-subset").checked;
     refreshSectionSelection();
@@ -1257,14 +1272,14 @@ function insertSection(page){
     message("Section copied; existing components preserved");
 }
 async function saveSection(update){const row=chosenSection(),session=token;try{if(update&&!row)return;const data={name:el("section-preset-name").value,section:captureSection(el("section-preset-source").value==="page")};if(update){data.preset_id=row.id;data.revision=row.revision;}const result=await api("/sections/presets/save",data);if(!token||session!==token)return;await loadSectionPresets(result.id);message("Section preset saved");}catch(err){if(session===token)message(err.message);}}
-el("section-presets").addEventListener("change",()=>{el("section-preset-name").value=chosenSection()?.name||"";el("section-preset-confirm").checked=false;sectionControls();});
+el("section-presets").addEventListener("change",()=>{clearSectionPreview();el("section-preset-name").value=chosenSection()?.name||"";el("section-preset-confirm").checked=false;sectionControls();});
 el("section-preset-confirm").addEventListener("change",sectionControls);
 el("section-preset-save").addEventListener("click",()=>saveSection(false));
 el("section-preset-update").addEventListener("click",()=>saveSection(true));
 el("section-preset-home").addEventListener("click",()=>{try{insertSection(false);}catch(err){message(err.message);}});
 el("section-preset-page").addEventListener("click",()=>{try{insertSection(true);}catch(err){message(err.message);}});
 el("section-preset-remove").addEventListener("click",async()=>{const row=chosenSection(),session=token;if(!row||!el("section-preset-confirm").checked)return;try{await api("/sections/presets/remove",{preset_id:row.id,revision:row.revision});if(!token||session!==token)return;await loadSectionPresets();el("section-preset-name").value="";message("Section preset removed; copies preserved");}catch(err){if(session===token)message(err.message);}});
-el("logout").addEventListener("click",()=>{reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
+el("logout").addEventListener("click",()=>{clearSectionPreview();el("section-preview-width").value="full";el("section-preview-frame").style.width="100%";reusableSections=[];el("section-presets").replaceChildren(new Option("Choose saved section",""));el("section-preset-name").value="";el("section-preset-confirm").checked=false;el("section-preset-subset").checked=false;refreshSectionSelection(true);sectionControls();});
 
 
 function selectedStylePreset(){return stylePresets.find(row=>String(row.id)===el("style-presets").value);}

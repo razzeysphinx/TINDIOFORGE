@@ -273,6 +273,14 @@ def normalize_section(section):
     _,_,validated=arrange({"component:"+str(i):"" for i in range(len(blocks))},plan)
     return {"blocks":blocks,"canvas":validated}
 
+def section_preview(section):
+    """Render a validated snapshot without storing it or changing any project."""
+    from forge_canvas import arrange
+    config=normalize_section(section)
+    body,canvas_css,_=arrange({"component:"+str(i):render(block) for i,block in enumerate(config["blocks"])},config["canvas"])
+    return {"html":'''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><title>Reusable section preview</title><style>body{font:16px system-ui;padding:1rem;color:#17212b}'''+CSS+canvas_css+'</style><main class="forge-canvas">'+body+'</main></html>',"config":config}
+
+
 class SectionPresets:
     """Private, revisioned multi-block snapshots with copied responsive layouts."""
     def __init__(self,service):

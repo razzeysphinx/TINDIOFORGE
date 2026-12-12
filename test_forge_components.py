@@ -111,6 +111,22 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(presets.list(a),[])
         self.assertEqual(projects.list(a)[0]["brief"],brief)
 
+    def test_section_preview_uses_validated_layout_and_escaped_content(self):
+        from forge_components import section_preview
+        block=dict(component="feature-grid",title="<script>unsafe</script>",rows=[dict(label="Actual",value="Real details")])
+        snapshot=dict(blocks=[block,dict(block,title="Second")],canvas=[dict(key="component:1",span="half",group="start"),dict(key="component:0",span="half",group="continue",mobile="half")])
+        result=section_preview(snapshot)
+        self.assertEqual(result["config"],snapshot)
+        html=result["html"]
+        self.assertIn('main class="forge-canvas"',html)
+        self.assertIn("forge-mobile-half",html)
+        self.assertIn("forge-canvas-group",html)
+        self.assertIn("&lt;script&gt;unsafe&lt;/script&gt;",html)
+        self.assertNotIn("<script>",html)
+        self.assertLess(html.index('data-forge-block="component:1"'),html.index('data-forge-block="component:0"'))
+        with self.assertRaises(ValueError):
+            section_preview(dict(snapshot,canvas=[dict(key="component:0",span="full"),dict(key="component:0",span="full")]))
+
     def test_additional_semantic_renderers(self):
         for component,marker in (("glossary-cards",'<dl class="forge-definition-cards">'),("release-history",'<ol class="forge-timeline">'),("decision-guide",'<dl class="forge-split-list">')):
             block=dict(component=component,title="Reference",rows=[dict(label="<script>",value="Actual detail")])
