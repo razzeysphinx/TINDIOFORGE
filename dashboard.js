@@ -343,8 +343,54 @@ function blockStyleActions(parent,b,name,snapshot,refresh){
 }
 el("block-style-clear").addEventListener("click",()=>{blockStyleClipboard=null;updateStyleClipboard();});
 el("logout").addEventListener("click",()=>{blockStyleClipboard=null;updateStyleClipboard();});
-// Read-only effective property inspector; edits use the existing validated controls.
+// Effective property inspector and bounded direct content editor.
 const inspectorSelection={home:null,page:null};
+const inlineDrafts={home:null,page:null};
+function inlineComponent(scope,key){
+ if(!key?.startsWith("component:"))return null;
+ const index=Number(key.slice(10)),blocks=scope==="page"?pageVisualBlocks:projectComponents;
+ return blocks[index]?{index,blocks,block:blocks[index]}:null;
+}
+function renderInlineContent(scope,key){
+ const panel=el(scope+"-inline-content"),target=inlineComponent(scope,key);
+ if(!target){inlineDrafts[scope]=null;panel.hidden=true;panel.replaceChildren();return;}
+ panel.hidden=false;
+ const old=inlineDrafts[scope];
+ if(old&&old.block===target.block&&old.blocks===target.blocks&&old.key===key)return;
+ const draft={...target,key,session:token};
+ inlineDrafts[scope]=draft;panel.replaceChildren();
+ const title=document.createElement("h4");title.textContent="Edit selected content";panel.append(title);
+ const note=document.createElement("p");note.textContent=scope==="page"?"Apply changes here, then save the page to the project draft.":"Apply changes to the project draft; save the project separately.";panel.append(note);
+ function field(label,value,max,multiline=false){
+  const wrap=document.createElement("label"),input=document.createElement(multiline?"textarea":"input");
+  wrap.textContent=label+" ";input.value=value;input.maxLength=max;input.setAttribute("aria-label",scope+" inline "+label);if(multiline)input.rows=2;
+  // Avoid causing the parent generator's live preview to run before Apply.
+  for(const event of ["input","change"])input.addEventListener(event,e=>e.stopPropagation());
+  wrap.append(input);panel.append(wrap);return input;
+ }
+ const heading=field("component title",target.block.title,120);
+ const rows=target.block.rows.map((r,i)=>({label:field("row "+(i+1)+" label",r.label,160),value:field("row "+(i+1)+" value",r.value,500,true)}));
+ const actions=document.createElement("div"),save=document.createElement("button"),discard=document.createElement("button");
+ save.type=discard.type="button";save.textContent="Apply inline content";discard.textContent="Discard inline changes";
+ actions.append(save,discard);panel.append(actions);
+ discard.addEventListener("click",()=>{inlineDrafts[scope]=null;renderInlineContent(scope,key);});
+ save.addEventListener("click",async()=>{
+  if(save.disabled)return;save.disabled=true;discard.disabled=true;
+  try{
+   const config={component:draft.block.component,title:heading.value,rows:rows.map(r=>({label:r.label.value,value:r.value.value}))};
+   if(!config.title.trim()||config.rows.some(r=>!r.label.trim()||!r.value.trim()))throw Error("Enter a title and all row labels and values");
+   const result=await api("/components/preview",config);
+   const current=inlineComponent(scope,key);
+   if(!token||token!==draft.session||inlineDrafts[scope]!==draft||inspectorSelection[scope]!==key||current?.block!==draft.block||current.blocks!==draft.blocks)return;
+   current.blocks[current.index]=result.config;
+   inlineDrafts[scope]=null;
+   if(scope==="page"){clearPageComponent();refreshPageVisual();}
+   else{componentEditIndex=-1;renderProjectComponents();queuePreview();}
+   message("Inline content applied to draft");
+  }catch(err){if(inlineDrafts[scope]===draft&&token===draft.session)message(err.message);}
+  finally{save.disabled=false;discard.disabled=false;}
+ });
+}
 function inspectBlock(scope,key){
  inspectorSelection[scope]=key;renderBlockInspector(scope);
 }
@@ -355,7 +401,7 @@ function renderBlockInspector(scope){
  panel.hidden=!enabled;summary.replaceChildren();edit.disabled=true;
  const board=el(page?"page-layout-board":"canvas-board");
  for(const card of board.querySelectorAll(".canvas-map-card"))card.classList.toggle("inspected-block",!!b&&card.dataset.blockKey===key);
- if(!b){inspectorSelection[scope]=null;summary.textContent="Select a block on the layout map or in the layers panel.";return;}
+ if(!b){inspectorSelection[scope]=null;summary.textContent="Select a block on the layout map or in the layers panel.";renderInlineContent(scope,null);return;}
  const viewport=el(page?"page-layout-viewport":"canvas-breakpoint").value,column=viewport==="mobile"?"mobile_column":viewport==="tablet"?"tablet_column":"column",p=viewport==="desktop"?"":viewport+"_";
  const pad=p&&b[p+"padding"]&&b[p+"padding"]!=="auto"?b[p+"padding"]:b.padding||"none";
  const height=p&&b[p+"height"]&&b[p+"height"]!=="inherit"?b[p+"height"]:b.min_height||"auto";
@@ -366,7 +412,7 @@ function renderBlockInspector(scope){
  const rows=[["Block type",meta?meta.name:key.split(":")[0]],["Viewport",viewport],["Grid width",layoutWidth(b,column)+" of 12 columns"],["Column start",b[column]||"auto"],["Group depth",String(depth)],["Padding",pad],["Minimum height",height],["Surface",b.surface||"plain"],["Text alignment",b.align||"start"],["Leading space",b[p+"offset"]||"none"]];
  if(component)rows.push(["Content rows",String(component.rows.length)],["Rendering pattern",meta?.pattern||component.component]);
  const dl=document.createElement("dl");dl.className="forge-inspector-values";
- for(const [label,value] of rows){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}summary.append(dl);edit.disabled=!component;
+ for(const [label,value] of rows){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);}summary.append(dl);edit.disabled=!component;renderInlineContent(scope,component?key:null);
 }
 function componentCatalogRow(id){return libraryRows.component.find(row=>row.id===id);}
 for(const scope of ["home","page"]){
@@ -377,7 +423,7 @@ for(const scope of ["home","page"]){
   if(page){el("page-component-title").focus();el("page-component-title").scrollIntoView({block:"center"});}
  });
 }
-el("logout").addEventListener("click",()=>{inspectorSelection.home=null;inspectorSelection.page=null;});
+el("logout").addEventListener("click",()=>{inspectorSelection.home=null;inspectorSelection.page=null;for(const scope of ["home","page"])renderInlineContent(scope,null);});
 function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
     const tree=layoutTree(plan),dragScope={};
     const oldFocus=container.contains(document.activeElement)?document.activeElement.dataset.layerAction:null;

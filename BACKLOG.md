@@ -271,3 +271,5 @@ Restricted glTF 2.0/GLB import: single identity scene/node, indexed POSITION-onl
 Model appearance controls: four fixed diffuse colors, three view-space light directions and 20–80% ambient intensity; WebGL shader and Canvas fallback use same lighting formula. Author defaults saved, legacy model configs unchanged. No imported material/shader execution or PBR. Dashboard local GLB selection/rights/appearance and browser pixel-change regressions added. CI pending.
 
 Model dashboard prevalidation: clear previous source and rights on new file attempts, give explicit missing rights/description error locally; server continues generic 400 and independently rejects unauthorized/undescribed models. Browser regression rerun pending.
+
+Inline selected component content editor: individually labeled title/row fields, server normalization, explicit apply/discard, no delimiter parsing and stale session/object guards. Home and secondary-page drafts; layout unchanged. Existing sandbox retained; no unrestricted in-frame DOM editing. Browser regression pending.
