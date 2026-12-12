@@ -12,8 +12,10 @@ class Inspect(HTMLParser):
         self.script_count=0
         self.ids=[]
         self.controls=[]
-        self.labels=0
+        self.labels=[]
         self.label_targets=set()
+        self.labelable_ids=set()
+        self.unsafe_form_attributes=[]
         self.unsafe=[]
         self.external=[]
         self.image_alts=[]
@@ -32,11 +34,16 @@ class Inspect(HTMLParser):
         if "id" in attrs:
             self.ids.append(attrs["id"])
         if tag=="label":
-            self.labels+=1
-            if attrs.get("for"):
-                self.label_targets.add(attrs["for"])
-        if tag in ("input","select","textarea") and not (tag=="input" and attrs.get("type","").lower()=="hidden"):
-            self.controls.append((bool(self.labels or (attrs.get("aria-label") or "").strip()),attrs.get("id"),(attrs.get("aria-labelledby") or "").split()))
+            self.labels.append(attrs.get("for") if "for" in attrs else None)
+            if "for" in attrs:
+                self.label_targets.add(attrs.get("for") or "")
+        input_type=(attrs.get("type") or "text").lower()
+        if tag in ("input","select","textarea","button","meter","output","progress") and not (tag=="input" and input_type=="hidden"):
+            if attrs.get("id"):
+                self.labelable_ids.add(attrs["id"])
+        if tag in ("input","select","textarea") and not (tag=="input" and input_type in {"hidden","submit","reset"}):
+            implicit=any(target is None for target in self.labels)
+            self.controls.append((bool(implicit or (attrs.get("aria-label") or "").strip() or (tag=="input" and input_type=="image" and (attrs.get("alt") or "").strip())),attrs.get("id"),(attrs.get("aria-labelledby") or "").split()))
         if tag=="a" and "href" in attrs:
             href=attrs.get("href")
             if isinstance(href,str) and href.startswith("#") and len(href)>1:
@@ -46,6 +53,8 @@ class Inspect(HTMLParser):
         if tag=="form":
             self.form_actions.append(attrs.get("action",""))
             self.form_methods.append((attrs.get("method") or "").lower())
+            if ("target" in attrs and attrs.get("target")!="_self") or ("enctype" in attrs and attrs.get("enctype")!="application/x-www-form-urlencoded") or "novalidate" in attrs:
+                self.unsafe_form_attributes.append(tag)
         if any(key in attrs for key in ("formaction","formmethod","formenctype","formtarget","formnovalidate")):
             self.form_overrides.append(tag)
         approved_script=tag=="script" and attrs=={"src":SCRIPT,"defer":None} and SCRIPT in self.allowed and self.script_count==0
@@ -76,8 +85,8 @@ class Inspect(HTMLParser):
         ids=set(self.ids)
         return all(wrapped or (identity and identity in self.label_targets) or (refs and all(ref in ids for ref in refs)) for wrapped,identity,refs in self.controls)
     def handle_endtag(self,tag):
-        if tag=="label":
-            self.labels=max(0,self.labels-1)
+        if tag=="label" and self.labels:
+            self.labels.pop()
         if tag=="a":
             self.link=None
 
@@ -95,6 +104,8 @@ def audit_page(files,name):
         ("page-title","title" in parser.tags),
         ("unique-ids",len(parser.ids)==len(set(parser.ids))),
         ("form-labels",parser.labelled_controls()),
+        ("explicit-label-targets",parser.label_targets<=parser.labelable_ids),
+        ("native-request-form-attributes",not parser.unsafe_form_attributes),
         ("link-names",parser.named_links()),
         ("image-alternative-text",all(parser.image_alts)),
         ("local-request-action",all(action in {"/request","/cart","/estimate"} for action in parser.form_actions)),

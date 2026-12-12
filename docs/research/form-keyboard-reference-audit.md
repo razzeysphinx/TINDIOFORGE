@@ -1,0 +1,11 @@
+# Form and keyboard research — pinned MDN learning-area
+
+Commit `21973263ba859ff3477919087b488157f9d618a6`, root license blob `670154e3538863b2d9891fd5483160fbdfc89164` (prior CC0 review, third-party rights not implied). Five complete files inspected as text only. All are reference-only; no code or assets imported.
+
+- `html/forms/your-first-HTML-form/first-form.html` (blob `680ca2aaf9119c0bfced372b22ee1f08606157b8`): Complete file inspected: explicit labels, text/email inputs, textarea and native submit button. Example local handler is not implemented, no server validation or security contract, no viewport metadata. Use native form structure only; no automatic import.
+- `html/forms/sending-form-data/get-method.html` (blob `265954178f3cc871e14e5d0619fdc45eddac56fc`): Complete file inspected: GET action uses external plain HTTP example destination, so submitted values enter the URL. Second label points to missing input ID. Fixed-width layout. Negative reference for private business requests; do not submit or import.
+- `html/forms/sending-form-data/post-method.html` (blob `7bee3414281c54c9d617705b36edb54dd377cbeb`): Complete file inspected: POST alone does not secure data; external plain HTTP example action, missing second input ID and fixed-width layout. No actual backend verification. Negative reference; do not submit or import.
+- `accessibility/css/form-validation.html` (blob `52d0479b89f11d697a2d8f32fbcb2c074fdf7c02`): Complete HTML inspected: explicit labels and alert container with list; fixed-width absolute-positioned error panel, script dependency validation.js not reviewed here, form lacks explicit action and method. Reference feedback structure only; no script execution or import.
+- `accessibility/css/mouse-and-keyboard-events.html` (blob `6d634c22da0eb3ad352e66f762764e2f756a14f5`): Complete HTML and inline JavaScript inspected: hover and focus share image-zoom behavior and mouseout/blur remove it. Uses fixed positioning, DOM insertion and local image whose rights are not verified. Independently implement keyboard parity; do not execute or redistribute sample code or assets.
+
+Independently implemented static explicit-label-target and native request-form checks in Forge. No claim of complete source, browser or WCAG audit.
