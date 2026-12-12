@@ -1,6 +1,7 @@
 """Configurable first-party UI components; text-only data, never arbitrary HTML."""
 from html import escape
 import json
+MAX_COMPONENTS=12
 COMPONENTS={
  "feature-grid":("Feature grid","Describe genuine products, benefits or service features","ul"),
  "process-steps":("Process steps","Explain the real customer journey in order","ol"),
@@ -209,8 +210,8 @@ CSS+=".forge-editorial-dossier{display:grid;grid-template-columns:repeat(2,minma
 def assemble(blocks=None):
     if blocks is None:
         blocks=[]
-    if not isinstance(blocks,list) or len(blocks)>5:
-        raise ValueError("Maximum five reusable components")
+    if not isinstance(blocks,list) or len(blocks)>MAX_COMPONENTS:
+        raise ValueError("Maximum twelve reusable components")
     validated=[normalize(b) for b in blocks]
     return "".join(render(b) for b in validated),CSS if validated else "",validated
 
@@ -265,8 +266,8 @@ def normalize_section(section):
     if not isinstance(section,dict) or set(section)!={"blocks","canvas"}:
         raise ValueError("Invalid section snapshot")
     _,_,blocks=assemble(section["blocks"])
-    if not 2<=len(blocks)<=5:
-        raise ValueError("Sections require two to five components")
+    if not 2<=len(blocks)<=MAX_COMPONENTS:
+        raise ValueError("Sections require two to twelve components")
     plan=section["canvas"]
     if not isinstance(plan,list):
         raise ValueError("Section layout required")

@@ -173,7 +173,7 @@ el("component-add").addEventListener("click",async()=>{
  const button=el("component-add");if(button.disabled)return;button.disabled=true;
  const session=token,blocks=projectComponents,index=componentEditIndex,original=blocks[index],count=blocks.length,config=componentBrief();
  try{
-  if(index<0&&count>=5)throw Error("Maximum five components");
+  if(index<0&&count>=maxAuthoredComponents)throw Error("Maximum twelve components");
   const result=await api("/components/preview",config);
   if(!token||session!==token||blocks!==projectComponents||index!==componentEditIndex||blocks.length!==count||blocks[index]!==original||JSON.stringify(componentBrief())!==JSON.stringify(config))return;
   rememberCanvas();if(index>=0)blocks[index]=result.config;else blocks.push(result.config);
@@ -186,15 +186,16 @@ function componentClipboardControls(){
  for(const scope of ["home","page"]){
   const size=(scope==="home"?projectComponents:pageVisualBlocks).length;
   el(scope+"-component-clipboard-status").textContent=componentClipboard?"Copied component: "+componentClipboard.title:"No component copied.";
-  el(scope+"-component-paste").disabled=!componentClipboard||size>=5;
+  el(scope+"-component-paste").disabled=!componentClipboard||size>=maxAuthoredComponents;
   el(scope+"-component-clipboard-clear").disabled=!componentClipboard;
-  el("component-preset-insert-"+scope).disabled=!el("component-presets").value||size>=5;
+  el("component-preset-insert-"+scope).disabled=!el("component-presets").value||size>=maxAuthoredComponents;
  }
  refreshSectionSelection();
 }
+const maxAuthoredComponents=12;
 function appendComponentCopy(scope,source,sourceIndex=null){
  const page=scope==="page",blocks=page?pageVisualBlocks:projectComponents,plan=page?pageVisualLayout:canvasState;
- if(!source||blocks.length>=5){message("Maximum five components");return;}
+ if(!source||blocks.length>=maxAuthoredComponents){message("Maximum twelve components");return;}
  const copy=structuredClone(source),key="component:"+blocks.length;
  // Duplicate into the original sibling list; paste without geometry at the root.
  const tree=layoutTree(plan);
@@ -212,7 +213,7 @@ function appendComponentCopy(scope,source,sourceIndex=null){
 function componentCopyButtons(scope,block,index,count,li){
  for(const [action,label] of [["copy","Copy"],["duplicate","Duplicate"]]){
   const button=document.createElement("button");button.type="button";button.textContent=label;button.setAttribute("aria-label",label+" "+(scope==="page"?"page ":"")+"component "+(index+1));
-  button.disabled=action==="duplicate"&&count>=5;
+  button.disabled=action==="duplicate"&&count>=maxAuthoredComponents;
   button.addEventListener("click",()=>{
    if(action==="copy"){componentClipboard=structuredClone(block);componentClipboardControls();message("Component copied");}
    else appendComponentCopy(scope,block,index);
@@ -822,9 +823,9 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
                 if(keys.every(k=>k.startsWith("component:")&&blocks[Number(k.slice(10))])){
                     const duplicate=document.createElement("button");duplicate.type="button";duplicate.textContent="Duplicate group";
                     duplicate.setAttribute("aria-label","Duplicate "+name);duplicate.dataset.layerAction=id+":duplicate";
-                    duplicate.disabled=blocks.length+keys.length>5;
+                    duplicate.disabled=blocks.length+keys.length>maxAuthoredComponents;
                     duplicate.addEventListener("click",()=>{
-                        if(!duplicate.isConnected||blocks!==(page?pageVisualBlocks:projectComponents)||blocks.length+keys.length>5)return;
+                        if(!duplicate.isConnected||blocks!==(page?pageVisualBlocks:projectComponents)||blocks.length+keys.length>maxAuthoredComponents)return;
                         const copies=keys.map(k=>structuredClone(blocks[Number(k.slice(10))]));
                         const remap=new Map(keys.map((k,index)=>[k,"component:"+(blocks.length+index)]));
                         function clone(n){return n.children?{width:n.width,children:n.children.map(clone)}:{block:{...n.block,key:remap.get(n.block.key)}};}
@@ -1220,7 +1221,7 @@ function syncPageJSON(){el("page-components-config").value=pageVisualBlocks.leng
 function refreshPageVisual(){normalizePageVisual();syncPageJSON();const list=el("page-component-list");list.replaceChildren();pageVisualBlocks.forEach((b,i)=>{const li=document.createElement("li");li.textContent=b.title+" ("+b.component+") ";for(const action of ["Edit","Remove"]){const button=document.createElement("button");button.type="button";button.textContent=action;button.setAttribute("aria-label",action+" page component "+(i+1));button.addEventListener("click",()=>{if(action==="Edit"){resetLibrarySearch("page-component",b.component);pageVisualEdit=i;el("page-component-type").value=b.component;el("page-component-title").value=b.title;el("page-component-rows").value=b.rows.map(r=>r.label+" | "+r.value).join("\n");el("page-component-add").textContent="Update page component";return;}pageVisualSnapshot();pageVisualEpoch++;inspectorSelection.page=null;pageVisualBlocks.splice(i,1);pageVisualLayout=removeComponentFromLayout(pageVisualLayout,i);clearPageComponent();refreshPageVisual();});li.append(button);}componentCopyButtons("page",b,i,pageVisualBlocks.length,li);list.append(li);});componentClipboardControls();renderPageLayout();}
 function renderPageLayout(){const board=el("page-layout-board"),list=el("page-layout-list"),labels=pageLabels(),enabled=el("page-layout-enabled").checked,viewport=el("page-layout-viewport").value,spans={full:12,half:6,third:4,quarter:3};board.replaceChildren();list.replaceChildren();board.hidden=!enabled;list.hidden=!enabled;el("page-layers-panel").hidden=!enabled;builderHistoryControls("page");if(!enabled){renderBlockInspector("page");return;}renderLayers(el("page-layers"),pageVisualLayout,labels,pageVisualSnapshot,next=>{pageVisualLayout=next;refreshPageVisual();},key=>{inspectBlock("page",key);const index=pageVisualLayout.findIndex(b=>b.key===key),item=list.children[index];if(item){item.querySelector("select")?.focus();item.scrollIntoView({block:"nearest"});}});const editor=siblingEditor(pageVisualLayout,pageVisualSnapshot,next=>{pageVisualLayout=next;refreshPageVisual();});let outer=null,inner=null;const deep={parent:null,groups:[]};const width=s=>viewport==="mobile"?12:viewport==="tablet"&&["third","quarter"].includes(s)?6:spans[s||"full"];pageVisualLayout.forEach((b,i)=>{if(b.group!=="continue")inner=null;if(b.group==="start"){outer=document.createElement("div");outer.className="canvas-map-group";outer.style.gridColumn="span "+width(b.group_span);board.append(outer);}else if(b.group!=="continue")outer=null;if(b.subgroup==="start"&&outer){inner=document.createElement("div");inner.className="canvas-map-group";inner.style.gridColumn="span "+width(b.subgroup_span);outer.append(inner);}else if(b.subgroup!=="continue")inner=null;const card=document.createElement("button");card.type="button";card.className="canvas-map-card";const effective=viewport==="mobile"?(b.mobile&&b.mobile!=="auto"?b.mobile:"full"):viewport==="tablet"?(b.tablet&&b.tablet!=="auto"?b.tablet:["third","quarter"].includes(b.span)?"half":b.span):b.span;card.style.gridColumn=layoutGridColumn(b,viewport,spans[effective]);card.textContent=labels.get(b.key)+" · "+effective;card.dataset.blockKey=b.key;card.draggable=true;attachGridResize(card,b,viewport,pageVisualSnapshot,refreshPageVisual);attachGridPosition(card,b,viewport,pageVisualSnapshot,refreshPageVisual);card.addEventListener("click",()=>{inspectBlock("page",b.key);const item=list.children[i];if(item){item.querySelector("select")?.focus();item.scrollIntoView({block:"nearest"});}});editor.attach(card,b.key);deepGroupParent(deep,inner||outer||board,b,width).append(card);const li=document.createElement("li");li.textContent=labels.get(b.key)+" ";for(const [key,opts] of Object.entries({span:["full","half","third","quarter"],tablet:["auto","full","half","third","quarter"],mobile:["auto","full","half"],column:columnOptions(b,"column"),tablet_column:columnOptions(b,"tablet_column"),mobile_column:columnOptions(b,"mobile_column"),offset:["none","small","medium","large","extra"],tablet_offset:["none","small","medium","large","extra"],mobile_offset:["none","small","medium","large","extra"],padding:["none","small","medium","large"],tablet_padding:["auto","none","small","medium","large"],mobile_padding:["auto","none","small","medium","large"],min_height:["auto","small","medium","large"],tablet_height:["inherit","auto","small","medium","large"],mobile_height:["inherit","auto","small","medium","large"],self_align:["start","center","end","stretch"],align:["start","center","end"],surface:["plain","panel","accent-line","outlined"],group:["none","start","continue"],group_span:["full","half","third","quarter"],subgroup:["none","start","continue"],subgroup_span:["full","half","third","quarter"]})){const label=document.createElement("label"),select=document.createElement("select");label.append(document.createTextNode(key+" "),select);select.setAttribute("aria-label","Page "+key+" for "+labels.get(b.key));select.replaceChildren(...opts.map(v=>new Option(v,v)));select.value=b[key]||opts[0];select.disabled=(key==="group_span"&&b.group!=="start")||(key==="subgroup"&&!["start","continue"].includes(b.group))||(key==="subgroup_span"&&b.subgroup!=="start");select.addEventListener("change",()=>{pageVisualSnapshot();b[key]=select.value;refreshPageVisual();});li.append(label);}nestedControls(li,b,"Page "+labels.get(b.key),pageVisualSnapshot,refreshPageVisual);blockStyleActions(li,b,"Page "+labels.get(b.key),pageVisualSnapshot,refreshPageVisual);for(const delta of [-1,1]){const button=document.createElement("button");button.type="button";button.textContent=delta<0?"Move up":"Move down";button.setAttribute("aria-label","Page layout "+button.textContent+" "+labels.get(b.key));button.disabled=!editor.allowed(b.key,delta);button.addEventListener("click",()=>editor.move(b.key,delta));li.append(button);}list.append(li);});renderBlockInspector("page");}
 el("page-component-new").addEventListener("click",clearPageComponent);
-el("page-component-add").addEventListener("click",async()=>{const button=el("page-component-add");if(button.disabled)return;button.disabled=true;try{const session=token,epoch=pageVisualEpoch,index=pageVisualEdit,blocks=pageVisualBlocks,original=blocks[index],count=blocks.length;if(index<0&&count>=5)throw Error("Maximum five page components");const rows=el("page-component-rows").value.split("\n").filter(s=>s.trim()).map(s=>{const i=s.indexOf("|");return {label:i<0?s:s.slice(0,i),value:i<0?"":s.slice(i+1)};});const result=await api("/components/preview",{component:el("page-component-type").value,title:el("page-component-title").value,rows});if(epoch!==pageVisualEpoch||!token||session!==token||blocks!==pageVisualBlocks||index!==pageVisualEdit||blocks[index]!==original||blocks.length!==count)return;pageVisualSnapshot();if(index<0)pageVisualBlocks.push(result.config);else pageVisualBlocks[index]=result.config;clearPageComponent();refreshPageVisual();message("Page component saved");}catch(err){message(err.message);}finally{button.disabled=false;}});
+el("page-component-add").addEventListener("click",async()=>{const button=el("page-component-add");if(button.disabled)return;button.disabled=true;try{const session=token,epoch=pageVisualEpoch,index=pageVisualEdit,blocks=pageVisualBlocks,original=blocks[index],count=blocks.length;if(index<0&&count>=maxAuthoredComponents)throw Error("Maximum twelve page components");const rows=el("page-component-rows").value.split("\n").filter(s=>s.trim()).map(s=>{const i=s.indexOf("|");return {label:i<0?s:s.slice(0,i),value:i<0?"":s.slice(i+1)};});const result=await api("/components/preview",{component:el("page-component-type").value,title:el("page-component-title").value,rows});if(epoch!==pageVisualEpoch||!token||session!==token||blocks!==pageVisualBlocks||index!==pageVisualEdit||blocks[index]!==original||blocks.length!==count)return;pageVisualSnapshot();if(index<0)pageVisualBlocks.push(result.config);else pageVisualBlocks[index]=result.config;clearPageComponent();refreshPageVisual();message("Page component saved");}catch(err){message(err.message);}finally{button.disabled=false;}});
 el("page-layout-enabled").addEventListener("change",()=>{const previous=builderState("page");previous.enabled=!previous.enabled;pageVisualUndo.push(previous);if(pageVisualUndo.length>30)pageVisualUndo.shift();pageVisualRedo=[];refreshPageVisual();});
 el("page-layout-viewport").addEventListener("change",renderPageLayout);
 el("page-layout-undo").addEventListener("click",()=>builderHistory("page"));
@@ -1271,7 +1272,7 @@ function refreshSectionSelection(reset=false){
   });
  }
  const count=subset?source.filter(block=>sectionSelection.has(block)).length:source.length;
- el("section-preset-selection-status").textContent=count+" of "+source.length+" components will be captured; select two to five.";
+ el("section-preset-selection-status").textContent=count+" of "+source.length+" components will be captured; select two to twelve.";
 }
 el("section-preset-source").addEventListener("change",()=>refreshSectionSelection(true));
 el("section-preset-subset").addEventListener("change",()=>refreshSectionSelection(true));
@@ -1305,7 +1306,7 @@ function captureSection(page){
     refreshSectionSelection();
     const indexes=source.map((block,i)=>({block,i})).filter(({block})=>!subset||sectionSelection.has(block));
     const blocks=structuredClone(indexes.map(({block})=>block));
-    if(blocks.length<2||blocks.length>5)throw Error("Save two to five authored components");
+    if(blocks.length<2||blocks.length>maxAuthoredComponents)throw Error("Save two to twelve authored components");
     const remap=new Map(indexes.map(({i},n)=>["component:"+i,"component:"+n]));
     const enabled=el(page?"page-layout-enabled":"canvas-enabled").checked;
     let canvas=blocks.map((_,i)=>({key:"component:"+i,span:"full"}));
@@ -1319,7 +1320,7 @@ function captureSection(page){
 function insertSection(page){
     const row=chosenSection();if(!row)return;
     const {blocks,canvas}=structuredClone(row.section),target=page?pageVisualBlocks:projectComponents,start=target.length;
-    if(start+blocks.length>5)throw Error("Insertion would exceed five components; existing blocks unchanged");
+    if(start+blocks.length>maxAuthoredComponents)throw Error("Insertion would exceed twelve components; existing blocks unchanged");
     const remapped=canvas.map(b=>({...b,key:"component:"+(start+Number(b.key.slice(10)))}));
     let placed=null;
     const position=el("section-insertion-position").value;

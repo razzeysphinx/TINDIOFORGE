@@ -723,7 +723,7 @@ def main():
                     assert new_start["group"]=="start" and new_start["group_span"]=="half" and new_start["column"]=="7",new_start
                     assert next(b for b in duplicated if b["key"]=="component:3")["group"]=="continue"
                     for duplicate in page_layers.get_by_role("button",name="Duplicate Group 1 · Team services",exact=True).all():
-                        expect(duplicate).to_be_disabled()
+                        expect(duplicate).to_be_enabled()
                     page.get_by_role("button",name="Undo page layout").click()
                     assert json.loads(page.locator("#page-canvas-config").input_value())==grouped
                     page.get_by_role("button",name="Redo page layout").click()

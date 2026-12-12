@@ -90,6 +90,22 @@ class WebTests(unittest.TestCase):
         saved=request("/projects/save",{"brief":brief},token)
         self.assertIn(saved["id"],[row["id"] for row in request("/projects",token=token)])
         self.assertIn("Coffee",request("/preview",brief,token)["html"])
+        large_blocks=[dict(component="feature-grid",title="Authored "+str(i),rows=[dict(label="Fact "+str(j),value="x"*450) for j in range(6)]) for i in range(12)]
+        large_brief=dict(brief,component_blocks=large_blocks)
+        self.assertGreater(len(json.dumps(large_brief).encode()),16384)
+        self.assertIn("Authored 11",request("/preview",large_brief,token)["html"])
+        self.assertIn("index.html",[row["path"] for row in request("/source/list",large_brief,token)])
+        large_section=dict(blocks=large_blocks,canvas=[dict(key="component:"+str(i),span="full") for i in range(12)])
+        self.assertIn("Authored 11",request("/sections/preview",large_section,token)["html"])
+        with self.assertRaises(HTTPError) as error:
+            request("/preview",large_brief)
+        self.assertEqual(error.exception.code,403)
+        with self.assertRaises(HTTPError) as error:
+            request("/login",{"username":"x"*20000,"password":"x"})
+        self.assertEqual(error.exception.code,400)
+        with self.assertRaises(HTTPError) as error:
+            request("/preview",dict(large_brief,component_blocks=large_blocks+[large_blocks[0]]),token)
+        self.assertEqual(error.exception.code,400)
         self.assertIn("index.html",[row["path"] for row in request("/source/list",brief,token)])
         self.assertIn("Coffee",request("/source/read",{"brief":brief,"path":"index.html"},token)["content"])
         for path in ("../forge_web.py","requests.db"):

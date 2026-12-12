@@ -135,8 +135,19 @@ def handler(service):
             if self.headers.get("Transfer-Encoding") or len(self.headers.get_all("Content-Length",[]))!=1:
                 raise ValueError("Ambiguous body framing")
             size=int(self.headers.get("Content-Length","0"))
-            limit=650000 if path.path=="/media/upload" else 16384
-            if path.path=="/media/upload":
+            # Authoring bodies can include multiple pages of validated text.
+            # Keep public and unrelated routes at the small default limit.
+            if path.path in {"/projects/save","/preview","/generate","/quality","/source/list","/source/read","/framework/export"}:
+                limit=4*1024*1024
+            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility"}:
+                limit=512*1024
+            elif path.path in {"/components/preview","/components/presets/save"}:
+                limit=64*1024
+            elif path.path=="/media/upload":
+                limit=650000
+            else:
+                limit=16384
+            if limit>16384:
                 service.auth.identity(self.token())
             if not 0<size<=limit:
                 raise ValueError("Invalid body size")

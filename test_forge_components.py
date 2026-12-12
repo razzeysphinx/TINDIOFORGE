@@ -23,6 +23,21 @@ class ComponentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             preview({"component":"unknown","title":"x","rows":[]})
 
+    def test_twelve_component_capacity_and_section_layout(self):
+        from forge_components import normalize_section,MAX_COMPONENTS
+        blocks=[dict(component="feature-grid",title="Actual "+str(i),rows=[dict(label="Feature",value="Details")]) for i in range(MAX_COMPONENTS)]
+        canvas=[dict(key="component:"+str(i),span="half") for i in reversed(range(MAX_COMPONENTS))]
+        self.assertEqual(normalize_section(dict(blocks=blocks,canvas=canvas))["canvas"],canvas)
+        result=generate("Business","retail","",["Product"],sections=[],component_blocks=blocks,canvas=canvas,pages=[dict(slug="details",title="Details",body="Actual facts",component_blocks=blocks,canvas=[dict(key="body",span="full"),*canvas])])
+        self.assertEqual(len(json.loads(result["COMPONENTS.json"])),12)
+        self.assertEqual(result["index.html"].count('class="forge-component '),12)
+        self.assertEqual(result["details.html"].count('class="forge-component '),12)
+        self.assertLess(result["index.html"].index("Actual 11"),result["index.html"].index("Actual 0"))
+        with self.assertRaises(ValueError):
+            generate("Business","retail","",["Product"],component_blocks=blocks+[blocks[0]])
+        with self.assertRaises(ValueError):
+            normalize_section(dict(blocks=blocks+[blocks[0]],canvas=canvas))
+
     def test_new_semantic_patterns(self):
         for component,marker in (("preparation-checklist",'<ul class="forge-checklist">'),("safety-notices",'<div class="forge-callout">')):
             html=preview(dict(component=component,title="Guide",rows=[dict(label="<unsafe>",value="Actual instructions")]))["html"]
