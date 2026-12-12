@@ -258,6 +258,28 @@ def main():
                     page.get_by_label("Confirm business settings removal").check()
                     page.get_by_role("button",name="Remove saved business settings").click()
                     expect(page.locator("#business-preset-status")).to_have_text("Saved settings removed; current configuration retained.")
+                    hours=page.locator("#hours-config")
+                    hours.fill(json.dumps({"weekly":{},"exceptions":{"2030-01-01":[]},"step":15}))
+                    page.get_by_label("Operating weekday",exact=True).select_option("mon")
+                    page.locator("#hours-open").fill("09:00")
+                    page.locator("#hours-close").fill("12:00")
+                    page.get_by_role("button",name="Add operating window",exact=True).click()
+                    expect(page.locator("#hours-editor-status")).to_have_text("Operating hours updated; no live bookings changed.")
+                    assert json.loads(hours.input_value())["weekly"]["mon"]==[["09:00","12:00"]]
+                    assert json.loads(hours.input_value())["exceptions"]=={"2030-01-01":[]}
+                    page.locator("#hours-open").fill("11:00")
+                    page.locator("#hours-close").fill("13:00")
+                    page.get_by_role("button",name="Add operating window",exact=True).click()
+                    expect(page.locator("#hours-editor-status")).to_contain_text("Operating hours not changed.")
+                    assert json.loads(hours.input_value())["weekly"]["mon"]==[["09:00","12:00"]]
+                    page.locator("#hours-step").fill("30")
+                    page.get_by_role("button",name="Apply booking grid",exact=True).click()
+                    expect(page.locator("#hours-editor-status")).to_have_text("Operating hours updated; no live bookings changed.")
+                    assert json.loads(hours.input_value())["step"]==30
+                    page.get_by_role("button",name="Remove operating window 09:00 to 12:00",exact=True).click()
+                    expect(page.locator("#hours-windows")).to_have_text("No authored windows")
+                    assert json.loads(hours.input_value())["weekly"]["mon"]==[]
+                    hours.fill("")
                     page.get_by_role("checkbox",name="Use custom block layout").check()
                     home_card=page.get_by_role("group",name="Visual layout map").get_by_role("button",name="Component: Our features · full",exact=True)
                     home_card.click()

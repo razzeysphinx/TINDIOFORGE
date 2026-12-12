@@ -163,7 +163,8 @@ bind("schedule",async data=>{data.resource_id=Number(data.resource_id);data.inte
 el("schedule-refresh").addEventListener("click",async()=>{try{await loadSchedules();}catch(err){message(err.message);}});
 el("logout").addEventListener("click",()=>{el("schedule-results").textContent="";});
 
-async function loadProfiles(){const rows=await api("/profiles");const select=el("generator").elements.namedItem("industry"), prior=select.value;select.replaceChildren(...rows.map(p=>new Option(p.label,p.id)));select.value=prior||"restaurant";}
+let businessProfiles=[];
+async function loadProfiles(){const rows=await api("/profiles");businessProfiles=rows;const select=el("generator").elements.namedItem("industry"), prior=select.value;select.replaceChildren(...rows.map(p=>new Option(p.label,p.id)));select.value=prior||"restaurant";syncBusinessObservation();}
 function contentBrief(){return {information:el("content-information").value,about:el("content-about").value,faq:el("content-faq").value.split("\n").filter(s=>s.trim()).map(line=>{const index=line.indexOf("|");return {question:index<0?line:line.slice(0,index).trim(),answer:index<0?"":line.slice(index+1).trim()};})};}
 function applyContent(content){el("content-information").value=content?.information||"";el("content-about").value=content?.about||"";el("content-faq").value=(content?.faq||[]).map(row=>row.question+" | "+row.answer).join("\n");}
 
@@ -1430,7 +1431,7 @@ function businessFields(){return Object.fromEntries(businessFieldIds.map(id=>[id
 function businessContext(){return {industry:el("generator").elements.namedItem("industry").value,items:el("generator").elements.namedItem("items").value.split("\n").map(x=>x.trim()).filter(Boolean)};}
 function businessDraftKey(){return JSON.stringify([businessContext(),businessFields()]);}
 let observedBusinessDraft=businessDraftKey();
-function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();}
+function syncBusinessObservation(){observedBusinessDraft=businessDraftKey();renderHoursEditor();}
 function chosenBusinessPreset(){return businessPresets.find(r=>String(r.id)===el("business-preset-select").value);}
 function businessPresetControls(){
  const row=chosenBusinessPreset(),loaded=loadedBusinessPreset;
@@ -1582,12 +1583,75 @@ for(const id of [...businessFieldIds,"industry","items"]){
   businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();resetCartHistory();
   if(["commerce-config","stock-config","industry","items"].includes(id))resetCartEditor();
   else el("cart-editor-status").textContent="";
-  renderCartEditor();
+  renderCartEditor();renderHoursEditor();
  });
 }
 for(const event of ["input","change"])el("cart-variant-editor").addEventListener(event,e=>e.stopPropagation());
 el("apply-plan").addEventListener("click",()=>{businessPresetEpoch++;businessPresetUndo=null;businessPresetControls();syncBusinessObservation();resetCartHistory();resetCartEditor();renderCartEditor();});
 renderCartEditor();
+
+const hoursDays=["mon","tue","wed","thu","fri","sat","sun"];
+let hoursBusy=false;
+function hoursDraft(){
+ const raw=el("hours-config").value.trim(),value=raw?JSON.parse(raw):null;
+ if(value===null)return null;
+ const object=v=>v&&typeof v==="object"&&!Array.isArray(v);
+ const time=v=>typeof v==="string"&&/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+ if(!object(value)||Object.keys(value).some(k=>!["weekly","exceptions","provider_weekly","step"].includes(k))||!object(value.weekly??{})||Object.entries(value.weekly??{}).some(([day,rows])=>!hoursDays.includes(day)||!Array.isArray(rows)||rows.length>8||rows.some(row=>!Array.isArray(row)||row.length!==2||!time(row[0])||!(time(row[1])||row[1]==="24:00")))||!Number.isInteger(value.step??15)||(value.step??15)<1||(value.step??15)>120)throw Error("Repair advanced hours JSON before visual editing.");
+ return value;
+}
+function renderHoursEditor(){
+ const list=el("hours-windows"),day=el("hours-day").value;
+ list.replaceChildren();let config;
+ const module=businessProfiles.find(p=>p.id===businessContext().industry)?.module;
+ let active=["appointment","reservation"].includes(module)&&!hoursBusy;
+ try{config=hoursDraft();}catch(err){active=false;el("hours-editor-status").textContent=err.message;}
+ for(const id of ["hours-open","hours-close","hours-add","hours-step","hours-step-apply","hours-day"])el(id).disabled=!active;
+ el("hours-step").value=config?.step??15;
+ const rows=config?.weekly?.[day]??[];
+ if(!rows.length){const li=document.createElement("li");li.textContent="No authored windows";list.append(li);}
+ el("hours-add").disabled=!active||rows.length>=8;
+ for(const [index,row] of rows.entries()){
+  const li=document.createElement("li"),button=document.createElement("button");li.textContent=row.join(" – ")+" ";button.type="button";button.textContent="Remove";button.setAttribute("aria-label","Remove operating window "+row.join(" to "));button.disabled=!active;
+  button.addEventListener("click",()=>{const next=structuredClone(config);next.weekly[day]=rows.filter((_,i)=>i!==index);commitHours(next);});li.append(button);list.append(li);
+ }
+}
+async function commitHours(config){
+ if(hoursBusy||!token)return;
+ const session=token,project=currentProject,epoch=businessPresetEpoch,key=businessDraftKey();
+ const unchanged=()=>session===token&&project===currentProject&&epoch===businessPresetEpoch&&key===businessDraftKey();
+ hoursBusy=true;renderHoursEditor();el("hours-editor-status").textContent="Validating operating hours…";
+ try{
+  const settings=businessBrief(),raw=el("commerce-config").value.trim();
+  settings.hours=config;
+  const result=await api("/business/validate",{...businessContext(),business_settings:settings,commerce:raw?JSON.parse(raw):null});
+  if(!unchanged())return;
+  el("hours-config").value=JSON.stringify(result.business_settings.hours,null,2);
+  el("hours-config").dispatchEvent(new Event("input",{bubbles:true}));
+  el("hours-open").value="";el("hours-close").value="";
+  el("hours-editor-status").textContent="Operating hours updated; no live bookings changed.";
+ }catch(err){if(unchanged())el("hours-editor-status").textContent="Operating hours not changed. Check times, overlaps and business settings. ("+err.message+")";}
+ finally{hoursBusy=false;renderHoursEditor();}
+}
+function hoursCandidate(){const next=structuredClone(hoursDraft()??{weekly:{},step:15});next.weekly=next.weekly??{};return next;}
+el("hours-day").addEventListener("change",()=>{renderHoursEditor();});
+el("hours-add").addEventListener("click",()=>{
+ try{
+  const next=hoursCandidate(),day=el("hours-day").value,rows=next.weekly[day]??[],open=el("hours-open").value.trim(),close=el("hours-close").value.trim();
+  const time=v=>/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+  if(!time(open)||!(time(close)||close==="24:00")||open>=close||rows.length>=8)throw Error("Enter a same-day opening and closing time.");
+  next.weekly[day]=[...rows,[open,close]];commitHours(next);
+ }catch(err){el("hours-editor-status").textContent=err.message;}
+});
+el("hours-step-apply").addEventListener("click",()=>{
+ try{const next=hoursCandidate(),step=Number(el("hours-step").value);if(!Number.isInteger(step)||step<1||step>120)throw Error("Booking grid must be 1–120 minutes.");next.step=step;commitHours(next);}
+ catch(err){el("hours-editor-status").textContent=err.message;}
+});
+for(const event of ["input","change"])el("hours-editor").addEventListener(event,e=>e.stopPropagation());
+el("hours-config").addEventListener("input",()=>{el("hours-editor-status").textContent="";renderHoursEditor();});
+el("logout").addEventListener("click",()=>{el("hours-open").value="";el("hours-close").value="";el("hours-editor-status").textContent="";});
+renderHoursEditor();
+
 let starterRows=[],auditRows=[];
 async function loadStarters(){starterRows=await api("/starters");el("starter-pack").replaceChildren(...starterRows.map(row=>new Option(row.name,row.id)));describeStarter();}
 function chosenStarterPage(){return starterRows.find(r=>r.id===el("starter-pack").value)?.suggested_pages.find(p=>p.slug===el("starter-page-choice").value);}
