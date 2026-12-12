@@ -233,8 +233,8 @@ def handler(service):
                 return component_preview(data)
             if path.path=="/motion/validate-model":
                 service.auth.identity(self.token())
-                if data.get("mode")!="obj-mesh-viewer":
-                    raise ValueError("OBJ model required")
+                if data.get("mode") not in {"obj-mesh-viewer","gltf-mesh-viewer"}:
+                    raise ValueError("Restricted model required")
                 normalize_site_motion(data)
                 return {"ok":True}
             if path.path=="/motion/preview":

@@ -265,3 +265,5 @@ CI fixes: explicit accessible provider name and own-property duration lookup; gr
 Operator daily booking schedule: authenticated local GET page, bounded SQL pagination, accepted/fulfilled allocation snapshots including overnight overlaps, pending/legacy unknown-end entries and status filtering. No customer names or automatic acceptance; not real-time availability. Regression and export HTTP tests pending CI.
 
 Browser regression correction: Playwright's disabled assertion misclassified a native option with disabled/hidden attributes. Check native DOM properties explicitly; retain end-to-end booking and fallback tests.
+
+Restricted glTF 2.0/GLB import: single identity scene/node, indexed POSITION-only triangles with two disjoint tightly packed buffer views, embedded data URI or exact GLB JSON/BIN chunks, 5000 raw bytes and existing geometry caps; rejects external files, transforms, materials, sparse data, extensions and animation. Shared WebGL/Canvas rendering and local file selection; no new runtime dependency. Unit and actual browser export tests pending.

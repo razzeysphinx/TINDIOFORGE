@@ -325,7 +325,7 @@ async function mount(root){
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
  const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
  let images=[],sampleCache=new Map(),shader=null,progress=Number(el("progress").value)/100,pointer={x:0,y:0},frame=0;
- const mesh=root.dataset.effect==="obj-mesh-viewer"?JSON.parse(root.dataset.mesh):null;
+ const mesh=["obj-mesh-viewer","gltf-mesh-viewer"].includes(root.dataset.effect)?JSON.parse(root.dataset.mesh):null;
  const settings=()=>({effect:root.dataset.effect,intensity:Number(el("intensity").value)/100,panel:Number(el("panel")?.value||0)});
  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
  function cover(g,img,x,y,w,h,scale=1,dx=0,dy=0){const factor=Math.max(w/(img.width||img.naturalWidth),h/(img.height||img.naturalHeight))*scale,dw=img.width*factor,dh=img.height*factor;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.drawImage(img,x+(w-dw)/2+dx,y+(h-dh)/2+dy,dw,dh);g.restore();}
