@@ -700,11 +700,30 @@ function renderLayers(container,plan,labels,snapshot,apply,selectBlock){
             outdent.setAttribute("aria-label","Move "+name+" out of group");outdent.dataset.layerAction=id+":outdent";outdent.disabled=!parent;
             outdent.addEventListener("click",()=>{snapshot();nodes.splice(i,1);const at=parent.siblings.indexOf(parent.node);if(nodes.length)parent.siblings.splice(at+1,0,node);else parent.siblings.splice(at,1,node);apply(flattenLayoutTree(tree));});
             row.append(indent,outdent);
+            if(node.children){
+                const protectedGroup=layerContainsRequest(node);
+                const width=document.createElement("select");
+                width.setAttribute("aria-label","Width of "+name);width.dataset.layerAction=id+":width";
+                width.replaceChildren(...Object.keys(layoutSpans).map(v=>new Option(v,v)));
+                width.value=node.width;width.disabled=protectedGroup;
+                for(const event of ["input","change"])width.addEventListener(event,e=>e.stopPropagation());
+                width.addEventListener("change",()=>{
+                    if(!width.isConnected||protectedGroup||!Object.hasOwn(layoutSpans,width.value)||width.value===node.width)return;
+                    snapshot();node.width=width.value;apply(flattenLayoutTree(tree));
+                });
+                const dissolve=document.createElement("button");dissolve.type="button";dissolve.textContent="Ungroup";
+                dissolve.setAttribute("aria-label","Dissolve "+name);dissolve.dataset.layerAction=id+":dissolve";dissolve.disabled=protectedGroup;
+                dissolve.addEventListener("click",()=>{
+                    if(!dissolve.isConnected||protectedGroup)return;
+                    snapshot();nodes.splice(i,1,...node.children);apply(flattenLayoutTree(tree));message("Group dissolved; child order preserved");
+                });
+                row.append(width,dissolve);
+            }
             li.append(row);if(node.children)li.append(renderNodes(node.children,depth+1,{node,siblings:nodes}));list.append(li);
         });return list;
     }
     container.append(renderNodes(tree,0));
-    if(oldFocus){const controls=Array.from(container.querySelectorAll("button[data-layer-action]"));const exact=controls.find(b=>b.dataset.layerAction===oldFocus&&!b.disabled),other=controls.find(b=>b.dataset.layerAction.slice(0,b.dataset.layerAction.lastIndexOf(":"))===oldFocus.slice(0,oldFocus.lastIndexOf(":"))&&!b.disabled);(exact||other)?.focus({preventScroll:true});}
+    if(oldFocus){const controls=Array.from(container.querySelectorAll("[data-layer-action]"));const exact=controls.find(b=>b.dataset.layerAction===oldFocus&&!b.disabled),other=controls.find(b=>b.dataset.layerAction.slice(0,b.dataset.layerAction.lastIndexOf(":"))===oldFocus.slice(0,oldFocus.lastIndexOf(":"))&&!b.disabled);(exact||other)?.focus({preventScroll:true});}
 }
 function deepGroupParent(state,parent,b,groupWidth){if(state.parent!==parent){state.parent=parent;state.groups=[];}const levels=b.nested||[];let common=0;for(const mode of levels){if(mode!=="continue")break;common++;}state.groups.length=common;let target=state.groups[common-1]||parent;for(const mode of levels.slice(common)){const div=document.createElement("div");div.className="canvas-map-group";div.setAttribute("role","group");div.setAttribute("aria-label","Layout group level "+(state.groups.length+3));div.style.gridColumn="span "+groupWidth(mode.slice(6));target.append(div);state.groups.push(div);target=div;}return target;}
 function syncCanvas(render=true){const labels=canvasKeys();const externalKeys=keys=>Array.from(keys).filter(key=>!key.startsWith("component:")).sort().join("|");if(externalKeys(canvasState.map(b=>b.key))!==externalKeys(labels.keys()))clearCanvasHistory();canvasState=canvasState.filter(b=>labels.has(b.key));for(const key of labels.keys())if(!canvasState.some(b=>b.key===key))canvasState.push({key,span:"full"});let grouped=false,subgrouped=false,outer=null,inner=null;for(const b of canvasState){normalizeColumns(b);if(b.group==="continue"&&!grouped)b.group="start";if(b.group!=="continue"){subgrouped=false;inner=null;outer=b.group==="start"?b:null;}grouped=["start","continue"].includes(b.group);if(b.group!=="start")delete b.group_span;if(!grouped){delete b.subgroup;delete b.subgroup_span;}else{if(b.subgroup==="continue"&&!subgrouped)b.subgroup="start";if(b.subgroup!=="continue")inner=b.subgroup==="start"?b:null;subgrouped=["start","continue"].includes(b.subgroup);if(b.subgroup!=="start")delete b.subgroup_span;}if(b.key==="section:request"){if(outer)delete outer.group_span;if(inner)delete inner.subgroup_span;}}normalizeNested(canvasState);if(render)renderCanvas(labels);return labels;}
