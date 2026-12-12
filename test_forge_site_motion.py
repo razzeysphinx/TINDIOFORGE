@@ -23,6 +23,9 @@ class SiteMotionTests(unittest.TestCase):
             result=assemble(s,t,brief)
             self.assertIn(SCRIPT,result)
             self.assertEqual(json.loads(result["CANVAS_MOTION.json"])["mode"],mode)
+            if mode=="shader-ripple":
+                self.assertIn("WebGL shader",json.loads(result["CANVAS_MOTION.json"])["runtime"])
+                self.assertIn("gl.drawArrays",result[SCRIPT])
             self.assertEqual(audit(result)["passed"],audit(result)["total"])
             with self.assertRaises(PermissionError):
                 assemble(s,other,brief)

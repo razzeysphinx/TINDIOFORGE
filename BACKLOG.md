@@ -217,3 +217,5 @@ Original UI expansion: 60 configurable components (three new semantic renderers:
 React/Vue interactive exports: shared local client helpers connect catalog choices to native request/variant controls, add itemized quantity estimates and explicit cart clearing without clearing customer details. Public commerce enhancement data omitted if request section disabled; stock remains excluded. Native forms remain authoritative. Browser build checks and data minimization tests added. CI pending.
 
 Optional Next-client export combines existing pinned Next static-export adapter with the same isolated React client bundle and native Python business runtime. No Next hydration, Node production runtime or new dependency version. Static Next target retained; licenses and manifest coverage extended. CI pending.
+
+Original shader-ripple integrated effect: fixed WebGL vertex/fragment source with bounded progress/intensity, optional Canvas 2D fallback, source images retained, visibility pause and reduced-motion behavior. Software WebGL and forced fallback browser checks added; no imported shader or new dependency. Actual browser verification pending; not a general 3D engine.

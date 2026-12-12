@@ -1,7 +1,7 @@
 """First-party Canvas website component, with no user-supplied executable code."""
 from html import escape
 from pathlib import Path
-MODES={"exploded-view","before-after-hero","liquid-distortion","venom-button","spiral-gallery","particle-portrait","image-accordion","ascii-animation","3d-parallax","dither-explosion"}
+MODES={"exploded-view","before-after-hero","liquid-distortion","venom-button","spiral-gallery","particle-portrait","image-accordion","ascii-animation","3d-parallax","dither-explosion","shader-ripple"}
 SCRIPT="forge-site-motion.js"
 TAG='<script src="forge-site-motion.js" defer></script>'
 def runtime():
@@ -27,6 +27,6 @@ def render(media,token,config):
     controls=control("progress","Effect progress","range",c["progress"],'min="0" max="100"')+control("intensity","Effect intensity","range",c["intensity"],'min="0" max="100"')
     controls+='<label>Image panel <select data-motion-control="panel">'+"".join('<option value="'+str(i)+'">'+escape(a["name"])+'</option>' for i,a in enumerate(assets))+'</select></label><label><input type="checkbox" data-motion-control="reduced"> Reduce motion</label><button type="button" data-motion-control="play">Play effect once</button><button type="button" data-motion-control="pause">Pause effect</button>'
     html='<section class="forge-site-motion" data-effect="'+c["mode"]+'" data-duration="'+str(c["duration"])+'"><h2>'+escape(c["title"])+'</h2><p>Interactive Canvas study runs in the exported website. Source images remain available below.</p><div data-motion-control="interactive" hidden>'+controls+'<canvas data-motion-control="stage" width="800" height="450" role="img" aria-label="Image motion study">Source images follow.</canvas></div><p data-motion-control="effect-description" role="status"></p><div class="forge-motion-source">'+originals+'</div></section>'
-    metadata={"mode":c["mode"],"title":c["title"],"runtime":"original first-party Canvas JavaScript","assets":[{k:a[k] for k in ("name","alt","digest","width","height")} for a in assets],"settings":{k:c[k] for k in ("intensity","progress","duration")}}
+    metadata={"mode":c["mode"],"title":c["title"],"runtime":"original first-party WebGL shader with Canvas 2D fallback" if c["mode"]=="shader-ripple" else "original first-party Canvas JavaScript","assets":[{k:a[k] for k in ("name","alt","digest","width","height")} for a in assets],"settings":{k:c[k] for k in ("intensity","progress","duration")}}
     return html,CSS,metadata
 CSS=".forge-site-motion canvas{display:block;width:100%;height:auto;background:#101c21}.forge-site-motion [hidden]{display:none!important}.forge-motion-source{display:flex;flex-wrap:wrap;gap:1rem}.forge-motion-source figure{margin:0;min-width:0;max-width:100%}.forge-motion-source img{display:block;max-width:100%;height:auto}.forge-site-motion input[type=range]{width:100%}"

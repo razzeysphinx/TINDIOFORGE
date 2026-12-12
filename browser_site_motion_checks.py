@@ -27,7 +27,7 @@ def main():
         with socket.socket() as sock:
             sock.bind(("127.0.0.1",0))
             port=sock.getsockname()[1]
-        browser=p.chromium.launch()
+        browser=p.chromium.launch(args=["--use-angle=swiftshader","--enable-unsafe-swiftshader"])
         page=browser.new_page(viewport={"width":390,"height":844},reduced_motion="reduce")
         errors=[]
         page.on("pageerror",lambda e:errors.append(str(e)))
@@ -50,6 +50,8 @@ def main():
                 expect(page.locator(".forge-site-motion")).to_have_attribute("data-ready","true")
                 canvas=page.locator(".forge-site-motion canvas")
                 expect(canvas).to_be_visible()
+                if mode=="shader-ripple":
+                    expect(page.locator(".forge-site-motion")).to_have_attribute("data-renderer","webgl")
                 initial=canvas.evaluate("c=>c.toDataURL()")
                 assert len(initial)>1000
                 rendered.add(initial)
@@ -57,6 +59,15 @@ def main():
                 expect(page.get_by_label("Effect progress")).to_have_value("100")
                 if mode in {"before-after-hero","particle-portrait","exploded-view","dither-explosion"}:
                     assert canvas.evaluate("c=>c.toDataURL()")!=initial,mode
+                if mode=="shader-ripple":
+                    fallback=browser.new_page(reduced_motion="reduce")
+                    fallback.add_init_script("""const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(kind,...args){return kind==='webgl'?null:original.call(this,kind,...args)};""")
+                    fallback.goto(base)
+                    expect(fallback.locator(".forge-site-motion")).to_have_attribute("data-renderer","canvas2d")
+                    expect(fallback.locator(".forge-motion-source img").first).to_be_visible()
+                    fallback.get_by_role("button",name="Play effect once").click()
+                    expect(fallback.get_by_label("Effect progress")).to_have_value("100")
+                    fallback.close()
             finally:
                 server.terminate()
                 server.wait(timeout=5)

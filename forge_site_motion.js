@@ -10,15 +10,74 @@ const descriptions={
 "image-accordion":"Expand one of up to four image panels.",
 "ascii-animation":"Convert image luminance to animated monospace characters.",
 "3d-parallax":"Pointer-controlled layered 2.5D image parallax; not a 3D model.",
-"dither-explosion":"Ordered Bayer dithering with dispersing pixel blocks."
+"dither-explosion":"Ordered Bayer dithering with dispersing pixel blocks.",
+"shader-ripple":"Image ripple rendered by a local WebGL fragment shader where supported, with a Canvas 2D fallback."
 };
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 function offscreen(w,h){const c=document.createElement("canvas");c.width=w;c.height=h;return c;}
+// Optional fixed, first-party GLSL program. No user shader source, network, or animation loop.
+function rippleRenderer(image,w,h){
+ const surface=offscreen(w,h);
+ const gl=surface.getContext("webgl",{alpha:false,antialias:false,preserveDrawingBuffer:true,failIfMajorPerformanceCaveat:false});
+ if(!gl)return null;
+ function compile(kind,source){
+  const shader=gl.createShader(kind);if(!shader)throw Error("Shader unavailable");
+  gl.shaderSource(shader,source);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){gl.deleteShader(shader);throw Error("Shader compilation failed");}
+  return shader;
+ }
+ let vertex,fragment,program,buffer,texture;
+ try{
+  vertex=compile(gl.VERTEX_SHADER,`attribute vec2 a_position;
+varying vec2 v_uv;
+void main(){gl_Position=vec4(a_position,0.0,1.0);v_uv=a_position*0.5+0.5;}`);
+  fragment=compile(gl.FRAGMENT_SHADER,`precision mediump float;
+varying vec2 v_uv;
+uniform sampler2D u_image;
+uniform float u_progress;
+uniform float u_intensity;
+void main(){
+ vec2 center=v_uv-vec2(0.5);
+ float radius=length(center);
+ float wave=sin(radius*35.0-u_progress*6.2831853);
+ vec2 shift=center/max(radius,0.001)*wave*u_intensity*u_progress*0.055;
+ gl_FragColor=texture2D(u_image,clamp(v_uv+shift,vec2(0.0),vec2(1.0)));
+}`);
+  program=gl.createProgram();if(!program)throw Error("Program unavailable");
+  gl.attachShader(program,vertex);gl.attachShader(program,fragment);gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error("Shader linking failed");
+  gl.useProgram(program);
+  buffer=gl.createBuffer();texture=gl.createTexture();if(!buffer||!texture)throw Error("WebGL allocation failed");
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const position=gl.getAttribLocation(program,"a_position");if(position<0)throw Error("Shader position unavailable");
+  gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+  gl.uniform1i(gl.getUniformLocation(program,"u_image"),0);
+  const progress=gl.getUniformLocation(program,"u_progress"),intensity=gl.getUniformLocation(program,"u_intensity");
+  if(gl.getError()!==gl.NO_ERROR)throw Error("WebGL setup failed");
+  return (ctx,t,k)=>{
+   if(gl.isContextLost())return false;
+   gl.viewport(0,0,w,h);gl.uniform1f(progress,t);gl.uniform1f(intensity,k);
+   gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+   if(gl.getError()!==gl.NO_ERROR)return false;
+   ctx.drawImage(surface,0,0,w,h);return true;
+  };
+ }catch(error){
+  if(texture)gl.deleteTexture(texture);if(buffer)gl.deleteBuffer(buffer);
+  if(program)gl.deleteProgram(program);return null;
+ }finally{if(vertex)gl.deleteShader(vertex);if(fragment)gl.deleteShader(fragment);}
+}
 async function mount(root){
  const el=id=>root.querySelector('[data-motion-control="'+id+'"]');
  const canvas=el("stage"),ctx=canvas.getContext("2d",{alpha:false}),W=canvas.width,H=canvas.height;
  const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
- let images=[],sampleCache=new Map(),progress=Number(el("progress").value)/100,pointer={x:0,y:0},frame=0;
+ let images=[],sampleCache=new Map(),shader=null,progress=Number(el("progress").value)/100,pointer={x:0,y:0},frame=0;
  const settings=()=>({effect:root.dataset.effect,intensity:Number(el("intensity").value)/100,panel:Number(el("panel").value)});
  function stop(){if(frame)cancelAnimationFrame(frame);frame=0;}
  function cover(g,img,x,y,w,h,scale=1,dx=0,dy=0){const factor=Math.max(w/(img.width||img.naturalWidth),h/(img.height||img.naturalHeight))*scale,dw=img.width*factor,dh=img.height*factor;g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.drawImage(img,x+(w-dw)/2+dx,y+(h-dh)/2+dy,dw,dh);g.restore();}
@@ -54,6 +113,12 @@ function draw(){
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,l=(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)/255,idx=clamp(Math.floor(l*(chars.length-1)+Math.sin(t*6+x*.2)*k),0,chars.length-1);ctx.fillStyle=color(a,i);ctx.fillText(chars[idx],x*cw,y*ch);}break;}
  case "3d-parallax":{
   const px=(pointer.x||((t-.5)*2))*k,py=pointer.y*k;cover(ctx,source(0),0,0,W,H,1.18,px*38,py*28);ctx.save();ctx.globalAlpha=.82;cover(ctx,source(1),W*.24-px*48,H*.2-py*35,W*.52,H*.6,1.1,-px*20,-py*15);ctx.restore();ctx.strokeStyle="#ffffff99";ctx.strokeRect(W*.24-px*48,H*.2-py*35,W*.52,H*.6);break;}
+ case "shader-ripple":{
+  if(shader&&shader(ctx,t,k)){root.dataset.renderer="webgl";break;}
+  root.dataset.renderer="canvas2d";
+  const src=source(0);
+  for(let y=0;y<H;y+=3){const h=Math.min(3,H-y),dx=Math.sin((y-H/2)*.065-t*6.283)*k*t*32;const left=Math.max(0,dx),right=Math.min(W,W+dx);if(right>left)ctx.drawImage(src,left-dx,y,right-left,h,left,y,right-left,h);}
+  break;}
  case "dither-explosion":{
   const cols=72,rows=40,a=pixels(0,cols,rows),bayer=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5],cw=W/cols,ch=H/rows;
   for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){const i=(y*cols+x)*4,l=(a[i]*.2126+a[i+1]*.7152+a[i+2]*.0722)/255,threshold=(bayer[(y%4)*4+x%4]+.5)/16;ctx.fillStyle=l>threshold?"#e6eee9":"#273b35";const f=t*k,dx=(x-cols/2)*f*5+Math.sin(y*17+x)*f*20,dy=(y-rows/2)*f*5;ctx.fillRect(x*cw+dx,y*ch+dy,Math.max(2,cw*(1-f*.6)),Math.max(2,ch*(1-f*.6)));}break;}
@@ -64,6 +129,7 @@ function draw(){
  const originals=Array.from(root.querySelectorAll(".forge-motion-source img"));
  await Promise.all(originals.map(async img=>{await img.decode();}));
  images=originals.map(img=>{const c=offscreen(W,H);cover(c.getContext("2d"),img,0,0,W,H);return c;});
+ if(root.dataset.effect==="shader-ripple"){try{shader=rippleRenderer(source(0),W,H);}catch(error){shader=null;}}
  function setProgress(v){progress=clamp(v,0,1);el("progress").value=Math.round(progress*100);draw();}
  function play(){stop();if(motionPreference.matches||el("reduced").checked){setProgress(1);return;}const start=performance.now(),duration=Number(root.dataset.duration);function tick(now){setProgress((now-start)/duration);if(progress<1)frame=requestAnimationFrame(tick);else frame=0;}frame=requestAnimationFrame(tick);}
  for(const id of ["progress","intensity","panel","reduced"])el(id).addEventListener("input",()=>{stop();progress=Number(el("progress").value)/100;draw();});
@@ -71,6 +137,7 @@ function draw(){
  canvas.addEventListener("pointermove",e=>{if(root.dataset.effect!=="3d-parallax"||motionPreference.matches||el("reduced").checked)return;const r=canvas.getBoundingClientRect();pointer={x:clamp((e.clientX-r.left)/r.width*2-1,-1,1),y:clamp((e.clientY-r.top)/r.height*2-1,-1,1)};draw();});
  canvas.addEventListener("pointerleave",()=>{pointer={x:0,y:0};draw();});
  motionPreference.addEventListener("change",()=>{stop();draw();});
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
  draw();el("interactive").hidden=false;root.dataset.ready="true";
 }
 for(const root of document.querySelectorAll(".forge-site-motion"))mount(root).catch(()=>{root.querySelector('[data-motion-control="effect-description"]').textContent="Interactive preview unavailable; source images remain below.";});

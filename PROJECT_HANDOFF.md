@@ -40,3 +40,5 @@ Baseline 118b904 Registry 48926336785 passed 109 tests, Docker 48926336827 passe
 Additional increment: shared React/Vue client helper, actionable catalog selection, itemized cart totals, quantity clearing, data minimization for hidden requests. No new dependencies; original native forms and server validation remain authoritative. CI pending. Next adapter still static; full framework editing remains open.
 
 Next-client adapter added using existing pinned Next/React/esbuild versions and notices; native server serves only the named local enhancement bundle. Real build/browser checks extended to the seventh target. Previous catalog 007c195 Registry 48926707395 and Docker 48926707298 passed; browser pending. React/Vue enhancement e765899 Registry 48926848971 passed. New CI pending.
+
+Motion increment adds shader-ripple as eleventh integrated image mode with local WebGL/Canvas fallback. Registry/Docker for Next-client c2e6f5a passed; full real framework browser build pending. New shader CI pending. No new dependencies, spending or deployment.
