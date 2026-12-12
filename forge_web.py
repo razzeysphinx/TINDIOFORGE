@@ -39,6 +39,7 @@ from forge_pages import preview_navigation,normalize as normalize_pages,normaliz
 from forge_site_motion import TAG as CANVAS_SCRIPT_TAG,normalize as normalize_site_motion
 from forge_media import Media
 from forge_application import ScenarioSuites
+from forge_application_presets import ApplicationPresets
 import time
 
 def unique_object(pairs):
@@ -63,6 +64,7 @@ def handler(service):
     versions=Versions(service)
     media=Media(service)
     scenario_suites=ScenarioSuites(service)
+    application_presets=ApplicationPresets(service)
     scheduler=Scheduler(service)
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data):
@@ -88,6 +90,8 @@ def handler(service):
                     return {"status":"ok"}
                 if path.path=="/media":
                     return media.list(self.token())
+                if path.path=="/application/presets":
+                    return application_presets.list(self.token())
                 if path.path=="/application/suites":
                     return scenario_suites.list(self.token())
                 if path.path=="/styles/presets":
@@ -145,7 +149,7 @@ def handler(service):
             # Keep public and unrelated routes at the small default limit.
             if path.path in {"/projects/save","/preview","/generate","/quality","/source/list","/source/read","/framework/export"}:
                 limit=4*1024*1024
-            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save"}:
+            elif path.path in {"/pages/validate","/sections/preview","/sections/presets/save","/compatibility","/application/boundaries","/application/scenarios","/application/suites/save","/application/presets/save","/application/presets/read"}:
                 limit=512*1024
             elif path.path in {"/components/preview","/components/presets/save"}:
                 limit=64*1024
@@ -290,6 +294,12 @@ def handler(service):
                 service.auth.identity(self.token())
                 from forge_application import normalize as normalize_application
                 return normalize_application(data['application'],data['items'])
+            if path.path=="/application/presets/read":
+                return application_presets.read(self.token(),**data)
+            if path.path=="/application/presets/save":
+                return application_presets.save(self.token(),**data)
+            if path.path=="/application/presets/remove":
+                return application_presets.remove(self.token(),**data)
             if path.path=="/application/suites/read":
                 return scenario_suites.read(self.token(),**data)
             if path.path=="/application/suites/save":

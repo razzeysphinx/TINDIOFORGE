@@ -15,7 +15,7 @@ async function search(q=""){
  for(const row of rows){const tr=document.createElement("tr");for(const value of [row.id+' · '+row.name,row.category,row.sha,row.license,row.status]){const td=document.createElement("td");td.textContent=value;tr.append(td);}el("rows").append(tr);}
  message(rows.length+" resource versions");
 }
-bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();await refreshScenarioSuites();syncCanvas();});
+bind("login",async data=>{token=(await api("/login",data)).token;el("login").reset();const who=await api("/identity");el("identity").textContent=who.username+" · "+who.role;el("signin").hidden=true;el("workspace").hidden=false;el("admin").hidden=who.role!=="admin";el("admin-nav").hidden=who.role!=="admin";await search();await loadCollections();await loadTemplates();await loadProjects();await loadUpstream();await loadDesigns();await loadProfiles();await loadMotion();await loadComponents();await loadComponentPresets();await loadSectionPresets();await loadStylePresets();await loadMedia();await loadStarters();await loadAuditCatalog();await refreshScenarioSuites();await refreshApplicationPresets();syncCanvas();});
 async function refreshAccountSessions(){
  const session=token,result=await api("/account/sessions");
  if(session&&session===token)el("account-session-status").textContent=result.active_sessions+" active local session(s).";
@@ -1351,8 +1351,63 @@ for(const id of applicationHistoryFields)for(const event of ["input","change"])e
 el("application-undo").addEventListener("click",()=>moveApplicationHistory(false));
 el("application-redo").addEventListener("click",()=>moveApplicationHistory(true));
 resetApplicationHistory();
-function applyApplication(config){clearApplicationTest(true);el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-extra-addons").value=config?.extra_addons?.length?JSON.stringify(config.extra_addons,null,2):"";el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();renderApplicationTiers(true);renderExtraAddons(true);resetApplicationHistory();}
+function applyApplication(config,retainHistory=false){if(retainHistory)clearApplicationTest();else{loadedApplicationPreset=null;el("application-preset-name").value="";applicationPresetControls();clearApplicationTest(true);}el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-tiers").value=(config?.tiers||[]).map(t=>t.item+" | "+t.minimum_quantity+" | "+t.price_minor).join("\n");el("application-extra-addons").value=config?.extra_addons?.length?JSON.stringify(config.extra_addons,null,2):"";el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-billing").value=config?.addon?.billing||"fixed";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);renderApplicationEligibility();renderApplicationTiers(true);renderExtraAddons(true);if(retainHistory)recordApplicationHistory();else resetApplicationHistory();}
 el("application-check").addEventListener("click",async()=>{const session=token,project=currentProject,epoch=applicationHistoryEpoch,config=applicationBrief(),items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),snapshot=JSON.stringify({application:config,items});const unchanged=()=>token===session&&currentProject===project&&epoch===applicationHistoryEpoch&&snapshot===JSON.stringify({application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean)});try{if(!config)throw Error("Enable estimate application first");await api("/application/validate",{application:config,items});if(unchanged())message("Estimate application settings validated");}catch(err){if(unchanged())message(err.message);}});
+let applicationPresets=[],loadedApplicationPreset=null,applicationPresetEpoch=0,applicationPresetBusy=false;
+function chosenApplicationPreset(){return applicationPresets.find(row=>String(row.id)===el("application-preset-select").value);}
+function applicationPresetControls(){
+ const row=chosenApplicationPreset(),loaded=loadedApplicationPreset;
+ for(const id of ["save","refresh"])el("application-preset-"+id).disabled=applicationPresetBusy;
+ el("application-preset-load").disabled=applicationPresetBusy||!row;
+ el("application-preset-update").disabled=applicationPresetBusy||!row||!loaded||row.id!==loaded.id||row.revision!==loaded.revision;
+ el("application-preset-remove").disabled=applicationPresetBusy||!row||!el("application-preset-confirm").checked;
+}
+async function refreshApplicationPresets(preferred=null){
+ const session=token,epoch=++applicationPresetEpoch,select=el("application-preset-select"),selected=preferred===null?select.value:String(preferred);
+ const rows=await api("/application/presets");
+ if(!session||session!==token||epoch!==applicationPresetEpoch)return;
+ applicationPresets=rows;select.replaceChildren(new Option("Choose saved settings",""),...rows.map(row=>new Option(row.name+" · "+row.currency+" · r"+row.revision,String(row.id))));
+ select.value=rows.some(row=>String(row.id)===selected)?selected:"";applicationPresetControls();
+}
+async function applicationPresetAction(action){
+ if(applicationPresetBusy||!token)return;
+ const session=token,row=chosenApplicationPreset(),project=currentProject,epoch=applicationHistoryEpoch,draft=JSON.stringify(applicationDraftSnapshot()),items=applicationCatalog(),status=el("application-preset-status");
+ const unchanged=()=>session===token&&project===currentProject&&epoch===applicationHistoryEpoch&&draft===JSON.stringify(applicationDraftSnapshot())&&JSON.stringify(items)===JSON.stringify(applicationCatalog());
+ applicationPresetBusy=true;applicationPresetControls();
+ try{
+  if(action==="load"){
+   if(!row)throw Error("Choose saved settings");
+   const saved=await api("/application/presets/read",{preset_id:row.id,items});
+   if(!unchanged()||row!==chosenApplicationPreset())return;
+   // Existing app history captures a single reversible configuration change.
+   applyApplication(saved.application,true);loadedApplicationPreset=saved;el("application-preset-name").value=saved.name;queuePreview();status.textContent="Estimate settings applied; catalog unchanged.";
+  }else if(action==="remove"){
+   if(!row||!el("application-preset-confirm").checked)throw Error("Confirm removal");
+   await api("/application/presets/remove",{preset_id:row.id,revision:row.revision});
+   if(session!==token)return;
+   if(loadedApplicationPreset?.id===row.id)loadedApplicationPreset=null;
+   el("application-preset-confirm").checked=false;await refreshApplicationPresets();if(session===token)status.textContent="Saved settings removed; current application retained.";
+  }else{
+   const payload={name:el("application-preset-name").value.trim(),application:applicationBrief(),items};
+   if(action==="update"){
+    if(!row||!loadedApplicationPreset||row.id!==loadedApplicationPreset.id||row.revision!==loadedApplicationPreset.revision)throw Error("Apply current saved revision first");
+    Object.assign(payload,{preset_id:row.id,revision:row.revision});
+   }
+   const saved=await api("/application/presets/save",payload);
+   if(session!==token)return;
+   if(unchanged())loadedApplicationPreset=saved;
+   await refreshApplicationPresets(saved.id);if(session===token)status.textContent="Private estimate settings saved.";
+  }
+ }catch(err){if(session===token)status.textContent=action==="load"?"Settings not applied. Check that all priced items exist in this catalog. ("+err.message+")":err.message;}
+ finally{applicationPresetBusy=false;applicationPresetControls();}
+}
+for(const action of ["load","save","update","remove"])el("application-preset-"+action).addEventListener("click",()=>applicationPresetAction(action));
+el("application-preset-refresh").addEventListener("click",()=>refreshApplicationPresets().catch(err=>message(err.message)));
+el("application-preset-select").addEventListener("change",()=>{el("application-preset-confirm").checked=false;applicationPresetControls();});
+el("application-preset-confirm").addEventListener("change",applicationPresetControls);
+for(const event of ["input","change"])el("application-preset-controls").addEventListener(event,e=>e.stopPropagation());
+el("logout").addEventListener("click",()=>{applicationPresetEpoch++;applicationPresets=[];loadedApplicationPreset=null;el("application-preset-select").replaceChildren(new Option("Choose saved settings",""));el("application-preset-name").value="";el("application-preset-status").textContent="";el("application-preset-confirm").checked=false;applicationPresetControls();});
+applicationPresetControls();
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
 
 let starterRows=[],auditRows=[];

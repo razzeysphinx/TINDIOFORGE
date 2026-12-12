@@ -25,3 +25,5 @@ Back up with forge_backup.py. Recovery uses a separate database file, not an ove
 - discovery_task adds lease_token, lease_until and retry_at with migration preserving old queued retry times.
 
 - application_suite: private account-owned named estimate expectations, currency, validated JSON cases and optimistic revision; excluded from project exports.
+
+- application_preset: private reusable validated estimate configurations with owner/name uniqueness and optimistic revision. No live links in exported projects.
