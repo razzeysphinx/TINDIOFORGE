@@ -706,9 +706,45 @@ el("logout").addEventListener("click",()=>el("site-motion-assets").replaceChildr
 
 el("framework-export").addEventListener("click",async()=>{try{if(!el("generator").reportValidity())return;const target=el("framework-target").value,result=await api("/framework/export",{target,brief:brief()});const bytes=Uint8Array.from(atob(result.zip),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:"application/zip"}));const a=document.createElement("a");a.href=url;a.download="forge-"+target+"-project.zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);message("Framework source exported; install/build separately if desired");}catch(err){message(err.message);}});
 
-function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=s=>/^[0-9]{1,9}$/.test(s.trim())?Number(s):null;const rates=el("application-rates").value.split("\n").filter(s=>s.trim()).map(line=>{const i=line.lastIndexOf("|");return {item:i<0?line.trim():line.slice(0,i).trim(),price_minor:i<0?null:minor(line.slice(i+1))};});const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,addon:label||price?{label,price_minor:minor(price),minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
-function applyApplication(config){el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");}
-el("application-check").addEventListener("click",async()=>{const session=token;try{const config=applicationBrief();if(!config)throw Error("Enable estimate application first");const items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean);await api("/application/validate",{application:config,items});if(token===session)message("Estimate application settings validated");}catch(err){if(token===session)message(err.message);}});
+function applicationMinor(s){return /^[0-9]{1,9}$/.test(s.trim())?Number(s):null;}
+function applicationRates(){return el("application-rates").value.split("\n").filter(s=>s.trim()).map(line=>{const i=line.lastIndexOf("|");return {item:i<0?line.trim():line.slice(0,i).trim(),price_minor:i<0?null:applicationMinor(line.slice(i+1))};});}
+function applicationCatalog(){return [...new Set(el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean))];}
+function applicationRatesEditable(rows){return rows.length<=20&&new Set(rows.map(r=>r.item)).size===rows.length&&rows.every(r=>r.item&&r.price_minor!==null&&r.price_minor<=100000000);}
+function renderApplicationRates(reset=false){
+ const rows=applicationRates(),catalog=applicationCatalog(),select=el("application-rate-item"),price=el("application-rate-price"),selected=reset?"":select.value;
+ const names=[...new Set([...catalog,...rows.map(r=>r.item).filter(Boolean)])];
+ select.replaceChildren(new Option("Choose catalog item",""),...names.map(item=>new Option(item+(catalog.includes(item)?"":" (not in catalog)"),item)));
+ select.value=names.includes(selected)?selected:"";
+ const row=rows.find(r=>r.item===select.value);
+ price.value=row?.price_minor??"";
+ const valid=applicationRatesEditable(rows),active=el("application-enabled").checked;
+ select.disabled=!active;price.disabled=!active||!catalog.includes(select.value);
+ el("application-rate-apply").disabled=!active||!valid||!catalog.includes(select.value)||(!row&&rows.length>=20);
+ el("application-rate-remove").disabled=!active||!valid||!row;
+ el("application-rate-status").textContent=valid?rows.length+" of 20 rates configured.":"Correct malformed or duplicate rates in the text editor before using visual editing.";
+ const list=el("application-rate-list");list.replaceChildren();
+ for(const rate of rows){const li=document.createElement("li");li.textContent=rate.item+" · "+(rate.price_minor===null?"Invalid price":rate.price_minor+" minor units")+(catalog.includes(rate.item)?"":" · not in catalog");list.append(li);}
+}
+function editApplicationRate(remove){
+ const rows=applicationRates(),item=el("application-rate-item").value,price=applicationMinor(el("application-rate-price").value),catalog=applicationCatalog(),index=rows.findIndex(r=>r.item===item);
+ if(!el("application-enabled").checked||!applicationRatesEditable(rows)||!item){message("Select a valid catalog rate");return;}
+ if(remove){if(index<0)return;rows.splice(index,1);}
+ else{if(!catalog.includes(item)||price===null||price>100000000||(index<0&&rows.length>=20)){message("Choose a catalog item and a price from 0 to 100000000 minor units");return;}const row={item,price_minor:price};if(index<0)rows.push(row);else rows[index]=row;}
+ el("application-rates").value=rows.map(r=>r.item+" | "+r.price_minor).join("\n");
+ el("application-rates").dispatchEvent(new Event("input",{bubbles:true}));message(remove?"Catalog rate removed from draft":"Catalog rate applied to draft");
+}
+for(const event of ["input","change"]){for(const node of [el("application-rate-item"),el("application-rate-price")])node.addEventListener(event,e=>e.stopPropagation());}
+el("application-rate-item").addEventListener("change",()=>renderApplicationRates());
+el("application-rate-item").addEventListener("focus",()=>{const catalog=applicationCatalog(),rows=applicationRates(),names=[...new Set([...catalog,...rows.map(r=>r.item).filter(Boolean)])];if(JSON.stringify(Array.from(el("application-rate-item").options,o=>o.value).slice(1))!==JSON.stringify(names))renderApplicationRates();});
+el("application-rate-apply").addEventListener("click",()=>editApplicationRate(false));
+el("application-rate-remove").addEventListener("click",()=>editApplicationRate(true));
+el("application-rates").addEventListener("input",()=>renderApplicationRates());
+el("application-enabled").addEventListener("change",()=>renderApplicationRates());
+el("generator").elements.namedItem("items").addEventListener("input",()=>renderApplicationRates());
+renderApplicationRates(true);
+function applicationBrief(){if(!el("application-enabled").checked)return null;const minor=applicationMinor;const rates=applicationRates();const label=el("application-addon-label").value.trim(),price=el("application-addon-price").value;return {version:1,kind:"quantity-estimate",title:el("application-title").value,currency:el("application-currency").value,max_quantity:Number(el("application-max").value),rates,addon:label||price?{label,price_minor:minor(price),minimum_quantity:Number(el("application-addon-min").value),eligible_items:el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean).length?el("application-addon-items").value.split("\n").map(s=>s.trim()).filter(Boolean):rates.map(r=>r.item)}:null};}
+function applyApplication(config){el("application-enabled").checked=!!config;el("application-title").value=config?.title||"Estimate your cost";el("application-currency").value=config?.currency||"PHP";el("application-max").value=config?.max_quantity??10;el("application-rates").value=(config?.rates||[]).map(r=>r.item+" | "+r.price_minor).join("\n");el("application-addon-label").value=config?.addon?.label||"";el("application-addon-price").value=config?.addon?.price_minor??"";el("application-addon-min").value=config?.addon?.minimum_quantity??1;el("application-addon-items").value=(config?.addon?.eligible_items||[]).join("\n");renderApplicationRates(true);}
+el("application-check").addEventListener("click",async()=>{const session=token,project=currentProject,config=applicationBrief(),items=el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean),snapshot=JSON.stringify({application:config,items});const unchanged=()=>token===session&&currentProject===project&&snapshot===JSON.stringify({application:applicationBrief(),items:el("generator").elements.namedItem("items").value.split("\n").map(s=>s.trim()).filter(Boolean)});try{if(!config)throw Error("Enable estimate application first");await api("/application/validate",{application:config,items});if(unchanged())message("Estimate application settings validated");}catch(err){if(unchanged())message(err.message);}});
 function applyCommerce(value){el("commerce-config").value=value?JSON.stringify(value,null,2):"";}
 
 let starterRows=[],auditRows=[];
